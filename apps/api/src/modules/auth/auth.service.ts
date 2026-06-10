@@ -90,11 +90,12 @@ export async function invalidarSessao(token: string) {
 
 const ORDEM_PAPEL: Record<string, number> = { staff: 0, admin: 1, master: 2 };
 
-export async function buildTokenPayload(usuario: { id: string; email: string; papelSistema?: string | null; empresas: { papel: string; empresaId: string }[] }) {
+export async function buildTokenPayload(usuario: { id: string; email: string; papelSistema?: string | null; twoFactorEnabled?: boolean; empresas: { papel: string; empresaId: string }[] }) {
+  const tfa = usuario.twoFactorEnabled === true; // claim: 2FA ativo (gate de plataforma, #63)
   // Usuário de PLATAFORMA (dev/suporte/auditoria): existe FORA dos grupos.
   // empresaIds sempre vazio — mesmo que alguém vincule empresas por engano, o token ignora.
   if (usuario.papelSistema) {
-    return { sub: usuario.id, email: usuario.email, papel: 'master' as const, papelSistema: usuario.papelSistema, empresaIds: [] as string[], grupoId: null };
+    return { sub: usuario.id, email: usuario.email, papel: 'master' as const, papelSistema: usuario.papelSistema, tfa, empresaIds: [] as string[], grupoId: null };
   }
 
   // Papel = o mais alto entre as empresas do usuário (master > admin > staff).
@@ -116,5 +117,28 @@ export async function buildTokenPayload(usuario: { id: string; email: string; pa
     empresaIds = doGrupo.map((e) => e.id);
   }
 
-  return { sub: usuario.id, email: usuario.email, papel, papelSistema: null, empresaIds, grupoId: grupoIds[0] ?? null };
+  return { sub: usuario.id, email: usuario.email, papel, papelSistema: null, tfa, empresaIds, grupoId: grupoIds[0] ?? null };
+}
+
+/* ── Backup codes do 2FA (#63) — gerados na ativação, consumidos no uso ───── */
+
+import { createHash, randomBytes } from 'node:crypto';
+
+const hashCode = (c: string) => createHash('sha256').update(c).digest('hex');
+
+/** Gera 10 códigos de recuperação; guarda os hashes e devolve o texto UMA vez. */
+export async function gerarBackupCodes(usuarioId: string): Promise<string[]> {
+  const codes = Array.from({ length: 10 }, () => randomBytes(4).toString('hex')); // 8 chars
+  await prisma.usuario.update({ where: { id: usuarioId }, data: { backupCodes: codes.map(hashCode) } });
+  return codes;
+}
+
+/** Tenta consumir um backup code (fallback quando o TOTP não está disponível). */
+export async function consumirBackupCode(usuarioId: string, code: string): Promise<boolean> {
+  const u = await prisma.usuario.findUnique({ where: { id: usuarioId }, select: { backupCodes: true } });
+  const hashes = (u?.backupCodes as string[] | null) ?? [];
+  const h = hashCode(code.trim().toLowerCase());
+  if (!hashes.includes(h)) return false;
+  await prisma.usuario.update({ where: { id: usuarioId }, data: { backupCodes: hashes.filter((x) => x !== h) } });
+  return true;
 }

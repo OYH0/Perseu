@@ -11,6 +11,17 @@ import { randomUUID } from 'node:crypto';
 /** Filas (BullMQ) — unidirecionais, uma por sentido. */
 export const FILA_CRM_PARA_PDV = 'eco.crm-para-pdv';
 export const FILA_PDV_PARA_CRM = 'eco.pdv-para-crm';
+/** Dead Letter Queue (#63): eventos que esgotaram as retentativas caem aqui
+ *  (com a fila de origem e o erro) para inspeção no painel da Plataforma. */
+export const FILA_DLQ = 'eco.dlq';
+
+/** Opções padrão de publicação: 5 tentativas com backoff exponencial (5s, 10s, 20s…). */
+export const OPCOES_PUBLICACAO = {
+  attempts: 5,
+  backoff: { type: 'exponential' as const, delay: 5000 },
+  removeOnComplete: 1000,
+  removeOnFail: 5000,
+};
 
 /* ───────────────── CRM → PDV ───────────────── */
 

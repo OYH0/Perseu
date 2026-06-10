@@ -21,7 +21,12 @@ declare module 'fastify' {
 }
 
 export async function registerAuth(app: FastifyInstance): Promise<void> {
-  await app.register(jwt, { secret: process.env['JWT_SECRET'] ?? 'pdv-dev-secret' });
+  // #63: em produção NUNCA subir com secret de dev — fail-fast no boot.
+  const secret = process.env['JWT_SECRET'] ?? 'pdv-dev-secret';
+  if (process.env['NODE_ENV'] === 'production' && (secret === 'pdv-dev-secret' || secret.length < 32)) {
+    throw new Error('[segurança] JWT_SECRET ausente ou fraco (mín. 32 chars) — defina no ambiente.');
+  }
+  await app.register(jwt, { secret });
   app.decorate('authenticate', async (req: FastifyRequest, reply: FastifyReply) => {
     try { await req.jwtVerify(); } catch { await reply.code(401).send({ error: 'Sessão inválida. Faça login no caixa.' }); }
   });

@@ -4,9 +4,10 @@
  * a partir da própria cópia, sincronizada por eventos — nunca lê o banco do CRM.
  * Idempotente via tabela EventoProcessado.
  */
-import { Worker } from 'bullmq';
+import { Worker, Queue } from 'bullmq';
 import {
   FILA_CRM_PARA_PDV,
+  FILA_DLQ,
   produtoUpsertSchema,
   produtoRemovidoSchema,
   clienteUpsertSchema,
@@ -90,7 +91,17 @@ export function startConsumidorCrm(): Worker {
     { connection },
   );
 
-  worker.on('failed', (job, err) => console.error('[pdv-api consumer] falhou', job?.id, err.message));
+  // DLQ (#63): esgotou as retentativas → guarda o evento + erro p/ inspeção na Plataforma.
+  const dlq = new Queue(FILA_DLQ, { connection });
+  worker.on('failed', (job, err) => {
+    console.error('[pdv-api consumer] falhou', job?.id, err.message);
+    if (job && job.attemptsMade >= (job.opts.attempts ?? 1)) {
+      void dlq
+        .add('dlq', { filaOrigem: FILA_CRM_PARA_PDV, evento: job.data, erro: err.message.slice(0, 500), em: new Date().toISOString() }, { removeOnComplete: false, removeOnFail: false })
+        .catch(() => undefined);
+      console.error('[pdv-api consumer] evento movido para a DLQ:', (job.data as Evento)?.tipo, (job.data as Evento)?.id);
+    }
+  });
   worker.on('ready', () => console.log('[pdv-api] consumidor de eventos do CRM pronto'));
   return worker;
 }

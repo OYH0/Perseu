@@ -30,6 +30,23 @@ const adminRoutes: FastifyPluginAsync = async (app) => {
     return reply.send({ grupos, empresas, usuarios, operadores });
   });
 
+  // GET /admin/plataforma/dlq — eventos que esgotaram retentativas (#63). Só DEV.
+  app.get('/plataforma/dlq', { onRequest: [app.authenticate] }, async (request, reply) => {
+    if (!requirePlataforma(request, reply)) return;
+    const { Queue } = await import('bullmq');
+    const { FILA_DLQ } = await import('@churrascaria/contracts');
+    const dlq = new Queue(FILA_DLQ, {
+      connection: { host: process.env['REDIS_HOST'] ?? 'localhost', port: parseInt(process.env['REDIS_PORT'] ?? '6379') },
+    });
+    try {
+      const total = await dlq.count();
+      const jobs = await dlq.getJobs(['waiting', 'delayed', 'failed', 'completed'], 0, 19);
+      return reply.send({ total, itens: jobs.map((j) => j.data) });
+    } finally {
+      await dlq.close();
+    }
+  });
+
   // GET /admin/grupos — lista todos os grupos. Função de PLATAFORMA (só DEV).
   app.get('/grupos', { onRequest: [app.authenticate] }, async (request, reply) => {
     if (!requirePlataforma(request, reply)) return;

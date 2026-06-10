@@ -103,6 +103,16 @@ export async function buildServer() {
     jobs: getJobsStatus(),
   }));
 
+  // #63: liveness (processo vivo) e readiness (dependências ok) — p/ orquestrador/monitor.
+  app.get('/health/live', async () => ({ status: 'ok' }));
+  app.get('/health/ready', async (_req, reply) => {
+    const deps: Record<string, 'ok' | 'down'> = { postgres: 'down', redis: 'down' };
+    try { const { prisma } = await import('./db/prisma.js'); await prisma.$queryRaw`SELECT 1`; deps['postgres'] = 'ok'; } catch { /* down */ }
+    try { const { redis } = await import('./db/redis.js'); await redis.ping(); deps['redis'] = 'ok'; } catch { /* down */ }
+    const pronto = Object.values(deps).every((v) => v === 'ok');
+    return reply.code(pronto ? 200 : 503).send({ status: pronto ? 'ok' : 'degraded', deps });
+  });
+
   await app.register(authRoutes, { prefix: '/auth' });
   await app.register(dashboardRoutes, { prefix: '/dashboard' });
   await app.register(despesasRoutes, { prefix: '/despesas' });
@@ -143,9 +153,10 @@ async function seedPlatformOwner(log: { warn: (m: string) => void }) {
   if (jaTemDev) return;
   const { hashSenha } = await import('./modules/auth/auth.service.js');
   await prisma.usuario.create({
-    data: { nome: 'Root', email, senhaHash: await hashSenha(senha), papelSistema: 'dev' },
+    // forcarTrocaSenha: o 1º login EXIGE trocar a senha da env; depois o painel exige 2FA.
+    data: { nome: 'Root', email, senhaHash: await hashSenha(senha), papelSistema: 'dev', forcarTrocaSenha: true },
   });
-  log.warn(`[plataforma] DEV criado a partir das envs (${email}). Troque a senha e ative 2FA no primeiro login.`);
+  log.warn(`[plataforma] Root criado via env (${email}). 1º login: troca de senha obrigatória + 2FA.`);
 }
 
 async function start() {

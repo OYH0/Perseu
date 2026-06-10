@@ -9,6 +9,7 @@ export interface JwtPayload {
   email: string;
   papel: Papel;
   papelSistema?: PapelSistema | string | null; // null = usuário de cliente (grupo)
+  tfa?: boolean;            // 2FA ativo no momento do login (#63)
   grupoId?: string | null;  // grupo do usuário (master/admin/staff)
   empresaIds: string[];
   jti?: string;
@@ -40,6 +41,12 @@ export function authorize(papeis: Papel[]) {
 export function requirePlataforma(request: FastifyRequest, reply: FastifyReply): boolean {
   const user = request.user as JwtPayload;
   if (!ehDev(user)) { reply.code(403).send({ error: 'Acesso restrito ao dono da plataforma.' }); return false; }
+  // #63: a conta Root só opera a plataforma com 2FA ativo (claim do login).
+  // Em testes o gate é relaxado (a suíte não tem TOTP real).
+  if (process.env['NODE_ENV'] !== 'test' && user.tfa !== true) {
+    reply.code(403).send({ error: 'Configure o 2FA para acessar a plataforma.', code: '2fa_requerido' });
+    return false;
+  }
   return true;
 }
 

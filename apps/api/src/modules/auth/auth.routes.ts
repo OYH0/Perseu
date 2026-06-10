@@ -8,23 +8,34 @@ import {
   hashSenha,
   invalidarSessao,
   buildTokenPayload,
+  gerarBackupCodes,
+  consumirBackupCode,
 } from './auth.service.js';
 import { prisma } from '../../db/prisma.js';
 import { registrarAuditoria } from '../audit/audit.service.js';
 
+// Rate limit estrito p/ rotas de credencial (#63). Frouxo em testes (suíte loga muito).
+const LIMITE_CREDENCIAL = { rateLimit: { max: process.env['NODE_ENV'] === 'test' ? 1000 : 5, timeWindow: '1 minute' } };
+
 const authRoutes: FastifyPluginAsync = async (app) => {
   // POST /auth/login
-  app.post('/login', async (request, reply) => {
+  app.post('/login', { config: LIMITE_CREDENCIAL }, async (request, reply) => {
     const { email, senha, totpCode } = loginSchema.parse(request.body);
 
     const usuario = await autenticarUsuario(email, senha);
+
+    // #63: senha de seed/reset — bloqueia até trocar (sem emitir token).
+    if (usuario.forcarTrocaSenha) {
+      return reply.code(428).send({ code: 'troca_senha_requerida', error: 'Troque a senha para continuar.' });
+    }
 
     if (usuario.twoFactorEnabled && !totpCode) {
       return reply.code(200).send({ requires2FA: true, usuarioId: usuario.id });
     }
 
     if (usuario.twoFactorEnabled && totpCode) {
-      const valido = await verificarTotp(usuario.id, totpCode);
+      // TOTP do app autenticador; se falhar, tenta backup code (consumido no uso).
+      const valido = (await verificarTotp(usuario.id, totpCode)) || (await consumirBackupCode(usuario.id, totpCode));
       if (!valido) {
         return reply.code(401).send({ error: 'Credenciais inválidas' });
       }
@@ -148,18 +159,48 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     return reply.send({ ok: true });
   });
 
+  // POST /auth/trocar-senha-inicial — fluxo do 1º login (#63): a conta nasce com
+  // forcarTrocaSenha=true (seed do Root, convites futuros) e só destrava aqui.
+  // Não exige token (o login está bloqueado); valida a senha atual.
+  app.post('/trocar-senha-inicial', { config: LIMITE_CREDENCIAL }, async (request, reply) => {
+    const { email, senhaAtual, novaSenha } = (request.body ?? {}) as { email?: string; senhaAtual?: string; novaSenha?: string };
+    if (!email || !senhaAtual || !novaSenha) return reply.code(400).send({ error: 'Dados incompletos.' });
+    if (novaSenha.length < 10) return reply.code(400).send({ error: 'A nova senha deve ter ao menos 10 caracteres.' });
+    if (novaSenha === senhaAtual) return reply.code(400).send({ error: 'A nova senha deve ser diferente da atual.' });
+
+    const usuario = await autenticarUsuario(email.trim().toLowerCase(), senhaAtual); // reusa lockout/rate
+    if (!usuario.forcarTrocaSenha) return reply.code(409).send({ error: 'Esta conta não exige troca de senha.' });
+
+    await prisma.usuario.update({
+      where: { id: usuario.id },
+      data: { senhaHash: await hashSenha(novaSenha), forcarTrocaSenha: false },
+    });
+    await prisma.sessao.deleteMany({ where: { usuarioId: usuario.id } }); // mata sessões antigas
+    await registrarAuditoria({
+      req: request, acao: 'update', modulo: 'auth', entidadeId: usuario.id,
+      descricao: `Troca de senha inicial concluída (${usuario.email})`,
+      usuarioOverride: { id: usuario.id, email: usuario.email },
+    });
+    return reply.send({ ok: true });
+  });
+
   // POST /auth/2fa/setup
-  app.post('/2fa/setup', { onRequest: [app.authenticate] }, async (request, reply) => {
+  app.post('/2fa/setup', { onRequest: [app.authenticate], config: LIMITE_CREDENCIAL }, async (request, reply) => {
     const { secret, qr } = await gerarQrCode2FA(request.user.sub, request.user.email);
     return reply.send({ secret, qr });
   });
 
-  // POST /auth/2fa/activate
-  app.post('/2fa/activate', { onRequest: [app.authenticate] }, async (request, reply) => {
+  // POST /auth/2fa/activate — devolve os BACKUP CODES uma única vez (#63).
+  app.post('/2fa/activate', { onRequest: [app.authenticate], config: LIMITE_CREDENCIAL }, async (request, reply) => {
     const { code } = request.body as { code: string };
     const ok = await ativar2FA(request.user.sub, code);
     if (!ok) return reply.code(400).send({ error: 'Código inválido' });
-    return reply.send({ ok: true });
+    const backupCodes = await gerarBackupCodes(request.user.sub);
+    await registrarAuditoria({
+      req: request, acao: 'update', modulo: 'auth', entidadeId: request.user.sub,
+      descricao: `2FA ativado (${request.user.email})`,
+    });
+    return reply.send({ ok: true, backupCodes, aviso: 'Guarde estes códigos — não serão exibidos novamente.' });
   });
 
   // POST /auth/senha

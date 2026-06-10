@@ -9,8 +9,13 @@ declare module 'fastify' {
 }
 
 const jwtPlugin: FastifyPluginAsync = async (app) => {
+  // #63: em produção NUNCA subir com secret de dev — fail-fast no boot.
+  const secret = process.env['JWT_SECRET'] ?? 'dev-secret-change-me';
+  if (process.env['NODE_ENV'] === 'production' && (secret === 'dev-secret-change-me' || secret.length < 32)) {
+    throw new Error('[segurança] JWT_SECRET ausente ou fraco (mín. 32 chars) — defina no ambiente.');
+  }
   await app.register(fastifyJwt, {
-    secret: process.env['JWT_SECRET'] ?? 'dev-secret-change-me',
+    secret,
     sign: { expiresIn: process.env['JWT_EXPIRES_IN'] ?? '8h' },
   });
 

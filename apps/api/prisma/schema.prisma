@@ -164,6 +164,10 @@ model Usuario {
   // existem FORA da estrutura de grupos e nunca pertencem a empresas.
   // Hoje só 'dev' tem poderes; 'suporte'/'auditoria' são reservados (#64/#65).
   papelSistema      String?
+  // Hardening (#63): login bloqueado até trocar a senha (seed/reset de admin).
+  forcarTrocaSenha  Boolean  @default(false)
+  // Códigos de recuperação do 2FA (hashes sha256; consumidos no uso).
+  backupCodes       Json?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 

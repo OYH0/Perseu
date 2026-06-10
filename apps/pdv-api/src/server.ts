@@ -39,6 +39,23 @@ export async function buildServer() {
     return { status: 'ok', service: 'pdv-api', db, timestamp: new Date().toISOString() };
   });
 
+  // #63: liveness/readiness — o PDV é offline-first, então Redis fora NÃO derruba o
+  // ready (vendas continuam; o outbox drena depois). Só o banco local é vital.
+  app.get('/health/live', async () => ({ status: 'ok' }));
+  app.get('/health/ready', async (_req, reply) => {
+    const deps: Record<string, 'ok' | 'down'> = { postgres: 'down', redis: 'down' };
+    try { await prisma.$queryRaw`SELECT 1`; deps['postgres'] = 'ok'; } catch { /* down */ }
+    try {
+      const { Queue } = await import('bullmq');
+      const q = new Queue('health-ping', { connection: { host: process.env['REDIS_HOST'] ?? 'localhost', port: parseInt(process.env['REDIS_PORT'] ?? '6379') } });
+      await q.client.then((c) => (c as unknown as { ping: () => Promise<string> }).ping());
+      await q.close();
+      deps['redis'] = 'ok';
+    } catch { /* down */ }
+    const pronto = deps['postgres'] === 'ok';
+    return reply.code(pronto ? 200 : 503).send({ status: pronto ? 'ok' : 'degraded', deps });
+  });
+
   await app.register(authRoutes, { prefix: '/auth' });
 
   // Catálogo local (réplica sincronizada do CRM) — o PDV vende a partir daqui. Exige login + loja autorizada.
