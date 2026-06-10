@@ -1,0 +1,245 @@
+import { useMemo, useState, useRef, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { Icons } from '../ui/icons';
+import { Avatar, Badge, Button } from '../ui/primitives';
+import { buildNav, resolveCrumbs } from '../nav';
+import { useAuth } from '../auth/AuthContext';
+import { useGrupo } from '../grupo/GrupoContext';
+import { api } from '../lib/api';
+
+interface TopbarProps {
+  userName: string;
+  theme: 'dark' | 'light';
+  onToggleTheme: () => void;
+  onSignOut?: () => void;
+}
+
+export function Topbar({ userName, theme, onToggleTheme, onSignOut }: TopbarProps) {
+  const location = useLocation();
+  const { usuario, empresaSelecionada, setEmpresa } = useAuth();
+  const { grupo } = useGrupo();
+  const navGroups = useMemo(
+    () =>
+      buildNav({
+        modulosAtivos: grupo?.modulosAtivos,
+        tiposEstoque: grupo?.tiposEstoque,
+        papel: usuario?.papel,
+      }),
+    [grupo?.modulosAtivos, grupo?.tiposEstoque, usuario?.papel],
+  );
+  const { group, label } = resolveCrumbs(location.pathname, navGroups);
+  const qc = useQueryClient();
+
+  return (
+    <header
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 14,
+        padding: '0 18px',
+        height: 48,
+        borderBottom: '1px solid var(--bd-1)',
+        background: 'var(--bg-0)',
+        flexShrink: 0,
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+        <span style={{ color: 'var(--fg-3)' }}>{group}</span>
+        <span style={{ color: 'var(--fg-4)' }}>/</span>
+        <span style={{ color: 'var(--fg-0)', fontWeight: 500 }}>{label}</span>
+      </div>
+
+      <div style={{ flex: 1 }} />
+
+      {usuario && usuario.empresas.length > 0 && (
+        <EmpresaSwitcher
+          empresas={usuario.empresas}
+          selecionadaId={empresaSelecionada?.id}
+          onTrocar={async (id) => {
+            setEmpresa(id);
+            // persiste no backend
+            try {
+              await api.patch('/settings/preferences', { empresaPadraoId: id });
+            } catch {
+              /* não bloqueia se falhar */
+            }
+            // invalida TODAS as queries — empresa mudou, dados mudam
+            qc.invalidateQueries();
+          }}
+        />
+      )}
+
+      <Button
+        variant="ghost"
+        size="icon"
+        title={theme === 'light' ? 'Modo escuro' : 'Modo claro'}
+        onClick={onToggleTheme}
+      >
+        {theme === 'light' ? <Icons.moon size={14} /> : <Icons.sun size={14} />}
+      </Button>
+
+      <Button variant="ghost" size="icon" title="Notificações">
+        <span style={{ position: 'relative', display: 'inline-flex' }}>
+          <Icons.bell size={14} />
+          <span
+            style={{
+              position: 'absolute',
+              top: -2,
+              right: -2,
+              width: 7,
+              height: 7,
+              borderRadius: 7,
+              background: 'var(--danger)',
+              border: '1.5px solid var(--bg-0)',
+            }}
+          />
+        </span>
+      </Button>
+
+      <div style={{ height: 18, width: 1, background: 'var(--bd-1)' }} />
+
+      <Badge tone="warning">Enterprise</Badge>
+
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          padding: '3px 9px 3px 3px',
+          background: 'var(--bg-1)',
+          border: '1px solid var(--bd-1)',
+          borderRadius: 7,
+        }}
+      >
+        <Avatar name={userName} size={22} role="master" />
+        <span style={{ fontSize: 12, fontWeight: 500 }}>{userName.split(' ')[0]}</span>
+        {onSignOut && (
+          <Button variant="ghost" size="iconSm" title="Sair" onClick={onSignOut}>
+            <Icons.logout size={12} />
+          </Button>
+        )}
+      </div>
+    </header>
+  );
+}
+
+interface EmpresaSwitcherProps {
+  empresas: { id: string; nome: string; papel: 'master' | 'admin' | 'staff' }[];
+  selecionadaId?: string;
+  onTrocar: (id: string) => void;
+}
+
+function EmpresaSwitcher({ empresas, selecionadaId, onTrocar }: EmpresaSwitcherProps) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onClickFora = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    if (open) document.addEventListener('mousedown', onClickFora);
+    return () => document.removeEventListener('mousedown', onClickFora);
+  }, [open]);
+
+  const ativa = empresas.find((e) => e.id === selecionadaId) ?? empresas[0];
+  if (!ativa) return null;
+
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <button
+        onClick={() => setOpen(!open)}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 7,
+          padding: '0 10px',
+          height: 28,
+          background: 'var(--bg-1)',
+          border: '1px solid var(--bd-1)',
+          borderRadius: 6,
+          color: 'var(--fg-1)',
+          fontSize: 12,
+          fontWeight: 500,
+          cursor: 'pointer',
+        }}
+        title="Trocar empresa ativa"
+      >
+        <Icons.building size={12} />
+        <span style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {ativa.nome}
+        </span>
+        <Icons.chevDown size={11} style={{ color: 'var(--fg-3)' }} />
+      </button>
+
+      {open && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 'calc(100% + 6px)',
+            right: 0,
+            minWidth: 240,
+            background: 'var(--bg-1)',
+            border: '1px solid var(--bd-2)',
+            borderRadius: 8,
+            boxShadow: '0 12px 32px rgba(0,0,0,0.4)',
+            padding: 4,
+            zIndex: 50,
+          }}
+        >
+          <div
+            style={{
+              padding: '6px 10px',
+              fontSize: 10.5,
+              color: 'var(--fg-3)',
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+              fontWeight: 600,
+            }}
+          >
+            Empresa ativa
+          </div>
+          {empresas.map((e) => {
+            const isActive = e.id === selecionadaId;
+            return (
+              <button
+                key={e.id}
+                onClick={() => {
+                  onTrocar(e.id);
+                  setOpen(false);
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  width: '100%',
+                  padding: '8px 10px',
+                  borderRadius: 6,
+                  border: 'none',
+                  background: isActive ? 'var(--bg-3)' : 'transparent',
+                  color: 'var(--fg-1)',
+                  fontSize: 12.5,
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                }}
+                onMouseEnter={(ev) => {
+                  if (!isActive) (ev.currentTarget as HTMLButtonElement).style.background = 'var(--bg-2)';
+                }}
+                onMouseLeave={(ev) => {
+                  if (!isActive) (ev.currentTarget as HTMLButtonElement).style.background = 'transparent';
+                }}
+              >
+                <Icons.building size={13} style={{ color: isActive ? 'var(--accent)' : 'var(--fg-3)' }} />
+                <span style={{ flex: 1, fontWeight: isActive ? 500 : 400 }}>{e.nome}</span>
+                <Badge tone={e.papel === 'master' ? 'warning' : e.papel === 'admin' ? 'info' : 'neutral'}>
+                  {e.papel}
+                </Badge>
+                {isActive && <Icons.check size={12} style={{ color: 'var(--accent)' }} />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,156 @@
+/**
+ * PDV-API — produto independente. App, deploy, porta e BANCO próprios.
+ * Comunica com o CRM apenas por eventos (BullMQ), nunca acessando suas tabelas.
+ */
+import Fastify from 'fastify';
+import cors from '@fastify/cors';
+import rateLimit from '@fastify/rate-limit';
+import { z } from 'zod';
+import { prisma } from './db/prisma.js';
+import { criarClientePdv, clienteComHistorico } from './modules/clientes/clientes.service.js';
+import { startConsumidorCrm } from './eventos/consumer.js';
+import { startOutboxWorker } from './eventos/outbox.js';
+import { registerAuth, autorizadoNaEmpresa } from './auth/auth.js';
+import authRoutes from './auth/auth.routes.js';
+import vendasRoutes from './modules/vendas/vendas.routes.js';
+import caixaRoutes from './modules/caixa/caixa.routes.js';
+import impressorasRoutes from './modules/impressao/impressoras.routes.js';
+
+const novoClienteSchema = z.object({
+  empresaId: z.string().uuid(),
+  nome: z.string().min(2).max(120),
+  documento: z.string().max(20).nullish(),
+  telefone: z.string().max(30).nullish(),
+  email: z.string().email().max(120).nullish().or(z.literal('')),
+  nascimento: z.string().nullish(),
+  observacoes: z.string().max(500).nullish(),
+});
+
+export async function buildServer() {
+  const app = Fastify({ logger: { level: process.env['NODE_ENV'] === 'test' ? 'silent' : 'info' } });
+  await app.register(cors, { origin: true });
+  // Rate-limit opt-in por rota (login). Desligado em testes p/ não interferir.
+  if (process.env['NODE_ENV'] !== 'test') await app.register(rateLimit, { global: false });
+  await registerAuth(app);
+
+  app.get('/health', async () => {
+    let db = 'down';
+    try { await prisma.$queryRaw`SELECT 1`; db = 'ok'; } catch { /* db down */ }
+    return { status: 'ok', service: 'pdv-api', db, timestamp: new Date().toISOString() };
+  });
+
+  await app.register(authRoutes, { prefix: '/auth' });
+
+  // Catálogo local (réplica sincronizada do CRM) — o PDV vende a partir daqui. Exige login + loja autorizada.
+  app.get('/produtos', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { empresaId, busca } = request.query as { empresaId?: string; busca?: string };
+    if (empresaId && !autorizadoNaEmpresa(request, empresaId)) return reply.code(403).send({ error: 'Loja não autorizada para este operador.' });
+    const itens = await prisma.produtoPdv.findMany({
+      where: {
+        ativo: true,
+        ...(empresaId && { empresaId }),
+        ...(busca && busca.length >= 2 && { nome: { contains: busca, mode: 'insensitive' as const } }),
+      },
+      orderBy: { nome: 'asc' },
+      take: 500,
+    });
+    return {
+      data: itens.map((i) => ({
+        id: i.id,
+        empresaId: i.empresaId,
+        nome: i.nome,
+        categoria: i.categoria,
+        codigo: i.codigo,
+        precoVenda: Number(i.precoVenda),
+        estoqueDisponivel: Number(i.estoqueDisponivel),
+        tipoEstoque: i.tipoEstoque,
+      })),
+      total: itens.length,
+    };
+  });
+
+  // Status de sincronização (offline-first): quantos eventos aguardam envio ao CRM.
+  app.get('/sync/status', async () => {
+    const pendentes = await prisma.eventoOutbox.count({ where: { enviadoEm: null } });
+    return { pendentes, em: new Date().toISOString() };
+  });
+
+  // Clientes (réplica do CRM) — busca por nome ou documento, p/ vincular na venda.
+  app.get('/clientes', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { empresaId, busca } = request.query as { empresaId?: string; busca?: string };
+    if (empresaId && !autorizadoNaEmpresa(request, empresaId)) return reply.code(403).send({ error: 'Loja não autorizada.' });
+    const itens = await prisma.clientePdv.findMany({
+      where: {
+        ...(empresaId && { empresaId }),
+        ...(busca && busca.length >= 2 && {
+          OR: [
+            { nome: { contains: busca, mode: 'insensitive' as const } },
+            { documento: { contains: busca.replace(/\D/g, '') || busca } }, // CPF: compara dígitos
+            { telefone: { contains: busca.replace(/\D/g, '') || busca } },  // operador costuma buscar por telefone
+          ],
+        }),
+      },
+      orderBy: { nome: 'asc' },
+      take: 50,
+    });
+    return { data: itens.map((c) => ({ id: c.id, nome: c.nome, telefone: c.telefone, documento: c.documento })) };
+  });
+
+  // Cadastro de cliente no ato da venda (CRM concilia por CPF e republica).
+  app.post('/clientes', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const input = novoClienteSchema.parse(request.body);
+    if (!autorizadoNaEmpresa(request, input.empresaId)) return reply.code(403).send({ error: 'Loja não autorizada.' });
+    return reply.code(201).send(await criarClientePdv(input));
+  });
+
+  // Histórico do cliente (métricas + últimas compras) para o atendimento.
+  app.get('/clientes/:id', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const { empresaId } = request.query as { empresaId?: string };
+    if (!empresaId) return reply.code(400).send({ error: 'empresaId é obrigatório.' });
+    if (!autorizadoNaEmpresa(request, empresaId)) return reply.code(403).send({ error: 'Loja não autorizada.' });
+    const c = await clienteComHistorico(empresaId, id);
+    if (!c) return reply.code(404).send({ error: 'Cliente não encontrado.' });
+    return c;
+  });
+
+  // Lojas disponíveis (réplica) — seletor de loja do caixa.
+  app.get('/lojas', async () => {
+    const [empresas, contagem] = await Promise.all([
+      prisma.empresaPdv.findMany({ orderBy: { nome: 'asc' } }),
+      prisma.produtoPdv.groupBy({ by: ['empresaId'], where: { ativo: true }, _count: { _all: true } }),
+    ]);
+    const porEmpresa = new Map(contagem.map((c) => [c.empresaId, c._count._all]));
+    return {
+      data: empresas.map((e) => ({ id: e.id, nome: e.nome, grupoNome: e.grupoNome, produtos: porEmpresa.get(e.id) ?? 0 })),
+    };
+  });
+
+  await app.register(vendasRoutes, { prefix: '/vendas' });
+  await app.register(caixaRoutes, { prefix: '/caixa' });
+  await app.register(impressorasRoutes, { prefix: '/impressoras' });
+
+  return app;
+}
+
+export async function start() {
+  const port = parseInt(process.env['PORT'] ?? '3002');
+  const app = await buildServer();
+  await app.listen({ port, host: '0.0.0.0' });
+  app.log.info(`PDV-API rodando em http://0.0.0.0:${port}`);
+  // Barramento de eventos: consome catálogo/clientes do CRM (mantém réplica local).
+  try {
+    startConsumidorCrm();
+    startOutboxWorker(); // drena vendas/caixa pendentes p/ o CRM (offline-first)
+  } catch (e) {
+    app.log.error(`[pdv-api] barramento não iniciou: ${(e as Error).message}`);
+  }
+}
+
+// Sobe o servidor quando executado diretamente (não em testes).
+if (process.env['NODE_ENV'] !== 'test') {
+  start().catch((e) => {
+    console.error('[pdv-api] falha ao iniciar:', e);
+    process.exit(1);
+  });
+}

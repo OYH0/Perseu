@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CRM — Companhia do Churrasco</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    /* Elegant neutral dark — zinc tones with subtle warmth */
+    --bg-0: oklch(0.145 0.003 270);
+    --bg-1: oklch(0.175 0.004 270);
+    --bg-2: oklch(0.205 0.005 270);
+    --bg-3: oklch(0.235 0.006 270);
+    --bg-hover: oklch(0.225 0.006 270);
+
+    --bd-1: oklch(0.255 0.006 270);
+    --bd-2: oklch(0.310 0.008 270);
+    --bd-strong: oklch(0.380 0.010 270);
+
+    --fg-0: oklch(0.985 0.002 270);
+    --fg-1: oklch(0.870 0.004 270);
+    --fg-2: oklch(0.660 0.006 270);
+    --fg-3: oklch(0.480 0.007 270);
+    --fg-4: oklch(0.360 0.007 270);
+
+    --accent: oklch(0.72 0.175 50);
+    --accent-soft: oklch(0.72 0.175 50 / 0.15);
+    --accent-hover: oklch(0.78 0.175 50);
+    --accent-fg: oklch(0.14 0.005 270);
+
+    --success: oklch(0.74 0.14 150);
+    --success-soft: oklch(0.74 0.14 150 / 0.14);
+    --warning: oklch(0.80 0.15 80);
+    --warning-soft: oklch(0.80 0.15 80 / 0.14);
+    --danger: oklch(0.68 0.20 25);
+    --danger-soft: oklch(0.68 0.20 25 / 0.14);
+    --info: oklch(0.72 0.13 240);
+    --info-soft: oklch(0.72 0.13 240 / 0.14);
+    --violet: oklch(0.70 0.16 290);
+    --violet-soft: oklch(0.70 0.16 290 / 0.14);
+
+    --r-sm: 6px;
+    --r-md: 8px;
+    --r-lg: 10px;
+    --r-xl: 14px;
+
+    --space: 1;
+  }
+
+  [data-theme="light"] {
+    /* Elegant light — warm off-white with cool neutrals */
+    --bg-0: oklch(0.985 0.002 270);
+    --bg-1: oklch(1.000 0 0);
+    --bg-2: oklch(0.965 0.003 270);
+    --bg-3: oklch(0.935 0.004 270);
+    --bg-hover: oklch(0.950 0.004 270);
+
+    --bd-1: oklch(0.915 0.005 270);
+    --bd-2: oklch(0.860 0.007 270);
+    --bd-strong: oklch(0.760 0.008 270);
+
+    --fg-0: oklch(0.180 0.005 270);
+    --fg-1: oklch(0.300 0.006 270);
+    --fg-2: oklch(0.460 0.007 270);
+    --fg-3: oklch(0.580 0.007 270);
+    --fg-4: oklch(0.680 0.008 270);
+
+    --accent: oklch(0.62 0.18 50);
+    --accent-soft: oklch(0.62 0.18 50 / 0.12);
+    --accent-hover: oklch(0.56 0.18 50);
+    --accent-fg: oklch(1.0 0 0);
+
+    --success: oklch(0.56 0.15 150);
+    --success-soft: oklch(0.56 0.15 150 / 0.12);
+    --warning: oklch(0.68 0.16 70);
+    --warning-soft: oklch(0.68 0.16 70 / 0.13);
+    --danger: oklch(0.58 0.22 25);
+    --danger-soft: oklch(0.58 0.22 25 / 0.12);
+    --info: oklch(0.58 0.15 240);
+    --info-soft: oklch(0.58 0.15 240 / 0.12);
+    --violet: oklch(0.58 0.18 290);
+    --violet-soft: oklch(0.58 0.18 290 / 0.12);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg-0);
+    color: var(--fg-0);
+    font-family: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+    letter-spacing: -0.005em;
+  }
+
+  .mono { font-family: 'Geist Mono', ui-monospace, monospace; font-feature-settings: 'tnum'; }
+  .tabular { font-variant-numeric: tabular-nums; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--bd-1); border-radius: 10px; border: 2px solid var(--bg-0); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--bd-2); }
+
+  /* Focus */
+  button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
+  button { cursor: pointer; }
+  input:focus, select:focus, textarea:focus { outline: none; }
+
+  /* Utility classes */
+  .row { display: flex; align-items: center; }
+  .col { display: flex; flex-direction: column; }
+  .gap-1 { gap: 4px; } .gap-2 { gap: 8px; } .gap-3 { gap: 12px; } .gap-4 { gap: 16px; } .gap-5 { gap: 20px; } .gap-6 { gap: 24px; }
+  .grow { flex: 1; }
+
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.55; transform: scale(0.85); }
+  }
+  .pulse-dot { animation: pulse-dot 2s ease-in-out infinite; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spin { animation: spin 1s linear infinite; }
+
+  @keyframes fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  .fade-in { animation: fade-in 0.18s ease-out; }
+
+  @keyframes slide-in-right { from { transform: translateX(8px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+  /* Selection */
+  /* ========== DENSITY OVERRIDES ========== */
+  /* Comfortable density: scale up paddings, heights, gaps. Applied via data attribute. */
+  [data-density="comfortable"] {
+    --d-row-py: 14px;
+    --d-cell-py: 14px;
+    --d-card-p: 20px;
+    --d-card-header-py: 18px;
+  }
+  [data-density="comfortable"] body { font-size: 14px; }
+  [data-density="comfortable"] table th { padding: 11px 16px !important; font-size: 11.5px !important; }
+  [data-density="comfortable"] table td { padding: 14px 16px !important; }
+  [data-density="comfortable"] table { font-size: 13.5px !important; }
+  [data-density="comfortable"] button[class*="btn-"] { height: 36px !important; padding: 0 16px !important; font-size: 13px !important; }
+  [data-density="comfortable"] button[class*="btn-"][style*="height: 26px"],
+  [data-density="comfortable"] button[class*="btn-"][style*="height: 36px"] { height: auto !important; }
+  [data-density="comfortable"] input { font-size: 13px !important; }
+
+  ::selection { background: var(--accent-soft); color: var(--accent); }
+</style>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" src="tweaks-panel.jsx"></script>
+<script type="text/babel" src="primitives.jsx"></script>
+<script type="text/babel" src="icons.jsx"></script>
+<script type="text/babel" src="data.jsx"></script>
+<script type="text/babel" src="sidebar.jsx"></script>
+<script type="text/babel" src="screens-overview.jsx"></script>
+<script type="text/babel" src="screens-inventory.jsx"></script>
+<script type="text/babel" src="screens-financial.jsx"></script>
+<script type="text/babel" src="screens-other.jsx"></script>
+<script type="text/babel" src="app.jsx"></script>
+</body>
+</html>

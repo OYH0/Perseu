@@ -1,0 +1,9 @@
+{
+  "extends": "@churrascaria/config/typescript/node",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "exactOptionalPropertyTypes": false
+  },
+  "include": ["src"]
+}

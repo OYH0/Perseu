@@ -1,0 +1,545 @@
+import type { FastifyPluginAsync } from 'fastify';
+import { itemEstoqueSchema, movimentacaoSchema, transferenciaSchema, ajusteEstoqueSchema } from '@churrascaria/shared';
+import { calcularInfoItem, parseDataLocal } from '@churrascaria/shared';
+import { registrarAuditoria } from '../audit/audit.service.js';
+import { prisma } from '../../db/prisma.js';
+import type { JwtPayload } from '../../middleware/auth.js';
+import { publicarProdutoUpsert, publicarProdutoRemovido, produtoDeItem } from '../../eventos/publisher.js';
+
+const estoqueRoutes: FastifyPluginAsync = async (app) => {
+  // GET /estoque/resumo?empresaId= — totais por tipoEstoque para o overview
+  app.get('/resumo', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { empresaId } = request.query as { empresaId: string };
+    const user = request.user as JwtPayload;
+    if (user.papel !== 'master' && !user.empresaIds.includes(empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
+
+    // Carrega tipos cadastrados pelo Master (dinâmico) — junta com o grupo da empresa
+    const empresa = await prisma.empresa.findUnique({
+      where: { id: empresaId },
+      select: { grupoId: true },
+    });
+    const tiposDoGrupo = empresa?.grupoId
+      ? await prisma.tipoEstoque.findMany({
+          where: { grupoId: empresa.grupoId, ativo: true },
+          orderBy: { ordem: 'asc' },
+        })
+      : [];
+
+    const itens = await prisma.itemEstoque.findMany({
+      where: { empresaId, deletedAt: null },
+      select: { tipoEstoque: true, quantidadeAtual: true, quantidadeMinima: true },
+    });
+
+    // Slugs do banco que de fato têm itens — pode haver slug "órfão" (tipo deletado)
+    const slugsComItens = Array.from(new Set(itens.map((i) => i.tipoEstoque)));
+
+    // União: tipos cadastrados + slugs órfãos com itens
+    const slugs = Array.from(
+      new Set([...tiposDoGrupo.map((t) => t.slug), ...slugsComItens]),
+    );
+
+    const resumo = slugs.map((slug) => {
+      const tipo = tiposDoGrupo.find((t) => t.slug === slug);
+      const items = itens.filter((i) => i.tipoEstoque === slug);
+      const baixo = items.filter((i) => Number(i.quantidadeAtual) < Number(i.quantidadeMinima)).length;
+      return {
+        tipo: slug,
+        label: tipo?.nome ?? slug,
+        icone: tipo?.icone ?? 'package',
+        corHex: tipo?.corHex ?? null,
+        total: items.length,
+        baixoEstoque: baixo,
+        ocupacaoPct: items.length === 0 ? 0 : Math.round(((items.length - baixo) / items.length) * 100),
+      };
+    });
+
+    return reply.send(resumo);
+  });
+
+  // GET /estoque/carnes-mais-usadas?empresaId= — top 6 por saída últimos 7 dias
+  app.get('/carnes-mais-usadas', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { empresaId } = request.query as { empresaId: string };
+    const user = request.user as JwtPayload;
+    if (user.papel !== 'master' && !user.empresaIds.includes(empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
+    const sete = new Date(Date.now() - 7 * 86_400_000);
+    const saidas = await prisma.movimentacaoEstoque.groupBy({
+      by: ['itemId'],
+      where: { tipo: 'saida', data: { gte: sete }, item: { empresaId, tipoEstoque: 'camara-fria' } },
+      _sum: { quantidade: true },
+    });
+    const itens = await prisma.itemEstoque.findMany({
+      where: { id: { in: saidas.map((s) => s.itemId) } },
+      select: { id: true, nome: true },
+    });
+    const total = saidas.reduce((s, x) => s + Number(x._sum.quantidade ?? 0), 0);
+    const sorted = saidas
+      .map((s) => ({
+        itemId: s.itemId,
+        nome: itens.find((i) => i.id === s.itemId)?.nome ?? '?',
+        quantidade: Number(s._sum.quantidade ?? 0),
+      }))
+      .sort((a, b) => b.quantidade - a.quantidade);
+
+    const top6 = sorted.slice(0, 6);
+    const outros = sorted.slice(6).reduce((s, x) => s + x.quantidade, 0);
+    const fatias = total === 0
+      ? []
+      : [
+          ...top6.map((t) => ({ nome: t.nome, percentual: Math.round((t.quantidade / total) * 100) })),
+          ...(outros > 0 ? [{ nome: 'Outros', percentual: Math.round((outros / total) * 100) }] : []),
+        ];
+    return reply.send(fatias);
+  });
+
+  // GET /estoque/kpis?empresaId=
+  app.get('/kpis', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { empresaId } = request.query as { empresaId: string };
+    const user = request.user as JwtPayload;
+    if (user.papel !== 'master' && !user.empresaIds.includes(empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
+
+    const itens = await prisma.itemEstoque.findMany({
+      where: { empresaId, deletedAt: null },
+    });
+
+    const sete_dias_atras = new Date(Date.now() - 7 * 86_400_000);
+    const movs = await prisma.movimentacaoEstoque.count({
+      where: {
+        item: { empresaId },
+        data: { gte: sete_dias_atras },
+      },
+    });
+
+    const totalItens = itens.length;
+    const baixoEstoque = itens.filter((i) => Number(i.quantidadeAtual) < Number(i.quantidadeMinima)).length;
+    const valorInventariado = itens.reduce((s, i) => s + Number(i.quantidadeAtual) * Number(i.custoUnitario), 0);
+    const estoques = new Set(itens.map((i) => i.tipoEstoque)).size;
+
+    return reply.send({
+      totalItens,
+      quantidadeEstoques: estoques,
+      baixoEstoque,
+      movimentacoes7d: movs,
+      valorInventariado: Math.round(valorInventariado * 100) / 100,
+    });
+  });
+
+  // GET /estoque/itens?empresaId=&tipoEstoque=&status=&busca=&unidadeId=&page=&pageSize=
+  app.get('/itens', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const user = request.user as JwtPayload;
+    const { empresaId, tipoEstoque, status, busca, unidadeId, page = '1', pageSize = '50' } =
+      request.query as Record<string, string>;
+
+    if (user.papel !== 'master' && empresaId && !user.empresaIds.includes(empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
+
+    const p = parseInt(page), ps = parseInt(pageSize);
+    const where: NonNullable<Parameters<typeof prisma.itemEstoque.findMany>[0]>['where'] = {
+      deletedAt: null,
+      ...(empresaId && { empresaId }),
+      ...(tipoEstoque && { tipoEstoque }),
+      ...(unidadeId && { unidadeId }),
+      ...(busca && busca.length >= 2 && { nome: { contains: busca, mode: 'insensitive' as const } }),
+    };
+
+    const [total, itens] = await Promise.all([
+      prisma.itemEstoque.count({ where }),
+      prisma.itemEstoque.findMany({
+        where,
+        orderBy: [{ quantidadeAtual: 'asc' }, { nome: 'asc' }],
+        skip: (p - 1) * ps,
+        take: ps,
+        include: { unidade: { select: { codigo: true } } },
+      }),
+    ]);
+
+    const data = itens
+      .map((i) => {
+        const qtd = Number(i.quantidadeAtual);
+        const min = Number(i.quantidadeMinima);
+        const { status: itemStatus, percentual, cor } = calcularInfoItem(qtd, min);
+        return { ...i, quantidadeAtual: qtd, quantidadeMinima: min, custoUnitario: Number(i.custoUnitario), precoVenda: i.precoVenda != null ? Number(i.precoVenda) : null, status: itemStatus, percentualBarra: percentual, corBarra: cor };
+      })
+      .filter((i) => !status || status === 'Todos' || i.status === status)
+      .sort((a, b) => (a.status === 'Baixo' ? -1 : 1) - (b.status === 'Baixo' ? -1 : 1));
+
+    return reply.send({ data, total, page: p, pageSize: ps, totalPages: Math.ceil(total / ps) });
+  });
+
+  // POST /estoque/itens
+  app.post('/itens', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const input = itemEstoqueSchema.parse(request.body);
+    const user = request.user as JwtPayload;
+    if (user.papel !== 'master' && !user.empresaIds.includes(input.empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
+    const item = await prisma.itemEstoque.create({
+      data: {
+        ...input,
+        ...(input.dataValidade && { dataValidade: parseDataLocal(input.dataValidade) }),
+      },
+    });
+    void publicarProdutoUpsert(produtoDeItem(item)); // sincroniza catálogo com o PDV
+    return reply.code(201).send(item);
+  });
+
+  // PUT /estoque/itens/:id
+  app.put('/itens/:id', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const input = itemEstoqueSchema.partial().parse(request.body);
+    const item = await prisma.itemEstoque.findUnique({ where: { id } });
+    if (!item || item.deletedAt) return reply.code(404).send({ error: 'Item não encontrado' });
+    const user = request.user as JwtPayload;
+    if (user.papel !== 'master' && !user.empresaIds.includes(item.empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
+    const updated = await prisma.itemEstoque.update({
+      where: { id },
+      data: { ...input, ...(input.dataValidade && { dataValidade: parseDataLocal(input.dataValidade) }) },
+    });
+    void publicarProdutoUpsert(produtoDeItem(updated)); // sincroniza preço/dados com o PDV
+    return reply.send(updated);
+  });
+
+  // DELETE /estoque/itens/:id
+  app.delete('/itens/:id', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const user = request.user as JwtPayload;
+    if (user.papel === 'staff') return reply.code(403).send({ error: 'Ação requer papel Admin ou Master' });
+    const item = await prisma.itemEstoque.findUnique({ where: { id } });
+    if (!item || item.deletedAt) return reply.code(404).send({ error: 'Item não encontrado' });
+    await prisma.itemEstoque.update({ where: { id }, data: { deletedAt: new Date() } });
+    void publicarProdutoRemovido(id, item.empresaId); // remove do catálogo do PDV
+    return reply.send({ ok: true });
+  });
+
+  // POST /estoque/movimentacoes — entrada ou saída
+  app.post('/movimentacoes', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const input = movimentacaoSchema.parse(request.body);
+    const item = await prisma.itemEstoque.findUnique({ where: { id: input.itemId } });
+    if (!item || item.deletedAt) return reply.code(404).send({ error: 'Item não encontrado' });
+
+    const novaQtd = input.tipo === 'entrada'
+      ? Number(item.quantidadeAtual) + input.quantidade
+      : Number(item.quantidadeAtual) - input.quantidade;
+
+    if (novaQtd < 0) {
+      return reply.code(400).send({ error: 'Quantidade insuficiente em estoque' });
+    }
+
+    const [mov] = await prisma.$transaction([
+      prisma.movimentacaoEstoque.create({
+        data: {
+          itemId: input.itemId,
+          tipo: input.tipo,
+          quantidade: input.quantidade,
+          data: parseDataLocal(input.data),
+          responsavel: input.responsavel,
+          observacao: input.observacao,
+        },
+      }),
+      prisma.itemEstoque.update({
+        where: { id: input.itemId },
+        data: { quantidadeAtual: novaQtd },
+      }),
+    ]);
+
+    void publicarProdutoUpsert(produtoDeItem({ ...item, quantidadeAtual: novaQtd })); // estoque atualizado → PDV
+    return reply.code(201).send(mov);
+  });
+
+  // POST /estoque/transferencias — transação atômica ACID
+  app.post('/transferencias', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const input = transferenciaSchema.parse(request.body);
+    const item = await prisma.itemEstoque.findUnique({ where: { id: input.itemId } });
+    if (!item || item.deletedAt) return reply.code(404).send({ error: 'Item não encontrado' });
+
+    if (Number(item.quantidadeAtual) < input.quantidade) {
+      return reply.code(400).send({ error: 'Quantidade insuficiente para transferência' });
+    }
+
+    const transferencia = await prisma.$transaction(async (trx) => {
+      const transfer = await trx.transferencia.create({
+        data: {
+          itemId: input.itemId,
+          quantidade: input.quantidade,
+          origemUnidadeId: input.origemUnidadeId,
+          destinoUnidadeId: input.destinoUnidadeId,
+        },
+      });
+
+      await trx.movimentacaoEstoque.createMany({
+        data: [
+          {
+            itemId: input.itemId,
+            tipo: 'saida',
+            quantidade: input.quantidade,
+            responsavel: 'transferencia',
+            transferenciaId: transfer.id,
+          },
+          {
+            itemId: input.itemId,
+            tipo: 'entrada',
+            quantidade: input.quantidade,
+            responsavel: 'transferencia',
+            transferenciaId: transfer.id,
+          },
+        ],
+      });
+
+      await trx.itemEstoque.update({
+        where: { id: input.itemId },
+        data: { quantidadeAtual: { decrement: input.quantidade } },
+      });
+
+      return transfer;
+    });
+
+    return reply.code(201).send(transferencia);
+  });
+
+  // GET /estoque/itens/:id/historico
+  app.get('/itens/:id/historico', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const { page = '1', pageSize = '20' } = request.query as Record<string, string>;
+    const p = parseInt(page), ps = parseInt(pageSize);
+
+    const [total, data] = await Promise.all([
+      prisma.movimentacaoEstoque.count({ where: { itemId: id } }),
+      prisma.movimentacaoEstoque.findMany({
+        where: { itemId: id },
+        orderBy: { data: 'desc' },
+        skip: (p - 1) * ps,
+        take: ps,
+      }),
+    ]);
+
+    return reply.send({ data, total, page: p, pageSize: ps, totalPages: Math.ceil(total / ps) });
+  });
+
+  // GET /estoque/itens/qr/:codigo
+  app.get('/itens/qr/:codigo', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { codigo } = request.params as { codigo: string };
+    const item = await prisma.itemEstoque.findUnique({ where: { codigoQr: codigo } });
+    if (!item || item.deletedAt) {
+      return reply.code(404).send({ error: 'Item não encontrado', podeCadastrar: true });
+    }
+    return reply.send(item);
+  });
+
+  // ─── CÂMARA REFRIGERADA / DESCONGELAMENTO ───────────────────────────────
+
+  // GET /estoque/descongelamento?empresaId=
+  app.get('/descongelamento', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { empresaId } = request.query as { empresaId: string };
+    const data = await prisma.descongelamento.findMany({
+      where: { item: { empresaId } },
+      include: { item: { select: { nome: true } } },
+      orderBy: { inicioDescongelamento: 'desc' },
+    });
+    return reply.send(data);
+  });
+
+  // POST /estoque/descongelamento
+  app.post('/descongelamento', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { itemId, quantidade, unidadeCodigo } = request.body as { itemId: string; quantidade: number; unidadeCodigo: string };
+    const d = await prisma.descongelamento.create({
+      data: { itemId, quantidade, unidadeCodigo, status: 'Descongelando' },
+    });
+    return reply.code(201).send(d);
+  });
+
+  // PATCH /estoque/descongelamento/:id/pronto
+  app.patch('/descongelamento/:id/pronto', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const d = await prisma.descongelamento.update({
+      where: { id },
+      data: { status: 'Pronto', concluidoEm: new Date() },
+    });
+    return reply.send(d);
+  });
+
+  // PATCH /estoque/descongelamento/retirar-prontos
+  app.patch('/descongelamento/retirar-prontos', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { empresaId } = request.body as { empresaId: string };
+    const { count } = await prisma.descongelamento.deleteMany({
+      where: { status: 'Pronto', item: { empresaId } },
+    });
+    return reply.send({ removidos: count });
+  });
+
+  // ─── GOVERNANÇA: AJUSTES / PERDAS COM APROVAÇÃO ─────────────────────────
+  // Regra de ouro: estoque só muda via movimentação APROVADA. Staff solicita
+  // (entra como "pendente"); admin/master aprova e só então o saldo é debitado.
+
+  // POST /estoque/ajustes — registrar perda/quebra/consumo/validade/ajuste
+  app.post('/ajustes', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const input = ajusteEstoqueSchema.parse(request.body);
+    const user = request.user as JwtPayload;
+
+    const item = await prisma.itemEstoque.findUnique({ where: { id: input.itemId } });
+    if (!item || item.deletedAt) return reply.code(404).send({ error: 'Item não encontrado' });
+    if (user.papel !== 'master' && !user.empresaIds.includes(item.empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
+
+    // Admin/master aprova na hora; staff cria pendente (não mexe no saldo).
+    const aprovaDireto = user.papel === 'master' || user.papel === 'admin';
+    const delta = input.tipo === 'entrada' ? input.quantidade : -input.quantidade;
+
+    if (aprovaDireto && input.tipo === 'saida' && Number(item.quantidadeAtual) < input.quantidade) {
+      return reply.code(400).send({ error: 'Quantidade insuficiente em estoque' });
+    }
+
+    const mov = await prisma.$transaction(async (trx) => {
+      const m = await trx.movimentacaoEstoque.create({
+        data: {
+          itemId: input.itemId,
+          tipo: input.tipo,
+          motivo: input.motivo,
+          quantidade: input.quantidade,
+          custoUnitario: item.custoUnitario,
+          responsavel: user.email,
+          observacao: input.justificativa,
+          referenceType: 'ajuste',
+          status: aprovaDireto ? 'aprovada' : 'pendente',
+          createdById: user.sub,
+          ...(aprovaDireto ? { aprovadoPorId: user.sub, aprovadoEm: new Date() } : {}),
+        },
+      });
+      if (aprovaDireto) {
+        await trx.itemEstoque.update({
+          where: { id: input.itemId },
+          data: { quantidadeAtual: { increment: delta } },
+        });
+      }
+      return m;
+    });
+
+    return reply.code(201).send(mov);
+  });
+
+  // GET /estoque/ajustes?empresaId=&status=pendente — fila de aprovação
+  app.get('/ajustes', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { empresaId, status } = request.query as { empresaId?: string; status?: string };
+    const user = request.user as JwtPayload;
+    if (empresaId && user.papel !== 'master' && !user.empresaIds.includes(empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
+
+    const movs = await prisma.movimentacaoEstoque.findMany({
+      where: {
+        referenceType: 'ajuste',
+        ...(status && { status }),
+        ...(empresaId && { item: { empresaId } }),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      include: {
+        item: { select: { id: true, nome: true, unidadeId: true, quantidadeAtual: true } },
+        createdBy: { select: { nome: true, email: true } },
+        aprovadoPor: { select: { nome: true } },
+      },
+    });
+    return reply.send(movs);
+  });
+
+  // PATCH /estoque/ajustes/:id/aprovar — admin/master homologa e debita
+  app.patch('/ajustes/:id/aprovar', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const user = request.user as JwtPayload;
+    if (user.papel !== 'master' && user.papel !== 'admin') {
+      return reply.code(403).send({ error: 'Apenas admin ou master podem aprovar ajustes' });
+    }
+
+    const mov = await prisma.movimentacaoEstoque.findUnique({ where: { id }, include: { item: true } });
+    if (!mov || mov.referenceType !== 'ajuste') return reply.code(404).send({ error: 'Ajuste não encontrado' });
+    if (mov.status !== 'pendente') return reply.code(409).send({ error: `Ajuste já está ${mov.status}` });
+    if (user.papel !== 'master' && !user.empresaIds.includes(mov.item.empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
+
+    const delta = mov.tipo === 'entrada' ? Number(mov.quantidade) : -Number(mov.quantidade);
+    if (mov.tipo === 'saida' && Number(mov.item.quantidadeAtual) < Number(mov.quantidade)) {
+      return reply.code(400).send({ error: 'Quantidade insuficiente em estoque para aprovar' });
+    }
+
+    const atualizado = await prisma.$transaction(async (trx) => {
+      const m = await trx.movimentacaoEstoque.update({
+        where: { id },
+        data: { status: 'aprovada', aprovadoPorId: user.sub, aprovadoEm: new Date() },
+      });
+      await trx.itemEstoque.update({
+        where: { id: mov.itemId },
+        data: { quantidadeAtual: { increment: delta } },
+      });
+      return m;
+    });
+    await registrarAuditoria({
+      req: request, acao: 'approve', modulo: 'estoque-ajuste', entidadeId: id,
+      empresaId: mov.item.empresaId,
+      descricao: `Aprovou ${mov.motivo} de ${Number(mov.quantidade)}× "${mov.item.nome}"`,
+      antes: { status: 'pendente' }, depois: { status: 'aprovada' },
+    });
+    return reply.send(atualizado);
+  });
+
+  // PATCH /estoque/ajustes/:id/recusar — admin/master rejeita (auditável, não debita)
+  app.patch('/ajustes/:id/recusar', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const { motivoRecusa } = request.body as { motivoRecusa?: string };
+    const user = request.user as JwtPayload;
+    if (user.papel !== 'master' && user.papel !== 'admin') {
+      return reply.code(403).send({ error: 'Apenas admin ou master podem recusar ajustes' });
+    }
+
+    const mov = await prisma.movimentacaoEstoque.findUnique({ where: { id }, include: { item: true } });
+    if (!mov || mov.referenceType !== 'ajuste') return reply.code(404).send({ error: 'Ajuste não encontrado' });
+    if (mov.status !== 'pendente') return reply.code(409).send({ error: `Ajuste já está ${mov.status}` });
+    if (user.papel !== 'master' && !user.empresaIds.includes(mov.item.empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
+
+    const atualizado = await prisma.movimentacaoEstoque.update({
+      where: { id },
+      data: { status: 'recusada', aprovadoPorId: user.sub, aprovadoEm: new Date(), motivoRecusa: motivoRecusa ?? null },
+    });
+    await registrarAuditoria({
+      req: request, acao: 'reject', modulo: 'estoque-ajuste', entidadeId: id,
+      empresaId: mov.item.empresaId,
+      descricao: `Recusou ${mov.motivo} de ${Number(mov.quantidade)}× "${mov.item.nome}"${motivoRecusa ? ` — ${motivoRecusa}` : ''}`,
+      antes: { status: 'pendente' }, depois: { status: 'recusada' },
+    });
+    return reply.send(atualizado);
+  });
+
+  // GET /estoque/itens/:id/extrato — histórico completo de auditoria do item
+  app.get('/itens/:id/extrato', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const { page = '1', pageSize = '30' } = request.query as Record<string, string>;
+    const p = parseInt(page), ps = parseInt(pageSize);
+
+    const [total, data] = await Promise.all([
+      prisma.movimentacaoEstoque.count({ where: { itemId: id } }),
+      prisma.movimentacaoEstoque.findMany({
+        where: { itemId: id },
+        orderBy: { createdAt: 'desc' },
+        skip: (p - 1) * ps,
+        take: ps,
+        include: {
+          createdBy: { select: { nome: true, email: true } },
+          aprovadoPor: { select: { nome: true } },
+        },
+      }),
+    ]);
+    return reply.send({ data, total, page: p, pageSize: ps, totalPages: Math.ceil(total / ps) });
+  });
+};
+
+export default estoqueRoutes;

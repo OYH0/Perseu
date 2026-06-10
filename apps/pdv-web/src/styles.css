@@ -1,0 +1,29 @@
+:root {
+  --bg0: #0a0a0f;
+  --bg1: #141420;
+  --bg2: #1e1e2e;
+  --bd: #2a2a3c;
+  --fg0: #f4f4f6;
+  --fg1: #c9c9d4;
+  --fg2: #9090a0;
+  --fg3: #6a6a7c;
+  --accent: #22c55e;
+  --accent2: #16a34a;
+  --danger: #f05252;
+  --warning: #fbbf24;
+  --info: #60a5fa;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body, #root { height: 100%; }
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background: var(--bg0);
+  color: var(--fg0);
+  overflow: hidden;
+  user-select: none;
+}
+button { font-family: inherit; cursor: pointer; border: none; }
+input { font-family: inherit; }
+.mono { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: var(--bd); border-radius: 8px; }

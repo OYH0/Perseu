@@ -1,0 +1,248 @@
+// PDV — banco de dados PRÓPRIO, independente do CRM.
+// O client é gerado em ./generated/prisma p/ NÃO colidir com o client do CRM.
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── RÉPLICAS (sincronizadas do CRM via eventos; o PDV NUNCA lê tabelas do CRM) ──
+
+// Catálogo local de produtos — alimentado por eventos produto.upsert do CRM.
+// Permite o PDV operar OFFLINE (vende sem conexão com o CRM).
+model ProdutoPdv {
+  id                String   @id // = id do produto no CRM (chave de correlação)
+  empresaId         String
+  nome              String
+  categoria         String
+  codigo            String?  // código de barras / SKU (leitor do caixa)
+  precoVenda        Decimal  @db.Decimal(12, 2)
+  estoqueDisponivel Decimal  @db.Decimal(12, 3) @default(0)
+  tipoEstoque       String?
+  ativo             Boolean  @default(true)
+  atualizadoEm      DateTime @default(now()) // carimbo do evento aplicado
+
+  @@index([empresaId, ativo])
+  @@index([empresaId, nome])
+}
+
+// Lojas (empresas) disponíveis no PDV — alimentado por empresa.upsert do CRM.
+// Permite o seletor de loja do caixa mostrar nomes, não só IDs.
+model EmpresaPdv {
+  id           String   @id // = id da empresa no CRM
+  nome         String
+  grupoNome    String?
+  // Config da jornada do cliente (vinda do CRM via empresa.upsert).
+  exigirCliente Boolean @default(false)
+  exigirCpf     Boolean @default(false)
+  atualizadoEm DateTime @default(now())
+}
+
+// Operadores de caixa (réplica do CRM, com pinHash) — login OFFLINE no PDV.
+model OperadorPdv {
+  id           String   @id // = id no CRM
+  grupoId      String
+  nome         String
+  codigo       String   @unique
+  pinHash      String
+  ativo        Boolean  @default(true)
+  papel        String   @default("operador") // RBAC: operador|supervisor|gerente|administrador|master
+  supervisor   Boolean  @default(false) // derivado de papel (compat)
+  empresas     Json     // [{ id, nome }] lojas autorizadas
+  atualizadoEm DateTime @default(now())
+}
+
+// Cadastro local de clientes — alimentado por cliente.upsert do CRM.
+model ClientePdv {
+  id          String   @id // = id do cliente no CRM
+  empresaId   String
+  nome        String
+  telefone    String?
+  documento   String?
+  email       String?
+  nascimento  DateTime?
+  observacoes String?
+  pontos      Int      @default(0)
+  cashback    Decimal  @default(0) @db.Decimal(12, 2)
+  nivel       String   @default("bronze")
+  progressoNivel Int   @default(0)
+  totalCompras       Int      @default(0)
+  valorTotalComprado Decimal  @default(0) @db.Decimal(14, 2)
+  ticketMedio        Decimal  @default(0) @db.Decimal(12, 2)
+  ultimaCompraEm     DateTime?
+  atualizadoEm DateTime @default(now())
+
+  @@index([empresaId, nome])
+  @@index([empresaId, documento])
+}
+
+// ─── DOMÍNIO PRÓPRIO DO PDV ──────────────────────────────────────────────────
+
+model Caixa {
+  id             String    @id @default(uuid())
+  empresaId      String
+  operador       String
+  operadorId     String?   // operador autenticado (auditoria)
+  status         String    @default("aberto") // aberto | fechado
+  valorAbertura  Decimal   @db.Decimal(12, 2) @default(0)
+  valorFechamento Decimal? @db.Decimal(12, 2) // valor CONTADO na gaveta ao fechar
+  diferenca      Decimal?  @db.Decimal(12, 2) // contado − esperado (+sobra / −falta)
+  justificativa  String?   // obrigatória quando há diferença
+  supervisorId   String?   // autorizou diferença grande (PIN supervisor)
+  supervisorNome String?
+  comprovante    Json?     // snapshot imutável do fechamento (auditoria)
+  abertoEm       DateTime  @default(now())
+  fechadoEm      DateTime?
+
+  vendas         Venda[]
+  movimentos     MovimentoCaixa[]
+
+  @@index([empresaId, status])
+}
+
+// Sangria / suprimento / reforço de caixa.
+model MovimentoCaixa {
+  id        String   @id @default(uuid())
+  caixaId   String
+  tipo      String   // suprimento | sangria
+  valor     Decimal  @db.Decimal(12, 2)
+  motivo    String?
+  operador  String
+  criadoEm  DateTime @default(now())
+
+  caixa Caixa @relation(fields: [caixaId], references: [id], onDelete: Cascade)
+
+  @@index([caixaId])
+}
+
+// Trilha de operação do caixa: bloqueio, retomada e TROCA de operador (auditoria).
+model LogCaixa {
+  id           String   @id @default(uuid())
+  caixaId      String
+  empresaId    String
+  tipo         String   // bloqueio | assumir
+  operadorId   String?
+  operadorNome String
+  detalhe      String?  // 'troca de operador' | 'retomada'
+  criadoEm     DateTime @default(now())
+
+  @@index([caixaId, criadoEm])
+}
+
+model Venda {
+  id             String   @id @default(uuid())
+  empresaId      String
+  caixaId        String?
+  clienteId      String?  // id do cliente no CRM (réplica)
+  operador       String
+  operadorId     String?  // operador autenticado (auditoria)
+  subtotal       Decimal  @db.Decimal(12, 2)
+  desconto       Decimal  @db.Decimal(12, 2) @default(0)
+  total          Decimal  @db.Decimal(12, 2)
+  formaPagamento String
+  pago           Boolean  @default(true)
+  status         String   @default("concluida") // concluida | cancelada
+  // Auditoria de autorização (ex.: desconto acima do limite liberado por supervisor).
+  supervisorId   String?
+  supervisorNome String?
+  // Cancelamento (a venda NUNCA é apagada — vira status cancelada com trilha).
+  canceladaEm        DateTime?
+  motivoCancelamento String?
+  canceladaPorId     String?
+  canceladaPorNome   String?
+  cancelSupervisor   String?  // supervisor que autorizou o cancelamento
+  ocorridaEm     DateTime @default(now())
+  // Offline-first: a venda existe localmente mesmo sem CRM; sincroniza depois.
+  sincronizadaEm DateTime?
+
+  itens  ItemVenda[]
+  caixa  Caixa?      @relation(fields: [caixaId], references: [id])
+
+  @@index([empresaId, status])
+  @@index([caixaId])
+}
+
+model ItemVenda {
+  id            String  @id @default(uuid())
+  vendaId       String
+  produtoId     String
+  produtoNome   String
+  quantidade    Decimal @db.Decimal(12, 3)
+  precoUnitario Decimal @db.Decimal(12, 2)
+  subtotal      Decimal @db.Decimal(12, 2)
+
+  venda Venda @relation(fields: [vendaId], references: [id], onDelete: Cascade)
+
+  @@index([vendaId])
+}
+
+// ─── IMPRESSÃO ───────────────────────────────────────────────────────────────
+
+// Impressora configurada por loja. Camada de impressão suporta navegador (window.print)
+// e ESC/POS via TCP/IP hoje; USB/Bluetooth ficam para os apps nativos (mesmo contrato).
+model Impressora {
+  id                 String   @id @default(uuid())
+  empresaId          String
+  nome               String
+  tipo               String   @default("browser") // browser | esc_pos_tcp  (futuro: esc_pos_usb | esc_pos_bluetooth)
+  ip                 String?
+  porta              Int?     @default(9100)
+  modoImpressao      String   @default("auto")    // auto | perguntar | nao
+  vias               Int      @default(1)
+  tipoDocumento      String   @default("cupom_simples") // cupom_simples | nao_fiscal | pedido_interno | comprovante
+  // Formas de pagamento que disparam impressão automática (ex.: dinheiro sim, pix não).
+  formasAutoImprimir String[] @default(["dinheiro", "cartao_credito", "cartao_debito", "pix", "fiado"])
+  padrao             Boolean  @default(true)
+  ativa              Boolean  @default(true)
+  criadoEm           DateTime @default(now())
+  atualizadoEm       DateTime @updatedAt
+
+  @@index([empresaId, ativa])
+}
+
+// Cupom gerado por venda — guarda conteúdo, status de impressão e nº de reimpressões
+// (auditoria + reimpressão quando o papel acaba / a impressão falha).
+model Cupom {
+  id            String   @id @default(uuid())
+  vendaId       String
+  empresaId     String
+  impressoraId  String?
+  tipoDocumento String   @default("cupom_simples")
+  conteudo      Json     // estrutura do cupom (loja, itens, totais, pagamento…)
+  texto         String   // versão texto (base p/ ESC/POS e fallback)
+  status        String   @default("pendente") // pendente | impresso | erro | nao_impresso
+  erro          String?
+  vias          Int      @default(1)
+  reimpressoes  Int      @default(0)
+  criadoEm      DateTime @default(now())
+  impressoEm    DateTime?
+
+  @@index([vendaId])
+  @@index([empresaId, criadoEm])
+}
+
+// ─── OUTBOX (offline-first): eventos a publicar ao CRM ───────────────────────
+// A venda grava local + um registro aqui. Um worker drena para o barramento.
+// Se estiver offline, acumula e drena quando a conexão voltar.
+model EventoOutbox {
+  id         String   @id @default(uuid())
+  tipo       String   // venda.realizada | venda.cancelada | caixa.aberto | caixa.fechado
+  payload    Json
+  criadoEm   DateTime @default(now())
+  enviadoEm  DateTime?
+  tentativas Int      @default(0)
+  ultimoErro String?
+
+  @@index([enviadoEm])
+}
+
+// ─── INBOX: idempotência de eventos recebidos do CRM ─────────────────────────
+model EventoProcessado {
+  id          String   @id // = id do evento (envelope)
+  tipo        String
+  processadoEm DateTime @default(now())
+}

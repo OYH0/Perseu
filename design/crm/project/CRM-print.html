@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light" data-density="compact">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CRM — Companhia do Churrasco (PDF)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg-0: oklch(0.145 0.003 270);
+    --bg-1: oklch(0.175 0.004 270);
+    --bg-2: oklch(0.205 0.005 270);
+    --bg-3: oklch(0.235 0.006 270);
+    --bg-hover: oklch(0.225 0.006 270);
+    --bd-1: oklch(0.255 0.006 270);
+    --bd-2: oklch(0.310 0.008 270);
+    --bd-strong: oklch(0.380 0.010 270);
+    --fg-0: oklch(0.985 0.002 270);
+    --fg-1: oklch(0.870 0.004 270);
+    --fg-2: oklch(0.660 0.006 270);
+    --fg-3: oklch(0.480 0.007 270);
+    --fg-4: oklch(0.360 0.007 270);
+    --accent: oklch(0.72 0.175 50);
+    --accent-soft: oklch(0.72 0.175 50 / 0.15);
+    --accent-hover: oklch(0.78 0.175 50);
+    --accent-fg: oklch(0.14 0.005 270);
+    --success: oklch(0.74 0.14 150);
+    --success-soft: oklch(0.74 0.14 150 / 0.14);
+    --warning: oklch(0.80 0.15 80);
+    --warning-soft: oklch(0.80 0.15 80 / 0.14);
+    --danger: oklch(0.68 0.20 25);
+    --danger-soft: oklch(0.68 0.20 25 / 0.14);
+    --info: oklch(0.72 0.13 240);
+    --info-soft: oklch(0.72 0.13 240 / 0.14);
+    --violet: oklch(0.70 0.16 290);
+    --violet-soft: oklch(0.70 0.16 290 / 0.14);
+    --r-sm: 6px; --r-md: 8px; --r-lg: 10px; --r-xl: 14px;
+  }
+
+  [data-theme="light"] {
+    --bg-0: oklch(0.985 0.002 270);
+    --bg-1: oklch(1.000 0 0);
+    --bg-2: oklch(0.965 0.003 270);
+    --bg-3: oklch(0.935 0.004 270);
+    --bg-hover: oklch(0.950 0.004 270);
+    --bd-1: oklch(0.915 0.005 270);
+    --bd-2: oklch(0.860 0.007 270);
+    --bd-strong: oklch(0.760 0.008 270);
+    --fg-0: oklch(0.180 0.005 270);
+    --fg-1: oklch(0.300 0.006 270);
+    --fg-2: oklch(0.460 0.007 270);
+    --fg-3: oklch(0.580 0.007 270);
+    --fg-4: oklch(0.680 0.008 270);
+    --accent: oklch(0.62 0.18 50);
+    --accent-soft: oklch(0.62 0.18 50 / 0.12);
+    --accent-hover: oklch(0.56 0.18 50);
+    --accent-fg: oklch(1.0 0 0);
+    --success: oklch(0.56 0.15 150);
+    --success-soft: oklch(0.56 0.15 150 / 0.12);
+    --warning: oklch(0.68 0.16 70);
+    --warning-soft: oklch(0.68 0.16 70 / 0.13);
+    --danger: oklch(0.58 0.22 25);
+    --danger-soft: oklch(0.58 0.22 25 / 0.12);
+    --info: oklch(0.58 0.15 240);
+    --info-soft: oklch(0.58 0.15 240 / 0.12);
+    --violet: oklch(0.58 0.18 290);
+    --violet-soft: oklch(0.58 0.18 290 / 0.12);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg-0);
+    color: var(--fg-0);
+    font-family: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 12px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+    letter-spacing: -0.005em;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .mono { font-family: 'Geist Mono', ui-monospace, monospace; font-feature-settings: 'tnum'; }
+  .tabular { font-variant-numeric: tabular-nums; }
+
+  button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
+  input:focus, select:focus, textarea:focus { outline: none; }
+
+  .row { display: flex; align-items: center; }
+  .col { display: flex; flex-direction: column; }
+  .gap-1 { gap: 4px; } .gap-2 { gap: 8px; } .gap-3 { gap: 12px; } .gap-4 { gap: 16px; }
+
+  .pulse-dot, .spin, .fade-in { animation: none !important; }
+
+  ::-webkit-scrollbar { width: 0; height: 0; }
+
+  /* PRINT LAYOUT */
+  @page {
+    size: landscape;
+    margin: 0;
+  }
+
+  .print-page {
+    width: 1280px;
+    min-height: 880px;
+    background: var(--bg-0);
+    page-break-after: always;
+    break-after: page;
+    page-break-inside: avoid;
+    overflow: hidden;
+    position: relative;
+  }
+  .print-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .print-page__label {
+    position: absolute;
+    top: 14px;
+    right: 18px;
+    font-size: 9.5px;
+    font-weight: 500;
+    color: var(--fg-3);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    z-index: 10;
+  }
+  .print-page__num {
+    position: absolute;
+    bottom: 14px;
+    right: 18px;
+    font-family: 'Geist Mono', monospace;
+    font-size: 10px;
+    color: var(--fg-3);
+    z-index: 10;
+  }
+  .print-page__brand {
+    position: absolute;
+    bottom: 14px;
+    left: 18px;
+    font-size: 10px;
+    color: var(--fg-3);
+    z-index: 10;
+  }
+
+  @media screen {
+    body { padding: 20px; display: flex; flex-direction: column; gap: 20px; align-items: center; }
+    .print-page { box-shadow: 0 2px 18px rgba(0,0,0,0.06); border: 1px solid var(--bd-1); border-radius: 6px; }
+  }
+
+  @media print {
+    body { padding: 0; gap: 0; }
+    .print-page { box-shadow: none; border: none; border-radius: 0; }
+  }
+</style>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" src="tweaks-panel.jsx"></script>
+<script type="text/babel" src="primitives.jsx"></script>
+<script type="text/babel" src="icons.jsx"></script>
+<script type="text/babel" src="data.jsx"></script>
+<script type="text/babel" src="sidebar.jsx"></script>
+<script type="text/babel" src="screens-overview.jsx"></script>
+<script type="text/babel" src="screens-inventory.jsx"></script>
+<script type="text/babel" src="screens-financial.jsx"></script>
+<script type="text/babel" src="screens-other.jsx"></script>
+
+<script type="text/babel">
+/* Print-mode app — renders all screens stacked, each on its own page */
+
+const PRINT_SCREENS = [
+  { id: 'dashboard', label: 'Visão Geral', Comp: ScreenDashboard, group: 'HOME' },
+  { id: 'despesas', label: 'Despesas', Comp: ScreenDespesas, group: 'FINANCEIRO' },
+  { id: 'receitas', label: 'Receitas', Comp: ScreenReceitas, group: 'FINANCEIRO' },
+  { id: 'relatorios', label: 'Relatórios', Comp: ScreenRelatorios, group: 'FINANCEIRO' },
+  { id: 'companhia', label: 'Cia. Churrasco', Comp: ScreenCompanhia, group: 'FINANCEIRO' },
+  { id: 'camerino', label: 'Camerino', Comp: ScreenCamerino, group: 'FINANCEIRO' },
+  { id: 'johnny', label: 'Johnny Rockets', Comp: ScreenJohnny, group: 'FINANCEIRO' },
+  { id: 'inventory', label: 'Inventário', Comp: ScreenInventory, group: 'ESTOQUE' },
+  { id: 'camara-fria', label: 'Câmara Fria', Comp: ScreenCamaraFria, group: 'ESTOQUE' },
+  { id: 'camara-refrigerada', label: 'Câmara Refrigerada', Comp: ScreenRefrigerada, group: 'ESTOQUE' },
+  { id: 'estoque-seco', label: 'Estoque Seco', Comp: ScreenEstoqueSeco, group: 'ESTOQUE' },
+  { id: 'bebidas', label: 'Bebidas', Comp: ScreenBebidas, group: 'ESTOQUE' },
+  { id: 'descartaveis', label: 'Descartáveis', Comp: ScreenDescartaveis, group: 'ESTOQUE' },
+  { id: 'pedidos', label: 'Pedidos', Comp: ScreenPedidos, group: 'ESTOQUE' },
+  { id: 'abc', label: 'Análise ABC', Comp: ScreenABC, group: 'ESTOQUE' },
+  { id: 'alertas', label: 'Alertas', Comp: ScreenAlertas, group: 'ESTOQUE' },
+  { id: 'clientes', label: 'Clientes', Comp: ScreenClientes, group: 'CRM' },
+  { id: 'fornecedores', label: 'Fornecedores', Comp: ScreenFornecedores, group: 'CRM' },
+  { id: 'rh', label: 'RH / Equipe', Comp: ScreenRH, group: 'CRM' },
+  { id: 'settings', label: 'Configurações', Comp: ScreenSettings, group: 'SISTEMA' },
+  { id: 'master', label: 'Painel Master', Comp: ScreenMaster, group: 'SISTEMA' },
+];
+
+const PrintTopbar = ({ label, group }) => (
+  <header style={{
+    display: 'flex', alignItems: 'center', gap: 14,
+    padding: '0 18px',
+    height: 44,
+    borderBottom: '1px solid var(--bd-1)',
+    background: 'var(--bg-0)',
+    flexShrink: 0,
+  }}>
+    <div style={{
+      width: 22, height: 22, borderRadius: 6,
+      background: 'linear-gradient(135deg, var(--accent), oklch(0.58 0.18 30))',
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+      color: '#fff',
+    }}>
+      <Icons.flame size={12} strokeWidth={2.2} />
+    </div>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+      <span style={{ color: 'var(--fg-3)' }}>{group}</span>
+      <span style={{ color: 'var(--fg-4)' }}>/</span>
+      <span style={{ color: 'var(--fg-0)', fontWeight: 500 }}>{label}</span>
+    </div>
+    <div style={{ flex: 1 }} />
+    <Badge tone="warning"><Icons.crown size={10} strokeWidth={2.5} />Enterprise</Badge>
+    <div style={{
+      display: 'flex', alignItems: 'center', gap: 8,
+      padding: '3px 9px 3px 3px',
+      background: 'var(--bg-1)',
+      border: '1px solid var(--bd-1)',
+      borderRadius: 7,
+    }}>
+      <Avatar name={DATA.user.name} size={22} role="master" />
+      <span style={{ fontSize: 12, fontWeight: 500 }}>{DATA.user.name.split(' ')[0]}</span>
+    </div>
+  </header>
+);
+
+const PrintCover = () => (
+  <div className="print-page" style={{
+    display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+    padding: 80,
+    background: 'linear-gradient(135deg, var(--bg-1) 0%, var(--bg-0) 100%)',
+  }}>
+    <div style={{
+      width: 88, height: 88, borderRadius: 22,
+      background: 'linear-gradient(135deg, var(--accent), oklch(0.58 0.18 30))',
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+      color: '#fff', marginBottom: 32,
+      boxShadow: '0 8px 24px oklch(0.62 0.18 50 / 0.25)',
+    }}>
+      <Icons.flame size={42} strokeWidth={2.2} />
+    </div>
+    <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.15em', marginBottom: 14 }}>
+      Grupo Camerino
+    </div>
+    <h1 style={{
+      margin: 0, fontSize: 64, fontWeight: 700, letterSpacing: '-0.03em',
+      color: 'var(--fg-0)', textAlign: 'center', lineHeight: 1.05,
+    }}>
+      CRM Companhia<br />do Churrasco
+    </h1>
+    <div style={{ fontSize: 18, color: 'var(--fg-2)', marginTop: 22, textAlign: 'center', maxWidth: 580, lineHeight: 1.5 }}>
+      Redesign completo da interface — sistema de gestão integrada de estoque,
+      financeiro, clientes e operações.
+    </div>
+    <div style={{
+      marginTop: 56, display: 'flex', gap: 22, fontSize: 12.5, color: 'var(--fg-3)',
+    }}>
+      <span><span style={{ color: 'var(--fg-1)', fontWeight: 600 }}>20</span> telas</span>
+      <span>·</span>
+      <span><span style={{ color: 'var(--fg-1)', fontWeight: 600 }}>4</span> empresas</span>
+      <span>·</span>
+      <span><span style={{ color: 'var(--fg-1)', fontWeight: 600 }}>5</span> módulos</span>
+      <span>·</span>
+      <span>Maio 2026</span>
+    </div>
+  </div>
+);
+
+const PrintApp = () => {
+  return (
+    <>
+      <PrintCover />
+      {PRINT_SCREENS.map((s, idx) => {
+        const Comp = s.Comp;
+        return (
+          <div key={s.id} className="print-page">
+            <span className="print-page__label">{s.group} / {s.label}</span>
+            <PrintTopbar label={s.label} group={s.group} />
+            <div style={{ padding: 18 }}>
+              <Comp />
+            </div>
+            <span className="print-page__brand">CRM Companhia do Churrasco · Grupo Camerino</span>
+            <span className="print-page__num">{String(idx + 2).padStart(2, '0')} / {PRINT_SCREENS.length + 1}</span>
+          </div>
+        );
+      })}
+    </>
+  );
+};
+
+ReactDOM.createRoot(document.getElementById('root')).render(<PrintApp />);
+
+// Auto-print after everything loads
+(async () => {
+  try { await document.fonts.ready; } catch {}
+  // Wait for React to render all screens
+  await new Promise(r => setTimeout(r, 1800));
+  window.print();
+})();
+</script>
+</body>
+</html>

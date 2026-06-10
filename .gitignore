@@ -1,0 +1,36 @@
+# deps / build
+node_modules
+dist
+.next
+.turbo
+*.tsbuildinfo
+coverage
+*.log
+
+# segredos — NUNCA commitar
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.pfx
+*.p12
+secrets/
+
+# prisma client gerado (build output — regenera com `prisma generate`)
+apps/pdv-api/generated/
+
+# arquivos enviados pelos usuários (logos etc.)
+uploads/
+apps/api/uploads/
+
+# backups e dumps de banco
+backups/
+*.dump
+*.sql.gz
+*.sqlite
+*.db
+
+# SO / editor
+.DS_Store
+Thumbs.db

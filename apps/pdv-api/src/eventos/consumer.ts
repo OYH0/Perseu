@@ -1,0 +1,96 @@
+/**
+ * Consome eventos do CRM (FILA_CRM_PARA_PDV) e mantém as RÉPLICAS locais
+ * (ProdutoPdv, ClientePdv). É isso que permite o PDV operar offline: ele vende
+ * a partir da própria cópia, sincronizada por eventos — nunca lê o banco do CRM.
+ * Idempotente via tabela EventoProcessado.
+ */
+import { Worker } from 'bullmq';
+import {
+  FILA_CRM_PARA_PDV,
+  produtoUpsertSchema,
+  produtoRemovidoSchema,
+  clienteUpsertSchema,
+  empresaUpsertSchema,
+  operadorUpsertSchema,
+  operadorRemovidoSchema,
+  type Evento,
+} from '@churrascaria/contracts';
+import { prisma } from '../db/prisma.js';
+
+const connection = {
+  host: process.env['REDIS_HOST'] ?? 'localhost',
+  port: parseInt(process.env['REDIS_PORT'] ?? '6379'),
+};
+
+export function startConsumidorCrm(): Worker {
+  const worker = new Worker(
+    FILA_CRM_PARA_PDV,
+    async (job) => {
+      const ev = job.data as Evento;
+      const ja = await prisma.eventoProcessado.findUnique({ where: { id: ev.id } });
+      if (ja) return; // já aplicado — idempotência
+
+      switch (ev.tipo) {
+        case 'produto.upsert': {
+          const p = produtoUpsertSchema.parse(ev.payload);
+          const dados = {
+            empresaId: p.empresaId,
+            nome: p.nome,
+            categoria: p.categoria,
+            codigo: p.codigo ?? null,
+            precoVenda: p.precoVenda,
+            estoqueDisponivel: p.estoqueDisponivel,
+            tipoEstoque: p.tipoEstoque ?? null,
+            ativo: p.ativo,
+            atualizadoEm: new Date(p.atualizadoEm),
+          };
+          await prisma.produtoPdv.upsert({ where: { id: p.id }, create: { id: p.id, ...dados }, update: dados });
+          break;
+        }
+        case 'produto.removido': {
+          const p = produtoRemovidoSchema.parse(ev.payload);
+          await prisma.produtoPdv.updateMany({ where: { id: p.id }, data: { ativo: false } });
+          break;
+        }
+        case 'cliente.upsert': {
+          const c = clienteUpsertSchema.parse(ev.payload);
+          const dados = {
+            empresaId: c.empresaId, nome: c.nome, telefone: c.telefone ?? null, documento: c.documento ?? null,
+            email: c.email ?? null, nascimento: c.nascimento ? new Date(c.nascimento) : null, observacoes: c.observacoes ?? null,
+            pontos: c.pontos, cashback: c.cashback, nivel: c.nivel, progressoNivel: c.progressoNivel,
+            totalCompras: c.totalCompras, valorTotalComprado: c.valorTotalComprado, ticketMedio: c.ticketMedio,
+            ultimaCompraEm: c.ultimaCompraEm ? new Date(c.ultimaCompraEm) : null, atualizadoEm: new Date(),
+          };
+          await prisma.clientePdv.upsert({ where: { id: c.id }, create: { id: c.id, ...dados }, update: dados });
+          break;
+        }
+        case 'empresa.upsert': {
+          const e = empresaUpsertSchema.parse(ev.payload);
+          const dados = { nome: e.nome, grupoNome: e.grupoNome ?? null, exigirCliente: e.exigirCliente, exigirCpf: e.exigirCpf, atualizadoEm: new Date() };
+          await prisma.empresaPdv.upsert({ where: { id: e.id }, create: { id: e.id, ...dados }, update: dados });
+          break;
+        }
+        case 'operador.upsert': {
+          const o = operadorUpsertSchema.parse(ev.payload);
+          const dados = { grupoId: o.grupoId, nome: o.nome, codigo: o.codigo, pinHash: o.pinHash, ativo: o.ativo, papel: o.papel, supervisor: o.supervisor, empresas: o.empresas as unknown as object, atualizadoEm: new Date() };
+          await prisma.operadorPdv.upsert({ where: { id: o.id }, create: { id: o.id, ...dados }, update: dados });
+          break;
+        }
+        case 'operador.removido': {
+          const o = operadorRemovidoSchema.parse(ev.payload);
+          await prisma.operadorPdv.deleteMany({ where: { id: o.id } });
+          break;
+        }
+        default:
+          return; // evento que não nos interessa
+      }
+
+      await prisma.eventoProcessado.create({ data: { id: ev.id, tipo: ev.tipo } });
+    },
+    { connection },
+  );
+
+  worker.on('failed', (job, err) => console.error('[pdv-api consumer] falhou', job?.id, err.message));
+  worker.on('ready', () => console.log('[pdv-api] consumidor de eventos do CRM pronto'));
+  return worker;
+}

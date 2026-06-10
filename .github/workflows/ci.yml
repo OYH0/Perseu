@@ -1,0 +1,154 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  TEST_DATABASE_URL: postgresql://churrascaria:churrascaria_dev@localhost:5432/churrascaria_test?schema=public
+  DATABASE_URL: postgresql://churrascaria:churrascaria_dev@localhost:5432/churrascaria_test?schema=public
+  REDIS_URL: redis://localhost:6379
+  REDIS_HOST: localhost
+  REDIS_PORT: '6379'
+  JWT_SECRET: ci-secret
+  JWT_REFRESH_SECRET: ci-refresh-secret
+  JWT_EXPIRES_IN: 15m
+  BCRYPT_ROUNDS: '4'
+  NODE_ENV: test
+
+jobs:
+  shared-tests-and-typecheck:
+    name: Typecheck + Unit tests (shared)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - name: Typecheck shared
+        run: npm run -w @churrascaria/shared build
+      - name: Test shared
+        run: npm run -w @churrascaria/shared test
+
+  api-tests:
+    name: API integration tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: churrascaria
+          POSTGRES_PASSWORD: churrascaria_dev
+          POSTGRES_DB: churrascaria_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U churrascaria -d churrascaria_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - name: Prisma generate
+        run: npm run -w @churrascaria/api db:generate
+      - name: Apply migrations
+        working-directory: apps/api
+        run: npx prisma migrate deploy
+      - name: Typecheck api
+        working-directory: apps/api
+        run: npx tsc --noEmit
+      - name: Integration tests
+        run: npm run -w @churrascaria/api test
+
+  web-build:
+    name: Web typecheck + build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - name: Prisma generate (needed for shared/api types)
+        run: npm run -w @churrascaria/api db:generate
+      - name: Typecheck + build web
+        run: npm run -w @churrascaria/web build
+
+  e2e:
+    name: E2E Playwright
+    runs-on: ubuntu-latest
+    needs: [api-tests, web-build]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: churrascaria
+          POSTGRES_PASSWORD: churrascaria_dev
+          POSTGRES_DB: churrascaria
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U churrascaria -d churrascaria"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://churrascaria:churrascaria_dev@localhost:5432/churrascaria?schema=public
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - name: Prisma generate
+        run: npm run -w @churrascaria/api db:generate
+      - name: Migrate + seed (dev DB)
+        working-directory: apps/api
+        run: |
+          npx prisma migrate deploy
+          npx tsx src/db/seed.ts
+      - name: Install Playwright browsers
+        working-directory: apps/web
+        run: npx playwright install --with-deps chromium
+      - name: Start API in background
+        working-directory: apps/api
+        run: |
+          nohup npx tsx src/server.ts > api.log 2>&1 &
+          for i in {1..30}; do
+            curl -fs http://localhost:3001/health && break
+            sleep 1
+          done
+      - name: Start Web in background
+        working-directory: apps/web
+        run: |
+          nohup npm run dev -- --host > web.log 2>&1 &
+          for i in {1..30}; do
+            curl -fs http://localhost:5173 && break
+            sleep 1
+          done
+      - name: Run Playwright tests
+        working-directory: apps/web
+        run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7

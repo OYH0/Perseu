@@ -1,0 +1,157 @@
+import { Icons } from './ui/icons';
+import type { TipoEstoqueResumo } from './grupo/GrupoContext';
+
+export interface NavItem {
+  id: string;
+  label: string;
+  icon: keyof typeof Icons;
+  iconColor?: string;
+  path: string;
+  badge?: { tone: 'danger' | 'warning' | 'accent' | 'info' | 'success'; text: string };
+}
+
+export interface NavGroup {
+  id: string;
+  label?: string;
+  items: NavItem[];
+}
+
+const TODOS_OS_MODULOS_DEFAULT = ['estoque', 'pedidos', 'financeiro', 'crm', 'rh', 'alertas'] as const;
+
+interface BuildNavInput {
+  modulosAtivos?: string[];
+  tiposEstoque?: TipoEstoqueResumo[];
+  papel?: 'master' | 'admin' | 'staff';
+}
+
+/**
+ * Gera a estrutura de navegação a partir da configuração do grupo.
+ * - Se `modulosAtivos` for vazio ou indefinido, assume todos ligados (para grupos legados).
+ * - Tipos de estoque vêm do banco; cada um vira item dentro do grupo "Estoque" com rota /estoque/:slug.
+ * - Painel Master e Personalizar aparecem apenas para admin/master.
+ */
+export function buildNav(input: BuildNavInput = {}): NavGroup[] {
+  const ativos = input.modulosAtivos && input.modulosAtivos.length > 0
+    ? new Set(input.modulosAtivos)
+    : new Set<string>(TODOS_OS_MODULOS_DEFAULT);
+
+  const ehAdminOuMaster = input.papel === 'master' || input.papel === 'admin';
+
+  const groups: NavGroup[] = [];
+
+  // ── HOME (sempre visível) ──
+  groups.push({
+    id: 'home',
+    items: [{ id: 'dashboard', label: 'Visão Geral', icon: 'home', path: '/' }],
+  });
+
+  // ── FINANCEIRO ──
+  if (ativos.has('financeiro')) {
+    groups.push({
+      id: 'financeiro',
+      label: 'Financeiro',
+      items: [
+        { id: 'despesas', label: 'Despesas', icon: 'trendingDown', path: '/despesas' },
+        { id: 'receitas', label: 'Receitas', icon: 'trending', path: '/receitas' },
+        { id: 'recorrencias', label: 'Recorrências', icon: 'calendar', path: '/recorrencias' },
+        { id: 'relatorios', label: 'Relatórios', icon: 'chart', path: '/relatorios' },
+      ],
+    });
+  }
+
+  // ── ESTOQUE — dinâmico a partir de TipoEstoque ──
+  if (ativos.has('estoque')) {
+    const itensEstoque: NavItem[] = [
+      { id: 'inventario', label: 'Inventário', icon: 'layers', path: '/inventario' },
+    ];
+
+    // Fila de aprovação de perdas/ajustes — só gestor (admin/master)
+    if (ehAdminOuMaster) {
+      itensEstoque.push({ id: 'aprovacoes', label: 'Aprovações', icon: 'shield', path: '/aprovacoes' });
+    }
+
+    const tipos = (input.tiposEstoque ?? [])
+      .filter((t) => t.ativo)
+      .sort((a, b) => a.ordem - b.ordem);
+
+    for (const t of tipos) {
+      const icone = (t.icone && (t.icone in Icons) ? (t.icone as keyof typeof Icons) : 'package');
+      const item: NavItem = {
+        id: `estoque-${t.slug}`,
+        label: t.nome,
+        icon: icone,
+        path: `/estoque/${t.slug}`,
+      };
+      if (t.corHex) item.iconColor = t.corHex;
+      itensEstoque.push(item);
+    }
+
+    if (ativos.has('pedidos')) {
+      itensEstoque.push({ id: 'pedidos', label: 'Pedidos', icon: 'cart', path: '/pedidos' });
+    }
+    if (ativos.has('alertas')) {
+      itensEstoque.push({ id: 'alertas', label: 'Alertas', icon: 'bell', path: '/alertas' });
+    }
+
+    groups.push({
+      id: 'estoque',
+      label: 'Estoque',
+      items: itensEstoque,
+    });
+  }
+
+  // ── CRM / RH ──
+  if (ativos.has('crm') || ativos.has('rh')) {
+    const items: NavItem[] = [];
+    if (ativos.has('crm')) {
+      items.push({ id: 'leads', label: 'Leads', icon: 'users', path: '/leads' });
+      items.push({ id: 'pipeline', label: 'Pipeline', icon: 'barChart', path: '/pipeline' });
+      items.push({ id: 'clientes', label: 'Clientes', icon: 'users', path: '/clientes' });
+      items.push({ id: 'fornecedores', label: 'Fornecedores', icon: 'truck', path: '/fornecedores' });
+    }
+    if (ativos.has('rh')) {
+      items.push({ id: 'rh', label: 'RH / Equipe', icon: 'briefcase', path: '/rh' });
+    }
+    groups.push({ id: 'crm', label: 'CRM', items });
+  }
+
+  // ── SISTEMA ──
+  // Personalização (tipos de estoque, categorias, branding, estrutura do grupo)
+  // vive dentro do Painel Master e é exclusivo do papel master.
+  const ehMaster = input.papel === 'master';
+  const sistemaItems: NavItem[] = [
+    { id: 'settings', label: 'Configurações', icon: 'settings', path: '/configuracoes' },
+  ];
+  if (ehMaster) {
+    sistemaItems.push({ id: 'master', label: 'Administração do Grupo', icon: 'shield', path: '/master', badge: { tone: 'accent', text: 'PRO' } });
+  }
+  groups.push({ id: 'sistema', label: 'Sistema', items: sistemaItems });
+  // Silenciamos a flag antiga que considerava admin no painel.
+  void ehAdminOuMaster;
+
+  // Nota (ADR-013): NÃO existe item "Plataforma" aqui. O DEV nem usa esta sidebar —
+  // ele cai num shell próprio (PlataformaShell), interface separada do cliente.
+
+  return groups;
+}
+
+/** Resolve breadcrumb a partir da estrutura calculada. Aceita rotas dinâmicas /estoque/:slug. */
+export function resolveCrumbs(
+  pathname: string,
+  groups: NavGroup[],
+): { group: string; label: string } {
+  for (const g of groups) {
+    const found = g.items.find((i) => i.path === pathname);
+    if (found) return { group: g.label ?? 'Home', label: found.label };
+  }
+  // tenta match prefixado /estoque/:slug
+  if (pathname.startsWith('/estoque/')) {
+    const slug = pathname.replace('/estoque/', '');
+    for (const g of groups) {
+      const it = g.items.find((i) => i.path === `/estoque/${slug}`);
+      if (it) return { group: g.label ?? 'Estoque', label: it.label };
+    }
+    return { group: 'Estoque', label: slug };
+  }
+  return { group: 'Home', label: 'Visão Geral' };
+}

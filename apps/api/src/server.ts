@@ -1,0 +1,192 @@
+import Fastify from 'fastify';
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import swagger from '@fastify/swagger';
+import swaggerUi from '@fastify/swagger-ui';
+import { ZodError } from 'zod';
+
+import jwtPlugin from './plugins/jwt.js';
+import uploadsPlugin from './plugins/uploads.js';
+import { iniciarJobs, encerrarJobs, getJobsStatus } from './jobs/index.js';
+import authRoutes from './modules/auth/auth.routes.js';
+import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
+import despesasRoutes from './modules/financeiro/despesas.routes.js';
+import receitasRoutes from './modules/financeiro/receitas.routes.js';
+import recorrenciasRoutes from './modules/financeiro/recorrencias.routes.js';
+import estoqueRoutes from './modules/estoque/estoque.routes.js';
+import pedidosRoutes from './modules/pedidos/pedidos.routes.js';
+import operadoresRoutes from './modules/admin/operadores.routes.js';
+import alertasRoutes from './modules/alertas/alertas.routes.js';
+import clientesRoutes from './modules/crm/clientes.routes.js';
+import fornecedoresRoutes from './modules/crm/fornecedores.routes.js';
+import leadsRoutes from './modules/crm/leads.routes.js';
+import oportunidadesRoutes from './modules/crm/oportunidades.routes.js';
+import rhRoutes from './modules/rh/rh.routes.js';
+import relatoriosRoutes from './modules/relatorios/relatorios.routes.js';
+import conviteRoutes from './modules/admin/convites.routes.js';
+import exportRoutes from './modules/export/export.routes.js';
+import settingsRoutes from './modules/settings/settings.routes.js';
+import adminRoutes from './modules/admin/admin.routes.js';
+import configRoutes from './modules/admin/config.routes.js';
+import empresasRoutes from './modules/empresas/empresas.routes.js';
+
+const PORT = parseInt(process.env['PORT'] ?? '3001');
+const HOST = process.env['HOST'] ?? '0.0.0.0';
+const NODE_ENV = process.env['NODE_ENV'] ?? 'development';
+const FRONTEND_URL = process.env['FRONTEND_URL'] ?? 'http://localhost:5173';
+
+export async function buildServer() {
+  const app = Fastify({
+    logger: NODE_ENV === 'development' ? { level: 'info' } : { level: 'warn' },
+    trustProxy: true,
+  });
+
+  await app.register(helmet, { contentSecurityPolicy: false });
+  await app.register(cors, {
+    origin: NODE_ENV === 'development' ? true : [FRONTEND_URL],
+    credentials: true,
+  });
+  await app.register(rateLimit, {
+    max: 100,
+    timeWindow: '1 minute',
+    allowList: (req) => req.url === '/health',
+  });
+
+  await app.register(jwtPlugin);
+  await app.register(uploadsPlugin);
+
+  if (NODE_ENV !== 'production') {
+    await app.register(swagger, {
+      openapi: {
+        info: { title: 'Churrascaria API', version: '1.0.0' },
+        components: {
+          securitySchemes: {
+            bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+          },
+        },
+      },
+    });
+    await app.register(swaggerUi, { routePrefix: '/docs' });
+  }
+
+  app.setErrorHandler((error, request, reply) => {
+    request.log.error(error);
+
+    if (error instanceof ZodError) {
+      return reply.code(400).send({
+        error: 'Dados inválidos',
+        detalhes: error.flatten().fieldErrors,
+      });
+    }
+
+    const statusCode = (error as { statusCode?: number }).statusCode ?? 500;
+
+    if (statusCode === 500 && NODE_ENV === 'production') {
+      // ERRO_COMUM #21.3: nunca vazar stack/mensagem interna em produção
+      return reply.code(500).send({ error: 'Erro interno. Tente novamente ou contate o suporte.' });
+    }
+
+    return reply.code(statusCode).send({
+      error: error.message ?? 'Erro interno',
+    });
+  });
+
+  app.setNotFoundHandler((_request, reply) => {
+    reply.code(404).send({ error: 'Recurso não encontrado' });
+  });
+
+  app.get('/health', async () => ({
+    status: 'ok',
+    uptime: process.uptime(),
+    timestamp: new Date().toISOString(),
+    jobs: getJobsStatus(),
+  }));
+
+  await app.register(authRoutes, { prefix: '/auth' });
+  await app.register(dashboardRoutes, { prefix: '/dashboard' });
+  await app.register(despesasRoutes, { prefix: '/despesas' });
+  await app.register(receitasRoutes, { prefix: '/receitas' });
+  await app.register(recorrenciasRoutes, { prefix: '/recorrencias' });
+  await app.register(estoqueRoutes, { prefix: '/estoque' });
+  await app.register(pedidosRoutes, { prefix: '/pedidos' });
+  await app.register(alertasRoutes, { prefix: '/alertas' });
+  await app.register(clientesRoutes, { prefix: '/clientes' });
+  await app.register(fornecedoresRoutes, { prefix: '/fornecedores' });
+  await app.register(leadsRoutes, { prefix: '/leads' });
+  await app.register(oportunidadesRoutes, { prefix: '/oportunidades' });
+  await app.register(rhRoutes, { prefix: '/rh' });
+  await app.register(relatoriosRoutes, { prefix: '/relatorios' });
+  await app.register(conviteRoutes, { prefix: '/convites' });
+  await app.register(exportRoutes, { prefix: '/export' });
+  await app.register(settingsRoutes, { prefix: '/settings' });
+  await app.register(adminRoutes, { prefix: '/admin' });
+  await app.register(configRoutes, { prefix: '/admin' });
+  await app.register(operadoresRoutes, { prefix: '/admin' });
+  await app.register(empresasRoutes, { prefix: '/empresas' });
+
+  return app;
+}
+
+/**
+ * Seed do DONO DA PLATAFORMA (ADR-013) via env — nunca hardcoded.
+ * Defina PLATFORM_OWNER_EMAIL e PLATFORM_OWNER_PASSWORD no primeiro boot de um
+ * ambiente novo; se já existir um usuário 'dev', não faz nada (idempotente).
+ * Em produção: troque a senha no primeiro login, ative 2FA e remova a env.
+ */
+async function seedPlatformOwner(log: { warn: (m: string) => void }) {
+  const email = process.env['PLATFORM_OWNER_EMAIL']?.trim().toLowerCase();
+  const senha = process.env['PLATFORM_OWNER_PASSWORD'];
+  if (!email || !senha) return;
+  const { prisma } = await import('./db/prisma.js');
+  const jaTemDev = await prisma.usuario.findFirst({ where: { papelSistema: 'dev' } });
+  if (jaTemDev) return;
+  const { hashSenha } = await import('./modules/auth/auth.service.js');
+  await prisma.usuario.create({
+    data: { nome: 'Root', email, senhaHash: await hashSenha(senha), papelSistema: 'dev' },
+  });
+  log.warn(`[plataforma] DEV criado a partir das envs (${email}). Troque a senha e ative 2FA no primeiro login.`);
+}
+
+async function start() {
+  try {
+    const app = await buildServer();
+    await app.listen({ port: PORT, host: HOST });
+    app.log.info(`API rodando em http://${HOST}:${PORT}`);
+    await seedPlatformOwner(app.log);
+    if (NODE_ENV !== 'production') {
+      app.log.info(`Swagger em http://${HOST}:${PORT}/docs`);
+    }
+
+    // Workers BullMQ (alertas + inadimplência) — só no boot real, nunca nos testes.
+    // SKIP_JOBS=1 permite subir a API sem Redis (ex.: dev offline).
+    if (process.env['SKIP_JOBS'] !== '1') {
+      await iniciarJobs(app.log);
+    } else {
+      app.log.warn('[jobs] SKIP_JOBS=1 — workers não iniciados');
+    }
+
+    // Graceful shutdown: encerra workers e a fila antes de sair.
+    const shutdown = async (sinal: string) => {
+      app.log.info(`[shutdown] recebido ${sinal} — encerrando...`);
+      try {
+        await encerrarJobs();
+        await app.close();
+        process.exit(0);
+      } catch (e) {
+        app.log.error(`[shutdown] erro: ${(e as Error).message}`);
+        process.exit(1);
+      }
+    };
+    process.on('SIGTERM', () => void shutdown('SIGTERM'));
+    process.on('SIGINT', () => void shutdown('SIGINT'));
+  } catch (err) {
+    console.error(err);
+    process.exit(1);
+  }
+}
+
+const isMainModule = import.meta.url === `file://${process.argv[1]?.replace(/\\/g, '/')}`;
+if (isMainModule || process.argv[1]?.endsWith('server.ts') || process.argv[1]?.endsWith('server.js')) {
+  start();
+}

@@ -1,0 +1,74 @@
+import { test, expect } from '@playwright/test';
+
+const EMAIL = 'lucas@grupocamerino.com.br';
+const SENHA = 'Churrasco@2026';
+
+test.describe('Fluxo de login → dashboard', () => {
+  test('redireciona para /login quando não autenticado', async ({ page, context }) => {
+    await context.clearCookies();
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByText('Companhia')).toBeVisible();
+  });
+
+  test('login válido leva ao dashboard e mostra KPIs', async ({ page }) => {
+    await page.goto('/login');
+    await page.getByPlaceholder('seu@email.com').fill(EMAIL);
+    await page.getByPlaceholder('••••••••').fill(SENHA);
+    await page.getByRole('button', { name: 'Entrar' }).click();
+
+    await expect(page).toHaveURL('/');
+    await expect(page.getByRole('heading', { name: 'Visão Geral' })).toBeVisible();
+    // KPI cards
+    await expect(page.getByText(/Receita hoje/i)).toBeVisible();
+    await expect(page.getByText(/Pedidos abertos/i)).toBeVisible();
+  });
+
+  test('credenciais inválidas exibem erro', async ({ page }) => {
+    await page.goto('/login');
+    // usa um email único pra evitar contaminação do bloqueio entre execuções
+    await page.getByPlaceholder('seu@email.com').fill(`inexistente-${Date.now()}@test.com`);
+    await page.getByPlaceholder('••••••••').fill('errada');
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await expect(page.getByText(/Credenciais inválidas/i)).toBeVisible();
+    await expect(page).toHaveURL(/\/login$/);
+  });
+});
+
+test.describe('Navegação após login', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/login');
+    await page.getByPlaceholder('seu@email.com').fill(EMAIL);
+    await page.getByPlaceholder('••••••••').fill(SENHA);
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await page.waitForURL('/');
+  });
+
+  test('navega para Despesas e mostra banner de atrasadas', async ({ page }) => {
+    await page.getByRole('link', { name: 'Despesas' }).first().click();
+    await expect(page).toHaveURL('/despesas');
+    await expect(page.getByRole('heading', { name: 'Despesas' })).toBeVisible();
+    // Banner de atrasadas (LE CREUSET no seed)
+    await expect(page.getByText(/despesa.*atrasada.*meses anteriores/i)).toBeVisible();
+  });
+
+  test('navega para Pedidos e vê KPIs', async ({ page }) => {
+    await page.getByRole('link', { name: 'Pedidos' }).first().click();
+    await expect(page).toHaveURL('/pedidos');
+    await expect(page.getByRole('heading', { name: 'Pedidos' })).toBeVisible();
+    await expect(page.getByText(/Receita total/i)).toBeVisible();
+  });
+
+  test('navega para Clientes', async ({ page }) => {
+    await page.getByRole('link', { name: 'Clientes' }).click();
+    await expect(page).toHaveURL('/clientes');
+    await expect(page.getByRole('heading', { name: 'Clientes' })).toBeVisible();
+  });
+
+  test('toggle de tema alterna dark/light', async ({ page }) => {
+    const html = page.locator('html');
+    await expect(html).toHaveAttribute('data-theme', 'dark');
+    await page.getByTitle(/Modo (claro|escuro)/).click();
+    await expect(html).toHaveAttribute('data-theme', 'light');
+  });
+});

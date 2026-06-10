@@ -1,0 +1,128 @@
+import { useEffect, useState } from 'react';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Sidebar } from './layout/Sidebar';
+import { Topbar } from './layout/Topbar';
+import { AuthProvider, useAuth } from './auth/AuthContext';
+import { GrupoProvider } from './grupo/GrupoContext';
+import { EstoqueDinamico } from './screens/EstoqueDinamico';
+import { ScreenClientes } from './screens/Clientes';
+import { ScreenFornecedores } from './screens/Fornecedores';
+import { Leads } from './screens/Leads';
+import { Pipeline } from './screens/Pipeline';
+import { Recorrencias } from './screens/Recorrencias';
+import { ScreenRH } from './screens/RH';
+import { Dashboard } from './screens/Dashboard';
+import { Despesas } from './screens/Despesas';
+import { Pedidos } from './screens/Pedidos';
+import { Relatorios } from './screens/Relatorios';
+import { Receitas } from './screens/Receitas';
+import { Alertas } from './screens/Alertas';
+import { Configuracoes } from './screens/Configuracoes';
+import { Inventario } from './screens/Inventario';
+import { Aprovacoes } from './screens/Aprovacoes';
+import { PainelMaster } from './screens/PainelMaster';
+import { PlataformaShell } from './screens/Plataforma';
+import { Login } from './screens/Login';
+
+type Theme = 'dark' | 'light';
+
+export function App() {
+  return (
+    <AuthProvider>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/*" element={<Protected />} />
+      </Routes>
+    </AuthProvider>
+  );
+}
+
+function Protected() {
+  const { usuario, carregando } = useAuth();
+  const location = useLocation();
+
+  if (carregando) {
+    return (
+      <div style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--fg-3)' }}>
+        Carregando…
+      </div>
+    );
+  }
+  if (!usuario) {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  }
+  // ADR-013: DEV cai num painel de PLATAFORMA próprio e enxuto — interface separada,
+  // sem os módulos operacionais do cliente (estoque/financeiro/CRM) nem GrupoProvider.
+  if (usuario.papelSistema === 'dev') {
+    return <PlataformaShell />;
+  }
+  return (
+    <GrupoProvider>
+      <Shell />
+    </GrupoProvider>
+  );
+}
+
+function Shell() {
+  const { usuario, signOut } = useAuth();
+  const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('theme') as Theme) ?? 'dark');
+  const [collapsed, setCollapsed] = useState<boolean>(() => localStorage.getItem('sidebar-collapsed') === 'true');
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('theme', theme);
+  }, [theme]);
+
+  useEffect(() => {
+    localStorage.setItem('sidebar-collapsed', String(collapsed));
+  }, [collapsed]);
+
+  return (
+    <div style={{ display: 'flex', height: '100vh', overflow: 'hidden' }}>
+      <Sidebar
+        collapsed={collapsed}
+        onToggle={() => setCollapsed((c) => !c)}
+        userName={usuario!.nome}
+      />
+      <main style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <Topbar
+          userName={usuario!.nome}
+          theme={theme}
+          onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          onSignOut={signOut}
+        />
+        <div style={{ flex: 1, overflow: 'auto', padding: 18 }}>
+          <Routes>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/despesas" element={<Despesas />} />
+            <Route path="/receitas" element={<Receitas />} />
+            <Route path="/relatorios" element={<Relatorios />} />
+            <Route path="/recorrencias" element={<Recorrencias />} />
+            <Route path="/inventario" element={<Inventario />} />
+            <Route path="/aprovacoes" element={<Aprovacoes />} />
+            {/* Rotas antigas redirecionam para slugs dinâmicos (compat de bookmarks) */}
+            <Route path="/camara-fria" element={<Navigate to="/estoque/camara-fria" replace />} />
+            <Route path="/camara-refrigerada" element={<Navigate to="/estoque/camara-refrigerada" replace />} />
+            <Route path="/estoque-seco" element={<Navigate to="/estoque/estoque-seco" replace />} />
+            <Route path="/bebidas" element={<Navigate to="/estoque/bebidas" replace />} />
+            <Route path="/descartaveis" element={<Navigate to="/estoque/descartaveis" replace />} />
+            <Route path="/pedidos" element={<Pedidos />} />
+            <Route path="/alertas" element={<Alertas />} />
+            <Route path="/clientes" element={<ScreenClientes />} />
+            <Route path="/fornecedores" element={<ScreenFornecedores />} />
+            <Route path="/leads" element={<Leads />} />
+            <Route path="/pipeline" element={<Pipeline />} />
+            <Route path="/rh" element={<ScreenRH />} />
+            <Route path="/configuracoes" element={<Configuracoes />} />
+            <Route path="/master" element={<PainelMaster />} />
+            {/* /personalizar foi absorvido pelo /master (tabs internas) */}
+            <Route path="/personalizar" element={<Navigate to="/master" replace />} />
+            <Route path="/estoque/:slug" element={<EstoqueDinamico />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </div>
+      </main>
+    </div>
+  );
+}
+

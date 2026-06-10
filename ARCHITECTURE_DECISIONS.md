@@ -1,0 +1,450 @@
+# Architecture Decision Records — Ecossistema CRM + PDV
+
+> Registro das decisões arquiteturais **já implementadas** neste monorepo.
+> Cada ADR segue: **Contexto → Decisão → Consequências → Onde no código**.
+> Objetivo: garantir que novos clientes (ex.: PDV Mobile Android/iOS) nasçam
+> alinhados às regras já consolidadas na API e no Web — sem reimplementar regra
+> de negócio de forma divergente.
+
+| Item | Valor |
+| --- | --- |
+| Status do PDV Web | Operação real (saiu de MVP) |
+| Última atualização | 2026-06-07 |
+| Formato | [ADR](https://adr.github.io/) leve |
+
+## Mapa rápido do sistema
+
+```
+                 ┌─────────────────────────┐        ┌─────────────────────────┐
+                 │           CRM            │        │           PDV            │
+                 │  (dono dos cadastros)    │        │  (operação de caixa)     │
+                 ├─────────────────────────┤        ├─────────────────────────┤
+  apps/api   →   │ Fastify  :3001  DB churr.│        │ Fastify  :3002  DB pdv   │ ← apps/pdv-api
+  apps/web   →   │ React    :5173          │        │ React    :5174          │ ← apps/pdv-web
+  apps/mobile→   │ Expo (CRM)              │        │ (PDV Mobile — futuro)    │
+                 └───────────┬─────────────┘        └───────────┬─────────────┘
+                             │   eventos (BullMQ / Redis)        │
+                             │   eco.crm-para-pdv  ───────────►  │  (catálogo, clientes, operadores, empresas)
+                             │   eco.pdv-para-crm  ◄───────────  │  (venda, cancelamento, caixa, cliente.criado)
+                             └───────────────────────────────────┘
+```
+
+- **Bancos separados**: `churrascaria` (CRM) e `pdv` (PDV). Testes: `churrascaria_test` e `pdv_test`.
+- **Contratos compartilhados**: `packages/contracts` (`@churrascaria/contracts`) — única superfície de acoplamento.
+
+---
+
+## ADR-001 — CRM e PDV são produtos independentes
+
+**Status:** Aceito e implementado.
+
+**Contexto.** O PDV precisa operar no balcão com internet instável e evoluir em ritmo
+próprio (caixa, impressão, supervisor), enquanto o CRM concentra cadastros, financeiro
+e relatórios. Acoplar os dois no mesmo app/banco travaria escala e operação offline.
+
+**Decisão.** PDV e CRM são **produtos separados**: aplicação, deploy, porta e **banco de
+dados próprios**. Nenhum serviço acessa as tabelas do outro. O PDV **não é** uma aba,
+rota, menu ou componente dentro do CRM.
+
+**Consequências.**
+- Cada lado migra seu schema isoladamente (Prisma por app; o PDV gera o client em
+  `apps/pdv-api/generated/prisma` para não colidir com `@prisma/client` do CRM).
+- Integração só por eventos + contratos (ADR-002).
+- O PDV legado que existia dentro do CRM foi **removido** após paridade.
+
+**Onde no código.** `apps/api/*` (CRM), `apps/pdv-api/*` + `apps/pdv-web/*` (PDV),
+`apps/*/prisma/schema.prisma` (datasources distintas).
+
+---
+
+## ADR-002 — Comunicação exclusivamente por eventos versionados
+
+**Status:** Aceito e implementado.
+
+**Contexto.** Com bancos separados, é preciso sincronizar dados sem chamadas síncronas
+nem acesso cruzado a tabelas, mantendo baixo acoplamento.
+
+**Decisão.** Toda troca CRM ⇄ PDV passa por **eventos** num barramento (BullMQ sobre
+Redis), com **envelope e payloads validados por Zod** em `@churrascaria/contracts`.
+Duas filas unidirecionais:
+- `eco.crm-para-pdv` (`FILA_CRM_PARA_PDV`): `produto.upsert`, `produto.removido`,
+  `cliente.upsert`, `empresa.upsert`, `operador.upsert`, `operador.removido`.
+- `eco.pdv-para-crm` (`FILA_PDV_PARA_CRM`): `venda.realizada`, `venda.cancelada`,
+  `caixa.aberto`, `caixa.fechado`, `cliente.criado`.
+
+**Consequências.**
+- Envelope padrão `Evento{ id, tipo, versao, ocorridoEm, payload }` (`criarEvento`).
+- **Idempotência** no consumidor via tabela `EventoProcessado` (id do evento) — eventos
+  podem chegar "ao menos uma vez".
+- Versionamento permite evoluir payloads sem quebrar o consumidor.
+- O barramento é **best-effort** no CRM (falha de publish nunca derruba a request).
+
+**Onde no código.** `packages/contracts/src/events.ts`,
+`apps/api/src/eventos/{publisher,consumer}.ts`,
+`apps/pdv-api/src/eventos/{bus,consumer,outbox}.ts`.
+
+---
+
+## ADR-003 — O CRM é o dono dos cadastros; o PDV replica
+
+**Status:** Aceito e implementado.
+
+**Contexto.** Dados mestres (produtos, clientes, operadores, empresas) precisam de uma
+única fonte de verdade para evitar divergência e duplicidade.
+
+**Decisão.** O **CRM é o owner**. O PDV mantém **réplicas locais** alimentadas por
+eventos e **nunca grava direto** nos dados mestres do CRM. Quando o PDV precisa criar um
+cadastro (ex.: cliente no caixa), ele emite um evento (`cliente.criado`) e o **CRM decide**
+(cria ou concilia) e **republica** `cliente.upsert` — o PDV apenas sincroniza.
+
+**Consequências.**
+- Réplicas no PDV: `ProdutoPdv`, `ClientePdv`, `OperadorPdv`, `EmpresaPdv`.
+- Deduplicação de cliente é responsabilidade do dono: o CRM concilia por **CPF/CNPJ
+  normalizado** (só dígitos) e associa ao existente em vez de duplicar (ADR-008).
+- Fidelidade (pontos, cashback, nível) vive no CRM e flui via `cliente.upsert`.
+
+**Onde no código.** `apps/api/src/eventos/aplicar-cliente.ts` (conciliação),
+`apps/pdv-api/src/eventos/consumer.ts` (aplica réplicas),
+`apps/pdv-api/src/modules/clientes/clientes.service.ts` (cria local + emite).
+
+---
+
+## ADR-004 — PDV é offline-first
+
+**Status:** Aceito e implementado.
+
+**Contexto.** Restaurantes e lojas operam com internet instável; a venda **não pode**
+depender do CRM estar online no ato.
+
+**Decisão.** O PDV vende a partir das **réplicas locais** e grava a venda + um registro de
+**outbox** na **mesma transação**. Um worker drena o outbox para o barramento; se estiver
+offline, acumula e reenvia quando a conexão volta (entrega "ao menos uma vez", idempotente
+no CRM).
+
+**Consequências.**
+- Tabela `EventoOutbox` no PDV; worker `drenarOutbox` (a cada 5s) + drenagem imediata.
+- Baixa/estorno de estoque é **otimista na réplica**; o CRM reconcilia republicando
+  `produto.upsert` com o valor autoritativo.
+- Indicador de sincronização no caixa (🟢 sincronizado / 🟡 sincronizando / 🔴 offline)
+  via `GET /sync/status`.
+
+**Onde no código.** `apps/pdv-api/src/eventos/outbox.ts`,
+`apps/pdv-api/src/modules/vendas/vendas.service.ts`, `apps/pdv-web` (`OfflineBadge`).
+
+---
+
+## ADR-005 — Autenticação do operador e Supervisor PIN
+
+**Status:** Aceito e implementado.
+
+**Contexto.** Cada operação precisa ser atribuível a um operador (auditoria) e ações
+sensíveis precisam de governança contra fraude.
+
+**Decisão.**
+- **Operador**: login por **código + PIN** → **JWT** próprio do PDV
+  (`{ sub, nome, tenantId, empresas }`, 12h). O operador vem **sempre do token**, nunca do
+  corpo da requisição. O PDV **nunca exibe** todas as empresas — só as autorizadas.
+- **Supervisor PIN**: um operador pode ser `supervisor`. Ações críticas exigem um
+  **token de aprovação curto (3 min)** emitido por `POST /auth/supervisor`, amarrado a
+  **(ação + loja + supervisor)** e validado no servidor. Ações protegidas:
+  `desconto` (acima do limite), `cancelar_venda`, `fechar_caixa` (diferença grande),
+  `reabrir_caixa`.
+
+**Consequências.**
+- `@fastify/rate-limit` no login e no `/auth/supervisor` (10/min).
+- A aprovação é **enforced no backend** (não é só UI): a venda/caixa rejeita com
+  `403 code: supervisor_requerido` quando falta autorização.
+- A identidade do supervisor é **carimbada** no registro (ex.: `Venda.supervisorNome`,
+  `Caixa.supervisorNome`, `Venda.cancelSupervisor`).
+
+**Onde no código.** `apps/pdv-api/src/auth/{auth,auth.routes}.ts`
+(`assinarAprovacao`/`verificarAprovacao`), enforce em `vendas.service.ts` e `caixa.service.ts`.
+
+---
+
+## ADR-006 — Impressão desacoplada (Print Service)
+
+**Status:** Aceito e implementado (web + rede); nativo planejado.
+
+**Contexto.** O cupom precisa sair em ambientes diferentes (navegador, Windows, futuros
+apps Android/iOS) e por hardware variado (térmica de rede, USB, Bluetooth).
+
+**Decisão.** Uma **camada Print Service** isola *como* se imprime do *fluxo* da venda.
+Cada loja configura uma ou mais impressoras (`Impressora`), e cada cupom é registrado
+(`Cupom`) com status para **auditoria e reimpressão**. Hoje:
+- `browser` → o pdv-web imprime via `window.print()` (iframe oculto, bobina 80mm);
+- `esc_pos_tcp` → o pdv-api envia ESC/POS por TCP/IP à impressora de rede.
+
+Futuro (apps nativos): `esc_pos_usb` / `esc_pos_bluetooth` seguem o **mesmo contrato**.
+
+**Consequências.**
+- Decisão de imprimir é por loja + forma de pagamento (ex.: Pix não imprime, dinheiro sim)
+  e por modo (`auto` / `perguntar` / `nao`), com nº de vias e tipo de documento.
+- "Última venda → Reimprimir cupom" sempre disponível (papel acabou / falhou).
+
+**Onde no código.** `apps/pdv-api/src/modules/impressao/*`
+(`print.service.ts`, `cupom.ts`, `impressoras.routes.ts`), `apps/pdv-web/src/print.ts`.
+
+---
+
+## ADR-007 — Nunca apagar dados financeiros/operacionais
+
+**Status:** Aceito e implementado.
+
+**Contexto.** Auditoria e conciliação fiscal exigem rastro imutável; apagar venda/pedido/
+receita inviabiliza investigação e abre brecha para fraude.
+
+**Decisão.** Cancelamento é **mudança de status**, nunca `DELETE`:
+`Venda.status = cancelada`, `Pedido.status = Cancelado`, `Receita.status = Cancelada` — com
+**quem, quando, motivo e supervisor** registrados. Estoque é estornado via **ledger**
+(`MovimentacaoEstoque` tipo `entrada`, motivo `estorno`), não por sobrescrita.
+
+**Consequências.**
+- Toda operação registra `operatorId`, `companyId`, `tenantId` e timestamp.
+- Trilhas dedicadas: `PedidoHistorico` (CRM), `LogCaixa` (bloqueio/troca/reabertura),
+  `Cupom` (impressões/reimpressões), `Caixa.comprovante` (snapshot do fechamento).
+- Guardas de teste **abortam** se o nome do banco não contém "test" (proteção contra rodar
+  reset em banco real).
+
+**Onde no código.** `apps/api/src/eventos/aplicar-venda-cancelada.ts`,
+`apps/pdv-api/src/modules/{vendas,caixa}/*`, `apps/*/tests/*` (guarda de `resetDb`).
+
+---
+
+## ADR-008 — Conciliação por id de correlação e CPF normalizado
+
+**Status:** Aceito e implementado.
+
+**Contexto.** Com bancos separados, é preciso correlacionar entidades entre os dois lados
+de forma robusta (sem buscas frágeis por texto) e evitar duplicidade de clientes.
+
+**Decisão.**
+- A venda do PDV gera um `vendaId`; o CRM grava `origemVendaId` no `Pedido` **e** na
+  `Receita`. O cancelamento encontra o que estornar por esse id (não por descrição).
+- Para cliente novo, o CRM **honra o id gerado no PDV** quando é realmente novo (mantém o
+  vínculo da venda) e **deduplica por CPF/CNPJ normalizado** (só dígitos) quando já existe.
+
+**Consequências.**
+- CPF/telefone são gravados **apenas com dígitos**; a formatação fica na tela.
+- Idempotência do cancelamento também por status (`Cancelado` não reprocessa).
+- Limitação conhecida: dedup compara dígitos exatos; dados legados formatados de forma
+  divergente podem escapar (migração de normalização é evolução futura).
+
+**Onde no código.** `apps/api/src/eventos/aplicar-venda.ts` e `aplicar-venda-cancelada.ts`
+(origemVendaId), `aplicar-cliente.ts` + `clientes.service.ts` (`soDigitos`, dedup).
+
+---
+
+## ADR-009 — Multi-tenant com isolamento por empresa
+
+**Status:** Aceito e implementado.
+
+**Contexto.** Um grupo tem várias lojas; um operador só pode atuar nas lojas autorizadas e
+nunca ver dados de outras.
+
+**Decisão.** Escopo por `empresaId`/`grupoId` em todas as leituras sensíveis. No PDV,
+`autorizadoNaEmpresa(req, empresaId)` barra acesso a loja não autorizada (HTTP 403); o
+JWT carrega só as lojas permitidas. No CRM, consultas filtram pelas empresas do usuário
+quando `empresaId` não é informado.
+
+**Consequências.** Operações de venda, caixa, cliente, impressora validam a loja do token
+antes de agir. Testes de isolamento garantem que admin de uma empresa não vê outra.
+
+**Onde no código.** `apps/pdv-api/src/auth/auth.ts` (`autorizadoNaEmpresa`), rotas do PDV,
+`apps/api/src/**` (escopo por empresa).
+
+---
+
+## ADR-010 — Monorepo (Turborepo + npm workspaces)
+
+**Status:** Aceito e implementado.
+
+**Contexto.** Apps independentes precisam compartilhar contratos e config sem acoplar
+funcionalidade, e rodar tarefas de forma consistente.
+
+**Decisão.** Monorepo com `apps/*` e `packages/*`. Compartilhamento é só de
+**organização/código** (contratos, config), **não** de funcionalidade. `packages/contracts`
+e `packages/shared` resolvem direto do `src` (exports map) — sem passo de build.
+
+**Consequências.** Cada app builda/testa isolado; o contrato é a fronteira explícita.
+
+**Onde no código.** `package.json` (workspaces), `turbo.json`, `packages/contracts`,
+`packages/shared`, `packages/config`.
+
+---
+
+## Referência operacional (para novos clientes, ex.: PDV Mobile)
+
+**Portas / bancos.** CRM api `:3001` (DB `churrascaria`) · pdv-api `:3002` (DB `pdv`) ·
+CRM web `:5173` · pdv-web `:5174`. Testes: `churrascaria_test` / `pdv_test`.
+
+**Endpoints PDV (todos exigem JWT do operador, exceto `/health`, `/lojas`, `/sync/status`):**
+- `POST /auth/login` · `POST /auth/supervisor`
+- `GET /produtos` · `GET/POST /clientes` · `GET /lojas`
+- `POST /vendas` · `GET /vendas/ultima` · `GET /vendas/:id/cupom` ·
+  `POST /vendas/:id/imprimir` · `POST /vendas/:id/cupom/confirmar` · `POST /vendas/:id/cancelar`
+- `POST /caixa/abrir` · `GET /caixa/aberto` · `POST /caixa/:id/movimento` ·
+  `POST /caixa/:id/fechar` · `POST /caixa/:id/bloquear` · `POST /caixa/:id/assumir` ·
+  `GET /caixa/:id/log` · `GET /caixa/ultimo-fechado` · `POST /caixa/:id/reabrir`
+- `GET/POST/PUT/DELETE /impressoras`
+
+**Ações que exigem token de supervisor** (`POST /auth/supervisor` com `acao`):
+`desconto` · `cancelar_venda` · `fechar_caixa` · `reabrir_caixa`.
+
+**Parâmetros (env, defaults sensatos — configuração por loja é evolução futura):**
+`PDV_DESCONTO_LIMITE_PCT=10` · `PDV_DIFERENCA_LIMITE=20` ·
+`JWT_SECRET` · `REDIS_HOST`/`REDIS_PORT` · `DATABASE_URL`.
+
+**Regras que o cliente Mobile DEVE respeitar (não reimplementar diferente):**
+1. Operador sempre do token; nunca enviar nome do operador no corpo.
+2. Mostrar só lojas autorizadas; loja única → abre direto.
+3. Nada de `DELETE` em venda/pedido/receita — usar status.
+4. Desconto acima do limite, cancelamento, fechamento com diferença grande e reabertura
+   exigem token de supervisor obtido em `/auth/supervisor`.
+5. Offline-first: ler de réplica local + outbox; nunca bloquear a venda esperando o CRM.
+6. CPF/telefone gravados só com dígitos; dedup de cliente é do CRM.
+
+---
+
+## ADR-011 — Matriz de permissões e papéis (RBAC)
+
+**Status:** Aceito e implementado.
+
+**Contexto.** As ações sensíveis estavam atreladas a um flag `supervisor` (binário). Isso
+não escala: um gerente precisa de relatórios e visão financeira, um administrador edita
+cadastros, e o Mobile não pode inventar regras próprias.
+
+**Decisão.** RBAC real com **catálogo de permissões + papéis**, fonte ÚNICA em
+`@churrascaria/contracts` (`rbac.ts`), usado por CRM, PDV e futuros clientes.
+- **Papéis** (poder crescente): `operador` → `supervisor` → `gerente` → `administrador` → `master`.
+- **Permissões** (`pdv.*`, `crm.*`) são cumulativas por papel; `master` tem todas.
+- **Permissão nunca só no frontend**: o front mostra/esconde, mas o **backend revalida**
+  com `temPermissao(papel, permissao)` antes de executar (`pode(req, ...)` no PDV).
+- **Self-authorization + override**: quem tem a permissão executa direto; quem não tem
+  recebe `403 supervisor_requerido` e precisa de um **token de aprovação** de alguém que
+  **tenha** aquela permissão (reusa o Supervisor PIN do ADR-005). Ex.: um Gerente cancela
+  venda direto; um Operador precisa de aprovação.
+
+**Consequências.**
+- `OperadorCaixa.papel` (CRM) e `OperadorPdv.papel` (réplica) substituem a decisão por
+  `supervisor` (mantido como derivado p/ compat). O JWT do operador carrega `papel`; o login
+  devolve também `permissoes` (para a UI).
+- `/auth/supervisor` exige que o aprovador **tenha a permissão** da ação (`ACAO_PERMISSAO`),
+  não um flag genérico.
+- Ações gateadas no PDV: `pdv.aplicar_desconto`, `pdv.cancelar_venda`, `pdv.reabrir_caixa`,
+  `pdv.diferenca_caixa` (fechamento com diferença grande).
+
+**Onde no código.** `packages/contracts/src/rbac.ts`, `apps/pdv-api/src/auth/*` (`pode`),
+rotas de `vendas`/`caixa` (self-auth + override), `apps/api/src/modules/admin/operadores.routes.ts`
++ `apps/web/.../OperadoresTab.tsx` (seletor de papel).
+
+---
+
+## ADR-012 — Estratégia de apps: operacional (PDV) vs gestão (CRM)
+
+**Status:** Aceito (decisão de estratégia; implementação do app é evolução).
+
+**Contexto.** Quem opera a loja (caixa, garçom, balcão, delivery) **não** deve ver o CRM
+administrativo (financeiro, relatórios, usuários, configurações). Misturar tudo num "CRM
+Mobile para todos" aumenta a superfície de risco sobre dados estratégicos e infla a matriz
+de permissões. A separação CRM/PDV (ADR-001) e o RBAC (ADR-011) já sustentam essa divisão.
+
+**Decisão.** Não existe "CRM Mobile completo". Há **dois apps lógicos**:
+
+1. **PDV Mobile (operacional)** — público: caixa, garçom, balcão, delivery, supervisor.
+   Reusa **`pdv-api` + `@churrascaria/contracts` + RBAC**, offline-first (ADR-004).
+   Funções: abrir venda, consultar produto/preço/estoque, receber pagamento, consultar e
+   cadastrar cliente, cancelar venda (com autorização), reimprimir cupom, abrir/fechar
+   caixa, sangria/suprimento. Impressão por Bluetooth/USB/rede (ADR-006: `esc_pos_*`).
+2. **CRM Web (gestão)** — público: gerente, financeiro, compras, administrador, master.
+   Produtos, estoque, financeiro, relatórios, usuários, empresas, permissões, auditoria —
+   telas que fazem sentido em desktop/notebook. **Permanece web.**
+
+**Exceção — aba "Gestão" (somente leitura) no Mobile.** Para o gerente fora da loja, um
+módulo de **consulta** (dashboard, vendas do dia, faturamento, ticket médio, mais vendidos,
+alertas, aprovações pendentes) — **nunca** o CRM completo de edição.
+
+```
+📱 PDV Mobile
+├── Operação (PDV)        ← caixa, garçom, delivery, balcão
+├── Gestão (somente leitura, gerente)  ← dashboard, vendas do dia, aprovações
+└── Perfil
+```
+
+**Matriz de acesso por perfil (papel → sistema).** Imposta pelo RBAC + por identidades
+separadas (PDV: `OperadorCaixa`; CRM: `Usuario`). Quem precisa dos dois (ex.: gerente)
+existe nos dois cadastros.
+
+| Perfil             | Sistema                          | Identidade |
+| ------------------ | -------------------------------- | ---------- |
+| Operador de caixa  | PDV                              | OperadorCaixa |
+| Garçom / Balconista| PDV                              | OperadorCaixa (papel `operador`) |
+| Delivery           | PDV                              | OperadorCaixa (papel `operador`) |
+| Supervisor de loja | PDV (+ ações administrativas)    | OperadorCaixa (papel `supervisor`) |
+| Gerente            | PDV + Gestão (leitura) + CRM     | OperadorCaixa (`gerente`) e/ou Usuario |
+| Financeiro/Compras | CRM                              | Usuario |
+| Administrador      | CRM                              | Usuario |
+| Master             | CRM                              | Usuario |
+
+**Consequências.**
+- Garçom/balconista/delivery são **perfis operacionais** que hoje mapeiam ao papel
+  `operador`; se precisarem de telas/permissões específicas, viram permissões novas no
+  catálogo RBAC (fonte única), sem app à parte.
+- O app nativo **não** acessa tabelas nem o backend do CRM — só `pdv-api` (ADR-001/002). A
+  aba "Gestão" consome endpoints de leitura dedicados (a definir), respeitando o papel.
+- A decisão Expo vs PWA, storage/sync offline no device e impressão nativa
+  (Bluetooth/USB) entram numa ADR futura quando o app for implementado.
+
+**Onde no código (futuro).** `apps/pdv-mobile` (reusa `pdv-api` + `@churrascaria/contracts`);
+RBAC já pronto em `packages/contracts/src/rbac.ts`. _(épico rastreado na tarefa #43)._
+
+---
+
+## ADR-013 — DEV (dono da plataforma) ≠ MASTER (dono do grupo)
+
+**Status:** Aceito e implementado (fundação; painel completo da plataforma é evolução).
+
+**Contexto.** O papel `master` acumulava duas responsabilidades distintas: dono do
+NEGÓCIO (gerencia seu grupo: empresas, usuários, operadores, relatórios) e dono da
+PLATAFORMA (cria/exclui grupos, vê métricas globais). Pior: `escopoEmpresa` retornava
+`undefined` (sem filtro) para QUALQUER master — ou seja, o master da PPCELL enxergava
+dados do Grupo Camerino e vice-versa (**vazamento cross-tenant**), latente porque o
+master vinha sendo tratado como "um só".
+
+**Decisão.** Camada acima do master:
+- **Papel de sistema** — `Usuario.papelSistema: 'dev' | 'suporte' | 'auditoria' | null`
+  (extensível; null = usuário de cliente). Hoje **só `dev` tem poderes**; `suporte` e
+  `auditoria` são valores reservados para os épicos #64/#65. Usuários de plataforma
+  existem **fora da estrutura de grupos** (o token ignora qualquer vínculo de empresa).
+- **DEV (`papelSistema='dev'`)** — dono do SaaS. Único que: cria/lista grupos
+  (`/admin/grupos`), roda backfill global (`/admin/sync/pdv`), enxerga TODOS os grupos.
+  Não aparece para clientes. Criado **via env no boot** (`PLATFORM_OWNER_EMAIL` /
+  `PLATFORM_OWNER_PASSWORD`, idempotente) — nunca hardcoded; em produção, trocar a
+  senha no 1º login, ativar 2FA e remover a env.
+- **MASTER (grupo)** — cliente dono do negócio. No login, `empresaIds` é **expandido
+  para todas as empresas do(s) seu(s) grupo(s)** — e o escopo passa a filtrar por essa
+  lista (nunca mais `undefined`). Vê e administra **só o próprio grupo**.
+- `admin`/`staff` continuam restritos às empresas explicitamente atribuídas.
+- Hierarquia: `DEV → Grupo → Empresa → Usuários` (+ operadores PDV por loja, ADR-011).
+
+**Consequências.**
+- **Correção de segurança**: master não enxerga mais outros grupos (testes de regressão
+  em `tests/plataforma.test.ts` e `tests/provisioning.test.ts`).
+- UI: "Painel Master" → **"Administração do Grupo"** (cliente). O DEV tem uma
+  **interface SEPARADA** (`PlataformaShell`): ao logar com `papelSistema='dev'`, cai num
+  painel enxuto estilo infraestrutura (header + KPIs globais + abas Grupos/Assinaturas/
+  Auditoria/Health) — **sem** a sidebar nem os módulos operacionais do cliente
+  (estoque/financeiro/CRM/RH). Cliente → interface operacional; DEV → interface de
+  plataforma. Layouts, navegações e contextos distintos — impossível "vazar" navegação.
+- Tabela **`Impersonacao`** criada desde já (quem assumiu, quem foi assumido, quando,
+  ip, motivo) — o fluxo de impersonar chega no #65; sem a trilha, suporte vira inferno.
+- Corrigido bug latente: `authorizeEmpresa` lia o `empresaId` do body em `onRequest`
+  (body ainda não parseado) — movido para `preHandler`.
+- Futuro (painel da plataforma): assinaturas/billing, módulos/feature flags, auditoria
+  global, health monitor, impersonação — todos atrás de `requirePlataforma`.
+
+**Onde no código.** `apps/api/prisma` (`Usuario.papelSistema`, `Impersonacao`),
+`apps/api/src/modules/auth/auth.service.ts` (`buildTokenPayload` expande grupo),
+`apps/api/src/middleware/auth.ts` (`ehDev`, `escopoEmpresa`, `requirePlataforma`),
+`apps/api/src/server.ts` (`seedPlatformOwner` via env),
+`apps/web/src/screens/Plataforma.tsx` (+ rota `/plataforma`, item na sidebar).

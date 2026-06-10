@@ -1,0 +1,444 @@
+/**
+ * Hooks de dados (react-query) ligados à API real.
+ * Cada hook recebe o empresaId da empresa selecionada.
+ */
+import { useQuery } from '@tanstack/react-query';
+import { api } from './api';
+import { C } from './theme';
+
+const enabled = (empresaId?: string) => !!empresaId;
+
+/* ---------- Dashboard ---------- */
+export interface DashboardKpis {
+  receitaHoje: number;
+  receitaAnterior: number;
+  despesasHoje: number;
+  despesasAnterior: number;
+  lucroLiquido: number;
+  lucroAnterior: number;
+  pedidosAbertos: number;
+  pedidosPendentes: number;
+}
+
+export function useDashboardKpis(empresaId?: string, periodo = 'mes') {
+  return useQuery({
+    queryKey: ['dashboard', 'kpis', empresaId, periodo],
+    queryFn: async () => (await api.get<DashboardKpis>('/dashboard/kpis', { params: { empresaId, periodo } })).data,
+    enabled: enabled(empresaId),
+  });
+}
+
+export interface MesFinanceiro {
+  mes: string;
+  mesIndex: number;
+  receitas: number | null;
+  despesas: number | null;
+  futuro: boolean;
+}
+
+export function useGraficoFinanceiro(empresaId?: string) {
+  return useQuery({
+    queryKey: ['dashboard', 'grafico', empresaId],
+    queryFn: async () => (await api.get<MesFinanceiro[]>('/dashboard/grafico-financeiro', { params: { empresaId } })).data,
+    enabled: enabled(empresaId),
+  });
+}
+
+/* ---------- Estoque ---------- */
+export interface EstoqueResumoItem {
+  tipo: string;
+  label: string;
+  icone: string;
+  corHex: string | null;
+  total: number;
+  baixoEstoque: number;
+  ocupacaoPct: number;
+}
+
+export function useEstoqueResumo(empresaId?: string) {
+  return useQuery({
+    queryKey: ['estoque', 'resumo', empresaId],
+    queryFn: async () => (await api.get<EstoqueResumoItem[]>('/estoque/resumo', { params: { empresaId } })).data,
+    enabled: enabled(empresaId),
+  });
+}
+
+export interface EstoqueKpis {
+  totalItens: number;
+  quantidadeEstoques?: number;
+  baixoEstoque: number;
+  movimentacoes7d?: number; // nome real do campo na API (era "movimentacao7d")
+  valorInventariado?: number; // nome real do campo na API (era "valorInventario")
+}
+
+export function useEstoqueKpis(empresaId?: string) {
+  return useQuery({
+    queryKey: ['estoque', 'kpis', empresaId],
+    queryFn: async () => (await api.get<EstoqueKpis>('/estoque/kpis', { params: { empresaId } })).data,
+    enabled: enabled(empresaId),
+  });
+}
+
+const DONUT_PALETTE = [C.accent, C.info, C.violet, C.success, C.warning, C.danger, C.fg3];
+
+export function useCarnesUsadas(empresaId?: string) {
+  return useQuery({
+    queryKey: ['estoque', 'carnes', empresaId],
+    queryFn: async () => {
+      const data = (await api.get<{ nome: string; percentual: number }[]>('/estoque/carnes-mais-usadas', { params: { empresaId } })).data;
+      return data.map((d, i) => ({ name: d.nome, pct: d.percentual, color: DONUT_PALETTE[i % DONUT_PALETTE.length]! }));
+    },
+    enabled: enabled(empresaId),
+  });
+}
+
+export interface ItemEstoque {
+  id: string;
+  nome: string;
+  categoria: string;
+  quantidadeAtual: number;
+  quantidadeMinima: number;
+  tipoEstoque: string;
+  status: string; // ok | baixo | zerado (calculado pela API)
+  corBarra?: string;
+  percentualBarra?: number;
+  custoUnitario?: number;
+  precoVenda?: number | null;
+}
+
+export function useItensEstoque(empresaId: string | undefined, slug: string) {
+  return useQuery({
+    queryKey: ['estoque', 'itens', empresaId, slug],
+    queryFn: async () =>
+      (await api.get<{ data: ItemEstoque[]; total: number }>('/estoque/itens', { params: { empresaId, tipoEstoque: slug, pageSize: 200 } })).data,
+    enabled: enabled(empresaId) && !!slug,
+  });
+}
+
+/* ---------- Pedidos ---------- */
+export interface Pedido {
+  id: string;
+  numero: string;
+  tipo: string;
+  status: string;
+  data: string;
+  valorTotal: number;
+  cliente?: { nome: string } | null;
+  fornecedor?: { nome: string } | null;
+}
+
+export function usePedidos(empresaId?: string, status?: string) {
+  return useQuery({
+    queryKey: ['pedidos', empresaId, status],
+    queryFn: async () =>
+      (await api.get<{ data: Pedido[]; total: number }>('/pedidos', { params: { empresaId, status, pageSize: 100 } })).data,
+    enabled: enabled(empresaId),
+  });
+}
+
+/* ---------- Alertas ---------- */
+export interface Alerta {
+  id: string;
+  severidade: string; // 'critico' | 'alerta' | 'info' (ou similar)
+  titulo: string;
+  descricao: string;
+  geradoEm: string; // campo real do modelo Alerta (era "createdAt", que não existe)
+  lido: boolean;
+}
+
+export interface AlertasResp {
+  data: Alerta[];
+  total: number;
+  naoLidos: number;
+  criticosNaoLidos: number;
+}
+
+export function useAlertas(empresaId?: string) {
+  return useQuery({
+    queryKey: ['alertas', empresaId],
+    queryFn: async () => (await api.get<AlertasResp>('/alertas', { params: { empresaId, pageSize: 50 } })).data,
+    enabled: enabled(empresaId),
+  });
+}
+
+/* ---------- Itens mais movimentados (home) ---------- */
+export interface ItemMovimentado {
+  itemId: string;
+  nome: string;
+  totalMovimentacoes: number;
+  entradas: number;
+  saidas: number;
+}
+
+export function useItensMovimentados(empresaId?: string) {
+  return useQuery({
+    queryKey: ['dashboard', 'itens-movimentados', empresaId],
+    queryFn: async () => (await api.get<ItemMovimentado[]>('/dashboard/itens-movimentados', { params: { empresaId } })).data,
+    enabled: enabled(empresaId),
+  });
+}
+
+/* ---------- Despesas ---------- */
+export interface Despesa {
+  id: string;
+  dataVencimento: string;
+  descricao: string;
+  categoria: string;
+  subcategoria: string | null;
+  valor: number;
+  status: string;
+}
+
+export function useDespesas(empresaId?: string, status?: string) {
+  return useQuery({
+    queryKey: ['despesas', empresaId, status],
+    queryFn: async () =>
+      (await api.get<{ data: Despesa[]; total: number }>('/despesas', { params: { empresaId, status, pageSize: 100 } })).data,
+    enabled: enabled(empresaId),
+  });
+}
+
+/* ---------- Categorias (white-label, com subcategorias) ---------- */
+export interface Categoria {
+  id: string;
+  escopo: string;
+  categoriaPaiId: string | null;
+  nome: string;
+  ativo: boolean;
+}
+
+const CAT_DEFAULTS: Record<string, string[]> = {
+  despesa: ['Fixas', 'Variáveis', 'Insumos', 'Retiradas'],
+  receita: ['Vendas', 'Serviços', 'Outros'],
+  estoque: ['Geral'],
+};
+
+export function useCategorias(escopo: string) {
+  const q = useQuery({
+    queryKey: ['admin', 'categorias', escopo],
+    queryFn: async () => (await api.get<Categoria[]>('/admin/categorias', { params: { escopo } })).data,
+    staleTime: 60_000,
+  });
+  const ativas = (q.data ?? []).filter((c) => c.ativo);
+  const raizes = ativas.filter((c) => !c.categoriaPaiId);
+  const nomes = raizes.length > 0 ? raizes.map((c) => c.nome) : (CAT_DEFAULTS[escopo] ?? []);
+  const subcategoriasDe = (nomeRaiz: string): string[] => {
+    const raiz = raizes.find((c) => c.nome === nomeRaiz);
+    if (!raiz) return [];
+    return ativas.filter((c) => c.categoriaPaiId === raiz.id).map((c) => c.nome);
+  };
+  return { nomes, subcategoriasDe };
+}
+
+export interface DespesasKpis {
+  total: number;
+  pagas: number;
+  pendentes: number;
+  atrasadas: number;
+  quantidadeAtrasadas: number;
+}
+
+export function useDespesasKpis(empresaId?: string) {
+  return useQuery({
+    queryKey: ['despesas', 'kpis', empresaId],
+    queryFn: async () => (await api.get<DespesasKpis>('/despesas/kpis', { params: { empresaId, periodo: 'ano' } })).data,
+    enabled: enabled(empresaId),
+  });
+}
+
+/* ---------- Receitas ---------- */
+export interface Receita {
+  id: string;
+  data: string;
+  descricao: string;
+  categoria: string;
+  subcategoria: string | null;
+  valor: number;
+  status: string;
+  cliente?: { nome: string } | null;
+}
+
+export function useReceitas(empresaId?: string, status?: string) {
+  return useQuery({
+    queryKey: ['receitas', empresaId, status],
+    queryFn: async () => (await api.get<{ data: Receita[]; total: number }>('/receitas', { params: { empresaId, status, pageSize: 100 } })).data,
+    enabled: enabled(empresaId),
+  });
+}
+
+export interface ReceitasKpis { total: number; recebidas: number; pendentes: number; inadimplentes: number }
+export function useReceitasKpis(empresaId?: string) {
+  return useQuery({
+    queryKey: ['receitas', 'kpis', empresaId],
+    queryFn: async () => (await api.get<ReceitasKpis>('/receitas/kpis', { params: { empresaId, periodo: 'ano' } })).data,
+    enabled: enabled(empresaId),
+  });
+}
+
+/* ---------- CRM: Clientes ---------- */
+export interface Cliente {
+  id: string;
+  nome: string;
+  email: string | null;
+  telefone: string | null;
+  segmento: string; // PF | PJ
+  cpfCnpj: string | null;
+  ticketMedio: number;
+  ultimaCompra: string | null;
+  totalCompras: number;
+}
+
+export function useClientes(empresaId?: string) {
+  return useQuery({
+    queryKey: ['clientes', empresaId],
+    queryFn: async () => (await api.get<{ data: Cliente[]; total: number }>('/clientes', { params: { empresaId, pageSize: 200 } })).data,
+    enabled: enabled(empresaId),
+  });
+}
+
+/* ---------- CRM: Fornecedores ---------- */
+export interface Fornecedor {
+  id: string;
+  nome: string;
+  email: string | null;
+  telefone: string | null;
+  cnpj: string | null;
+  cidade: string | null;
+  categoria: string;
+  volume30d: number;
+  score: number;
+  ultimoPedido: string | null;
+}
+
+export function useFornecedores(empresaId?: string) {
+  return useQuery({
+    queryKey: ['fornecedores', empresaId],
+    queryFn: async () => (await api.get<{ data: Fornecedor[]; total: number }>('/fornecedores', { params: { empresaId, pageSize: 200 } })).data,
+    enabled: enabled(empresaId),
+  });
+}
+
+/* ---------- RH: Funcionários ---------- */
+export interface Funcionario {
+  id: string;
+  nome: string;
+  cargo: string;
+  status: string;
+  salario: number;
+  dataAdmissao: string;
+}
+
+export function useFuncionarios(empresaId?: string) {
+  return useQuery({
+    queryKey: ['rh', 'funcionarios', empresaId],
+    queryFn: async () => (await api.get<{ data: Funcionario[]; total: number }>('/rh/funcionarios', { params: { empresaId, pageSize: 200 } })).data,
+    enabled: enabled(empresaId),
+  });
+}
+
+export interface RhKpis { total: number; folhaMensal: number; emFerias: number; turnover12m: number }
+export function useRhKpis(empresaId?: string) {
+  return useQuery({
+    queryKey: ['rh', 'kpis', empresaId],
+    queryFn: async () => (await api.get<RhKpis>('/rh/kpis', { params: { empresaId } })).data,
+    enabled: enabled(empresaId),
+  });
+}
+
+/* ---------- Pedido (detalhe) ---------- */
+export interface PedidoItem { id: string; produtoNome: string; quantidade: number; precoUnitario: number; subtotal: number }
+export interface PedidoDetalhe extends Pedido {
+  observacoes?: string | null;
+  pagamento?: string | null;
+  itens?: PedidoItem[];
+}
+
+export function usePedido(id?: string) {
+  return useQuery({
+    queryKey: ['pedido', id],
+    queryFn: async () => (await api.get<PedidoDetalhe>(`/pedidos/${id}`)).data,
+    enabled: !!id,
+  });
+}
+
+export interface PedidoHistoricoEvento {
+  id: string;
+  evento: string;
+  descricao: string;
+  usuarioEmail: string | null;
+  createdAt: string;
+}
+
+export function usePedidoHistorico(id?: string) {
+  return useQuery({
+    queryKey: ['pedido', id, 'historico'],
+    queryFn: async () => (await api.get<PedidoHistoricoEvento[]>(`/pedidos/${id}/historico`)).data,
+    enabled: !!id,
+  });
+}
+
+/* ---------- Unidades (para cadastro de funcionário) ---------- */
+export interface Unidade { id: string; nome: string; codigo: string | null }
+
+export function useUnidades(empresaId?: string) {
+  return useQuery({
+    queryKey: ['empresas', 'unidades', empresaId],
+    queryFn: async () => (await api.get<Unidade[]>(`/empresas/${empresaId}/unidades`)).data,
+    enabled: enabled(empresaId),
+  });
+}
+
+/* ---------- Produtos (itens de estoque, para montar pedido) ---------- */
+export function useProdutos(empresaId?: string) {
+  return useQuery({
+    queryKey: ['estoque', 'produtos', empresaId],
+    queryFn: async () => (await api.get<{ data: ItemEstoque[]; total: number }>('/estoque/itens', { params: { empresaId, pageSize: 300 } })).data.data,
+    enabled: enabled(empresaId),
+  });
+}
+
+/* ---------- Estoque: extrato (movimentações auditadas de um item) ---------- */
+export interface MovimentacaoExtrato {
+  id: string;
+  tipo: string; // entrada | saida
+  motivo: string | null;
+  // null/'pedido'/'transferencia' = movimentação simples (motivo null); 'ajuste' = perda/ajuste
+  // com motivo real. Só confiamos no motivo quando referenceType === 'ajuste'.
+  referenceType: string | null;
+  quantidade: number;
+  status: string | null; // aprovada | pendente | recusada (ajustes) | null (mov simples)
+  responsavel: string | null;
+  observacao: string | null;
+  createdAt: string;
+  createdBy?: { nome: string; email: string } | null;
+  aprovadoPor?: { nome: string } | null;
+}
+
+export function useExtratoItem(itemId?: string) {
+  return useQuery({
+    queryKey: ['estoque', 'extrato', itemId],
+    queryFn: async () => (await api.get<{ data: MovimentacaoExtrato[]; total: number }>(`/estoque/itens/${itemId}/extrato`, { params: { pageSize: 40 } })).data,
+    enabled: !!itemId,
+  });
+}
+
+/* ---------- Estoque: fila de ajustes pendentes (aprovação do dono) ---------- */
+export interface AjustePendente {
+  id: string;
+  tipo: string;
+  motivo: string | null;
+  quantidade: number;
+  status: string;
+  observacao: string | null;
+  createdAt: string;
+  item: { id: string; nome: string; quantidadeAtual: number } | null;
+  createdBy?: { nome: string; email: string } | null;
+}
+
+export function useAjustesPendentes(empresaId?: string) {
+  return useQuery({
+    queryKey: ['estoque', 'ajustes', 'pendentes', empresaId],
+    queryFn: async () => (await api.get<AjustePendente[]>('/estoque/ajustes', { params: { empresaId, status: 'pendente' } })).data,
+    enabled: enabled(empresaId),
+  });
+}

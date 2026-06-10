@@ -1,0 +1,64 @@
+/** Autenticação do PDV — operador autenticado por código + PIN (JWT próprio). */
+import jwt from '@fastify/jwt';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { temPermissao, type Papel, type Permissao } from '@churrascaria/contracts';
+
+export interface OperadorToken {
+  sub: string;            // operadorId
+  nome: string;
+  tenantId: string;       // grupoId
+  papel: Papel;           // RBAC (ADR-011)
+  empresas: { id: string; nome: string }[]; // lojas autorizadas
+}
+
+declare module '@fastify/jwt' {
+  interface FastifyJWT { payload: OperadorToken; user: OperadorToken }
+}
+declare module 'fastify' {
+  interface FastifyInstance {
+    authenticate: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
+  }
+}
+
+export async function registerAuth(app: FastifyInstance): Promise<void> {
+  await app.register(jwt, { secret: process.env['JWT_SECRET'] ?? 'pdv-dev-secret' });
+  app.decorate('authenticate', async (req: FastifyRequest, reply: FastifyReply) => {
+    try { await req.jwtVerify(); } catch { await reply.code(401).send({ error: 'Sessão inválida. Faça login no caixa.' }); }
+  });
+}
+
+/** Confere se o operador autenticado pode operar nesta empresa (loja). */
+export function autorizadoNaEmpresa(req: FastifyRequest, empresaId: string): boolean {
+  return (req.user?.empresas ?? []).some((e) => e.id === empresaId);
+}
+
+/** RBAC: o operador autenticado tem a permissão? (revalidado no backend — ADR-011). */
+export function pode(req: FastifyRequest, permissao: Permissao): boolean {
+  return temPermissao(req.user?.papel, permissao);
+}
+
+/**
+ * Token curto de autorização de supervisor (PIN supervisor).
+ * Emitido por POST /auth/supervisor e exigido por ações críticas (ex.: desconto
+ * acima do limite). Escopo amarrado a ação + loja + supervisor; expira em minutos.
+ */
+export interface AprovacaoSupervisor {
+  tipo: 'aprovacao';
+  acao: string;        // desconto | cancelar_venda | reabrir_caixa
+  empresaId: string;
+  supervisorId: string;
+  supervisorNome: string;
+}
+
+export function assinarAprovacao(app: FastifyInstance, dados: Omit<AprovacaoSupervisor, 'tipo'>): string {
+  return app.jwt.sign({ ...dados, tipo: 'aprovacao' } as unknown as OperadorToken, { expiresIn: '3m' });
+}
+
+/** Valida o token e confere que ele autoriza ESTA ação NESTA loja. Retorna null se inválido. */
+export function verificarAprovacao(app: FastifyInstance, token: string, acao: string, empresaId: string): AprovacaoSupervisor | null {
+  try {
+    const p = app.jwt.verify(token) as unknown as AprovacaoSupervisor;
+    if (p?.tipo !== 'aprovacao' || p.acao !== acao || p.empresaId !== empresaId) return null;
+    return p;
+  } catch { return null; }
+}
