@@ -476,6 +476,10 @@ const configRoutes: FastifyPluginAsync = async (app) => {
 
     const input = empresaSchema.parse(request.body);
     try {
+      // #66/ADR-014: limite de empresas do plano do grupo.
+      const { verificarLimite, LimitePlanoError } = await import('../plataforma/assinatura.service.js');
+      try { await verificarLimite(grupoId, 'empresas'); }
+      catch (e) { if (e instanceof LimitePlanoError) return reply.code(e.statusCode).send({ error: e.message, code: e.code }); throw e; }
       const empresa = await prisma.empresa.create({
         data: { ...input, grupoId },
       });
@@ -638,6 +642,10 @@ const configRoutes: FastifyPluginAsync = async (app) => {
       if (!e || e.grupoId !== grupoId) return reply.code(400).send({ error: 'Empresa inválida para este grupo' });
     }
     try {
+      // #66/ADR-014: limite de tipos de estoque do plano do grupo.
+      const { verificarLimite, LimitePlanoError } = await import('../plataforma/assinatura.service.js');
+      try { await verificarLimite(grupoId, 'tiposEstoque'); }
+      catch (e) { if (e instanceof LimitePlanoError) return reply.code(e.statusCode).send({ error: e.message, code: e.code }); throw e; }
       const tipo = await prisma.tipoEstoque.create({ data: { ...input, grupoId } });
       return reply.code(201).send(tipo);
     } catch (e) {

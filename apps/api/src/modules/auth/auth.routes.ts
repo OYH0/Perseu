@@ -42,6 +42,19 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     }
 
     const payload = await buildTokenPayload(usuario);
+
+    // #66/ADR-014: grupo suspenso (ou trial/cortesia expirados) não opera.
+    // Usuários de plataforma (DEV) nunca são bloqueados por assinatura.
+    if (!payload.papelSistema && payload.grupoId) {
+      const { grupoOperante } = await import('../plataforma/assinatura.service.js');
+      if (!(await grupoOperante(payload.grupoId))) {
+        return reply.code(403).send({
+          code: 'grupo_suspenso',
+          error: 'O acesso do seu grupo está suspenso. Fale com o suporte da plataforma.',
+        });
+      }
+    }
+
     const accessToken = app.jwt.sign(payload);
     // jti garante refresh tokens únicos mesmo em logins simultâneos (constraint Sessao.token @unique)
     const { randomBytes } = await import('node:crypto');

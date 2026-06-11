@@ -71,6 +71,11 @@ const operadoresRoutes: FastifyPluginAsync = async (app) => {
     const jaExiste = await prisma.operadorCaixa.findUnique({ where: { codigo: input.codigo } });
     if (jaExiste) return reply.code(409).send({ error: 'Já existe um operador com esse código.' });
 
+    // #66/ADR-014: limite de operadores PDV do plano do grupo (plano Base limita).
+    const { verificarLimite, LimitePlanoError } = await import('../plataforma/assinatura.service.js');
+    try { await verificarLimite(grupoId, 'operadoresPdv'); }
+    catch (e) { if (e instanceof LimitePlanoError) return reply.code(e.statusCode).send({ error: e.message, code: e.code }); throw e; }
+
     const pinHash = await bcrypt.hash(input.pin, ROUNDS);
     const papel = input.papel ?? 'operador';
     const op = await prisma.operadorCaixa.create({

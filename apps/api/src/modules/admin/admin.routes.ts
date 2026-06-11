@@ -30,6 +30,49 @@ const adminRoutes: FastifyPluginAsync = async (app) => {
     return reply.send({ grupos, empresas, usuarios, operadores });
   });
 
+  // GET /admin/plataforma/assinaturas — plano/status/uso por grupo (#66). Só DEV.
+  app.get('/plataforma/assinaturas', { onRequest: [app.authenticate] }, async (request, reply) => {
+    if (!requirePlataforma(request, reply)) return;
+    const { visaoAssinaturas } = await import('../plataforma/assinatura.service.js');
+    const { PLANOS } = await import('../plataforma/planos.js');
+    return reply.send({ assinaturas: await visaoAssinaturas(), planos: Object.values(PLANOS) });
+  });
+
+  // PUT /admin/plataforma/assinaturas/:grupoId — alterar plano / cortesia / suspender. Só DEV.
+  app.put('/plataforma/assinaturas/:grupoId', { onRequest: [app.authenticate] }, async (request, reply) => {
+    if (!requirePlataforma(request, reply)) return;
+    const { grupoId } = request.params as { grupoId: string };
+    const schema = z.object({
+      plano: z.enum(['base', 'pro', 'enterprise', 'custom']).optional(),
+      status: z.enum(['trial', 'ativo', 'inadimplente', 'suspenso', 'cortesia']).optional(),
+      trialAte: z.string().datetime().nullable().optional(),
+      expiraEm: z.string().datetime().nullable().optional(), // null = nunca expira
+    });
+    const input = schema.parse(request.body);
+    const grupo = await prisma.grupo.findUnique({ where: { id: grupoId } });
+    if (!grupo) return reply.code(404).send({ error: 'Grupo não encontrado.' });
+
+    const { assinaturaDoGrupo } = await import('../plataforma/assinatura.service.js');
+    await assinaturaDoGrupo(grupoId); // garante existência
+    const user = request.user as JwtPayload;
+    const a = await prisma.assinatura.update({
+      where: { grupoId },
+      data: {
+        ...(input.plano && { plano: input.plano }),
+        ...(input.status && { status: input.status }),
+        ...(input.trialAte !== undefined && { trialAte: input.trialAte ? new Date(input.trialAte) : null }),
+        ...(input.expiraEm !== undefined && { expiraEm: input.expiraEm ? new Date(input.expiraEm) : null }),
+        liberadoPor: user.email,
+      },
+    });
+    await registrarAuditoria({
+      req: request, acao: 'update', modulo: 'assinatura', entidadeId: grupoId,
+      descricao: `Assinatura do grupo "${grupo.nome}": plano=${a.plano} status=${a.status}${a.expiraEm ? ` expira=${a.expiraEm.toISOString().slice(0, 10)}` : ''}`,
+      depois: { plano: a.plano, status: a.status, expiraEm: a.expiraEm, trialAte: a.trialAte },
+    });
+    return reply.send(a);
+  });
+
   // GET /admin/plataforma/dlq — eventos que esgotaram retentativas (#63). Só DEV.
   app.get('/plataforma/dlq', { onRequest: [app.authenticate] }, async (request, reply) => {
     if (!requirePlataforma(request, reply)) return;

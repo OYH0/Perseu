@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { Card, KPI } from '../ui/primitives';
 import { Icons } from '../ui/icons';
@@ -39,7 +39,7 @@ export function PlataformaShell() {
 
   const tabs: { id: Aba; label: string; pronto: boolean }[] = [
     { id: 'grupos', label: 'Grupos', pronto: true },
-    { id: 'assinaturas', label: 'Assinaturas', pronto: false },
+    { id: 'assinaturas', label: 'Assinaturas', pronto: true },
     { id: 'auditoria', label: 'Auditoria', pronto: false },
     { id: 'health', label: 'Health', pronto: false },
   ];
@@ -93,10 +93,11 @@ export function PlataformaShell() {
         </div>
 
         {aba === 'grupos' && <GruposTab />}
-        {aba !== 'grupos' && (
+        {aba === 'assinaturas' && <AssinaturasTab />}
+        {(aba === 'auditoria' || aba === 'health') && (
           <Card>
             <div style={{ padding: 24, textAlign: 'center', color: 'var(--fg-3)', fontSize: 12.5 }}>
-              Módulo planejado (épicos #64–#66): assinaturas/billing, auditoria global, health monitor e impersonação.
+              Módulo planejado (épico #64): auditoria global e health monitor.
             </div>
           </Card>
         )}
@@ -175,4 +176,92 @@ function Setup2FA({ onConcluido }: { onConcluido: () => void }) {
 const btnGhost: React.CSSProperties = {
   background: 'transparent', border: '1px solid var(--bd-1)', borderRadius: 6,
   color: 'var(--fg-2)', fontSize: 12, padding: '5px 10px', cursor: 'pointer',
+};
+
+/* ───────── Assinaturas (#66) — plano/status/uso por grupo + ações do DEV ───────── */
+type Limite = { atual: number; max: number | null };
+interface Plano { id: string; nome: string; precoMensal: number | null }
+interface Assinatura {
+  grupoId: string; grupoNome: string; plano: string; planoNome: string; precoMensal: number | null;
+  status: string; statusEfetivo: string; expiraEm: string | null; trialAte: string | null;
+  uso: { empresas: Limite; tiposEstoque: Limite; usuariosCrm: Limite; operadoresPdv: Limite };
+}
+
+const STATUS_TONE: Record<string, string> = {
+  cortesia: 'var(--accent)', ativo: 'var(--accent)', trial: 'var(--warning)',
+  inadimplente: 'var(--danger)', suspenso: 'var(--danger)',
+};
+const lim = (l: Limite) => `${l.atual}/${l.max ?? '∞'}`;
+
+function AssinaturasTab() {
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: ['plataforma', 'assinaturas'],
+    queryFn: async () => (await api.get<{ assinaturas: Assinatura[]; planos: Plano[] }>('/admin/plataforma/assinaturas')).data,
+    retry: false,
+  });
+  const [editando, setEditando] = useState<Assinatura | null>(null);
+
+  const salvar = useMutation({
+    mutationFn: async (p: { grupoId: string; body: Record<string, unknown> }) => (await api.put(`/admin/plataforma/assinaturas/${p.grupoId}`, p.body)).data,
+    onSuccess: () => { setEditando(null); qc.invalidateQueries({ queryKey: ['plataforma', 'assinaturas'] }); qc.invalidateQueries({ queryKey: ['plataforma', 'resumo'] }); },
+  });
+
+  if (q.isLoading) return <Card><div style={{ padding: 24, color: 'var(--fg-3)', fontSize: 12.5 }}>Carregando…</div></Card>;
+  const planos = q.data?.planos ?? [];
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {(q.data?.assinaturas ?? []).map((a) => (
+        <Card key={a.grupoId} padding={0}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, padding: '14px 16px' }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 6 }}>{a.grupoNome}</div>
+              <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', fontSize: 12.5, color: 'var(--fg-2)' }}>
+                <span>Plano <b>{a.planoNome}</b>{a.precoMensal != null ? ` · R$ ${a.precoMensal}/mês` : ' · sob consulta'}</span>
+                <span>Status <b style={{ color: STATUS_TONE[a.statusEfetivo] ?? 'var(--fg-1)' }}>{a.statusEfetivo}</b>{a.statusEfetivo !== a.status ? ` (${a.status})` : ''}</span>
+                <span>Expira <b>{a.expiraEm ? new Date(a.expiraEm).toLocaleDateString('pt-BR') : 'Nunca'}</b></span>
+              </div>
+              <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 11.5, color: 'var(--fg-3)', marginTop: 8 }}>
+                <span>Empresas {lim(a.uso.empresas)}</span>
+                <span>Tipos estoque {lim(a.uso.tiposEstoque)}</span>
+                <span>Usuários {lim(a.uso.usuariosCrm)}</span>
+                <span>Operadores PDV {lim(a.uso.operadoresPdv)}</span>
+              </div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <button onClick={() => setEditando(a)} style={btnAcao}>Alterar plano</button>
+              <button onClick={() => salvar.mutate({ grupoId: a.grupoId, body: { plano: 'enterprise', status: 'cortesia', expiraEm: null } })} style={{ ...btnAcao, color: 'var(--accent)' }}>Liberar cortesia</button>
+              {a.statusEfetivo === 'suspenso'
+                ? <button onClick={() => salvar.mutate({ grupoId: a.grupoId, body: { status: 'ativo' } })} style={{ ...btnAcao, color: 'var(--accent)' }}>Reativar</button>
+                : <button onClick={() => salvar.mutate({ grupoId: a.grupoId, body: { status: 'suspenso' } })} style={{ ...btnAcao, color: 'var(--danger)' }}>Suspender</button>}
+            </div>
+          </div>
+        </Card>
+      ))}
+
+      {editando && (
+        <div onClick={() => setEditando(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 20 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: 'var(--bg-1)', border: '1px solid var(--bd-1)', borderRadius: 12, padding: 20, width: 360 }}>
+            <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>Alterar plano — {editando.grupoNome}</div>
+            <div style={{ fontSize: 11.5, color: 'var(--fg-3)', marginBottom: 14 }}>Escolha o novo plano (sem cobrança — pagamento manual).</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {planos.map((p) => (
+                <button key={p.id} onClick={() => salvar.mutate({ grupoId: editando.grupoId, body: { plano: p.id } })}
+                  style={{ textAlign: 'left', padding: '10px 12px', borderRadius: 8, border: `1px solid ${editando.plano === p.id ? 'var(--accent)' : 'var(--bd-1)'}`, background: 'var(--bg-0)', color: 'var(--fg-0)', fontSize: 13, cursor: 'pointer' }}>
+                  <b>{p.nome}</b>{p.precoMensal != null ? ` — R$ ${p.precoMensal}/mês` : ' — sob consulta'}
+                </button>
+              ))}
+            </div>
+            <button onClick={() => setEditando(null)} style={{ ...btnGhost, width: '100%', marginTop: 12, padding: 10 }}>Cancelar</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const btnAcao: React.CSSProperties = {
+  background: 'var(--bg-2)', border: '1px solid var(--bd-1)', borderRadius: 6,
+  color: 'var(--fg-1)', fontSize: 11.5, fontWeight: 600, padding: '5px 12px', cursor: 'pointer', whiteSpace: 'nowrap',
 };

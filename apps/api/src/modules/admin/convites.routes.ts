@@ -25,6 +25,12 @@ const conviteRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(403).send({ error: 'Apenas Master pode conceder papel Master' });
     }
 
+    // #66/ADR-014: limite de usuários CRM do plano do grupo (plano Base limita).
+    const empresaConvite = await prisma.empresa.findUnique({ where: { id: input.empresaId }, select: { grupoId: true } });
+    const { verificarLimite, LimitePlanoError } = await import('../plataforma/assinatura.service.js');
+    try { await verificarLimite(empresaConvite?.grupoId, 'usuariosCrm'); }
+    catch (e) { if (e instanceof LimitePlanoError) return reply.code(e.statusCode).send({ error: e.message, code: e.code }); throw e; }
+
     const token = crypto.randomBytes(24).toString('hex');
     const expiresAt = new Date(Date.now() + HORAS_VALIDADE * 60 * 60 * 1000);
 

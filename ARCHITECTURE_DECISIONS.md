@@ -448,3 +448,51 @@ master vinha sendo tratado como "um só".
 `apps/api/src/middleware/auth.ts` (`ehDev`, `escopoEmpresa`, `requirePlataforma`),
 `apps/api/src/server.ts` (`seedPlatformOwner` via env),
 `apps/web/src/screens/Plataforma.tsx` (+ rota `/plataforma`, item na sidebar).
+
+---
+
+## ADR-014 — Billing por estrutura (planos, assinatura, cortesia)
+
+**Status:** Aceito e implementado (fundação; gateway de pagamento é fase 2).
+
+**Contexto.** O SaaS será oferecido gratuitamente no início, mas a estrutura de cobrança
+precisa existir desde já — para ligar a monetização depois sem refazer arquitetura.
+Cobrar por usuário é ruim (usuário custa quase nada); o que custa é a **estrutura da
+operação** (empresas, tipos de estoque, dados). Logo: cobra-se por estrutura.
+
+**Decisão.** Cadeia `Grupo → Plano → Limites → Status da assinatura → Pagamento (opcional)`.
+- **Planos em código** (`modules/plataforma/planos.ts`): Base (R$99), Pro (R$199),
+  Enterprise (R$399), Custom (sob consulta). Limites por **estrutura**: `maxEmpresas`,
+  `maxTiposEstoque` (+ `maxUsuariosCrm` / `maxOperadoresPdv` apertados no Base);
+  `null` = ilimitado. Cada plano declara módulos liberados, `api` e `whiteLabel`.
+- **`Assinatura` por grupo** (`@unique grupoId`): `plano`, `status`, `trialAte`,
+  `expiraEm`, `pagamentoManual`, `liberadoPor`. Status:
+  `trial | ativo | inadimplente | suspenso | cortesia` — todos existem já, mesmo sem
+  cobrança ligada.
+- **DEV pode dar CORTESIA** a qualquer grupo (plano cheio, sem cobrança, expirando
+  quando quiser ou nunca). Crescer a base agora, cobrar depois.
+- **Enforcement real**: `verificarLimite()` roda antes de criar empresa / tipo de
+  estoque / convite (usuário CRM) / operador → `402 limite_plano` ao estourar.
+  Grupo `suspenso`/`inadimplente` (ou trial/cortesia **expirados** — derivado por
+  `statusEfetivo`) **bloqueia o login** dos usuários do grupo (`403 grupo_suspenso`).
+  Usuários de plataforma (`papelSistema`) **nunca** são bloqueados por assinatura.
+- **Gateway (fase 2): Asaas** — PIX/cartão/boleto, assinatura recorrente, API simples,
+  popular em SaaS BR; Mercado Pago como alternativa. Hoje `pagamentoManual=true` e a
+  liberação é manual pelo DEV.
+
+**Consequências.**
+- Tela **Assinaturas** no painel da Plataforma (DEV): por grupo, plano/status/uso vs
+  limites + ações **Alterar plano / Liberar cortesia / Suspender / Reativar**, auditadas
+  (`liberadoPor = e-mail do DEV`).
+- Grupos novos nascem em **trial Pro 30 dias** (`provisioning.service`); os grupos
+  existentes (Camerino, PPCELL) foram para **cortesia Enterprise (nunca expira)** no
+  backfill — o dono não é cobrado.
+- A fundação fica pronta: plugar o Asaas depois é só preencher `pagamentoManual=false`
+  e mapear webhooks de pagamento para `status` (ativo/inadimplente).
+
+**Onde no código.** `apps/api/src/modules/plataforma/{planos,assinatura.service}.ts`,
+`apps/api/prisma` (`Assinatura`), enforcement em `admin/config.routes.ts`,
+`admin/convites.routes.ts`, `admin/operadores.routes.ts`, bloqueio de login em
+`auth/auth.routes.ts`, endpoints `GET/PUT /admin/plataforma/assinaturas` em
+`admin/admin.routes.ts`, UI `apps/web/src/screens/Plataforma.tsx` (AssinaturasTab).
+Testes: `apps/api/tests/billing.test.ts`.

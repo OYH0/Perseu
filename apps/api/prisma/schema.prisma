@@ -24,6 +24,24 @@ model Grupo {
   empresas      Empresa[]
   tiposEstoque  TipoEstoque[]
   categorias    Categoria[]
+  assinatura    Assinatura?
+}
+
+// Assinatura por grupo (#66 / ADR-014). Existe desde já — mesmo com tudo gratuito —
+// para a monetização (gateway Asaas) só plugar depois, sem refazer arquitetura.
+model Assinatura {
+  id              String    @id @default(uuid())
+  grupoId         String    @unique
+  plano           String    @default("pro")    // base | pro | enterprise | custom (catálogo em código)
+  status          String    @default("trial")  // trial | ativo | inadimplente | suspenso | cortesia
+  trialAte        DateTime?
+  expiraEm        DateTime? // p/ cortesia com prazo; null = nunca expira
+  pagamentoManual Boolean   @default(true)     // true até o gateway entrar
+  liberadoPor     String?   // quem (DEV) concedeu cortesia/alterou plano
+  criadoEm        DateTime  @default(now())
+  atualizadoEm    DateTime  @updatedAt
+
+  grupo Grupo @relation(fields: [grupoId], references: [id], onDelete: Cascade)
 }
 
 // Personalização — tipos de estoque definidos pelo Master (substitui o enum hardcoded)
