@@ -23,33 +23,60 @@ describe('#66 Billing / Assinaturas', () => {
     expect(statusEfetivo({ status: 'cortesia', trialAte: null, expiraEm: null })).toBe('cortesia');
   });
 
-  it('plano Base limita empresas (2) e tipos de estoque (2)', async () => {
+  it('plano Base limita empresas (2) — erro 403 com código específico', async () => {
     const grupoId = await grupoComEmpresa('Base'); // já tem 1 empresa
-    await getPrisma().assinatura.create({ data: { grupoId, plano: 'base', status: 'cortesia' } });
+    await getPrisma().assinatura.create({ data: { grupoId, planoId: 'base', status: 'cortesia' } });
     // 2ª empresa: ok (uso 1 -> 2). 3ª: estoura.
     await expect(verificarLimite(grupoId, 'empresas')).resolves.toBeUndefined();
     await getPrisma().empresa.create({ data: { nome: 'Base 2', grupoId } });
-    await expect(verificarLimite(grupoId, 'empresas')).rejects.toBeInstanceOf(LimitePlanoError);
+    try {
+      await verificarLimite(grupoId, 'empresas');
+      expect.unreachable('deveria ter lançado LimitePlanoError');
+    } catch (e) {
+      expect(e).toBeInstanceOf(LimitePlanoError);
+      expect((e as LimitePlanoError).statusCode).toBe(403);
+      expect((e as LimitePlanoError).code).toBe('limite_empresas_atingido');
+    }
   });
 
   it('plano Enterprise é ilimitado', async () => {
     const grupoId = await grupoComEmpresa('Ent');
-    await getPrisma().assinatura.create({ data: { grupoId, plano: 'enterprise', status: 'cortesia' } });
+    await getPrisma().assinatura.create({ data: { grupoId, planoId: 'enterprise', status: 'cortesia' } });
     for (let i = 0; i < 10; i++) await getPrisma().empresa.create({ data: { nome: `e${i}`, grupoId } });
     await expect(verificarLimite(grupoId, 'empresas')).resolves.toBeUndefined();
   });
 
   it('grupoOperante: suspenso/expirado bloqueia; cortesia opera', async () => {
     const a = await grupoComEmpresa('A');
-    await getPrisma().assinatura.create({ data: { grupoId: a, plano: 'pro', status: 'suspenso' } });
+    await getPrisma().assinatura.create({ data: { grupoId: a, planoId: 'pro', status: 'suspenso' } });
     expect(await grupoOperante(a)).toBe(false);
 
     const b = await grupoComEmpresa('B');
-    await getPrisma().assinatura.create({ data: { grupoId: b, plano: 'enterprise', status: 'cortesia', expiraEm: null } });
+    await getPrisma().assinatura.create({ data: { grupoId: b, planoId: 'enterprise', status: 'cortesia', expiraEm: null } });
     expect(await grupoOperante(b)).toBe(true);
   });
 
-  it('endpoint /admin/plataforma/assinaturas é exclusivo do DEV', async () => {
+  it('rota de criar empresa devolve 403 limite_empresas_atingido ao estourar o plano', async () => {
+    const seed = await seedSimples();
+    const p = getPrisma();
+    // vincula as 2 empresas do seed a um grupo com plano Base (max 2 empresas)
+    const grupo = await p.grupo.create({ data: { nome: 'Lotado' } });
+    await p.empresa.update({ where: { id: seed.empresa.id }, data: { grupoId: grupo.id } });
+    await p.empresa.update({ where: { id: seed.empresaB.id }, data: { grupoId: grupo.id } });
+    await p.assinatura.create({ data: { grupoId: grupo.id, planoId: 'base', status: 'cortesia' } });
+
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    const r = await app.inject({
+      method: 'POST', url: '/admin/empresas',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { nome: 'Terceira Empresa' },
+    });
+    expect(r.statusCode).toBe(403);
+    expect(r.json().code).toBe('limite_empresas_atingido');
+  });
+
+  it('endpoint /admin/plataforma/assinaturas é exclusivo do DEV (planos vêm do banco)', async () => {
     const seed = await seedSimples();
     const dev = await seedDev();
     const app = await getApp();
@@ -61,10 +88,13 @@ describe('#66 Billing / Assinaturas', () => {
     const tDev = await login(dev.email, dev.senha);
     const ok = await app.inject({ method: 'GET', url: '/admin/plataforma/assinaturas', headers: { authorization: `Bearer ${tDev}` } });
     expect(ok.statusCode).toBe(200);
-    expect(ok.json().planos.length).toBe(4); // base/pro/enterprise/custom
+    expect(ok.json().planos.length).toBe(4); // base/pro/enterprise/custom (tabela Plano)
+    const base = ok.json().planos.find((p: { id: string }) => p.id === 'base');
+    expect(base.maxEmpresas).toBe(2);
+    expect(base.maxTiposEstoque).toBe(2);
   });
 
-  it('DEV coloca grupo em cortesia via PUT', async () => {
+  it('DEV coloca grupo em cortesia via PUT (com observações) e o histórico registra', async () => {
     const dev = await seedDev();
     const grupoId = await grupoComEmpresa('Camerino');
     const app = await getApp();
@@ -72,25 +102,70 @@ describe('#66 Billing / Assinaturas', () => {
     const r = await app.inject({
       method: 'PUT', url: `/admin/plataforma/assinaturas/${grupoId}`,
       headers: { authorization: `Bearer ${tDev}` },
-      payload: { plano: 'enterprise', status: 'cortesia', expiraEm: null },
+      payload: { planoId: 'enterprise', status: 'cortesia', expiraEm: null, observacoes: 'Parceiro beta — sem cobrança' },
     });
     expect(r.statusCode).toBe(200);
     expect(r.json().status).toBe('cortesia');
-    expect(r.json().plano).toBe('enterprise');
+    expect(r.json().planoId).toBe('enterprise');
+    expect(r.json().observacoes).toBe('Parceiro beta — sem cobrança');
+
+    const h = await app.inject({ method: 'GET', url: `/admin/plataforma/assinaturas/${grupoId}/historico`, headers: { authorization: `Bearer ${tDev}` } });
+    expect(h.statusCode).toBe(200);
+    expect(h.json().itens.length).toBeGreaterThanOrEqual(1);
+    expect(h.json().itens[0].descricao).toContain('cortesia');
+  });
+
+  it('GET /admin/plataforma/dashboard é exclusivo do DEV e traz contagens + serviços', async () => {
+    const seed = await seedSimples();
+    const dev = await seedDev();
+    const p = getPrisma();
+    const grupo = await p.grupo.create({ data: { nome: 'Dash' } });
+    await p.empresa.update({ where: { id: seed.empresa.id }, data: { grupoId: grupo.id } });
+    await p.assinatura.create({ data: { grupoId: grupo.id, planoId: 'enterprise', status: 'cortesia' } });
+
+    const app = await getApp();
+    const tMaster = await login(seed.master.email, seed.master.senha);
+    const r403 = await app.inject({ method: 'GET', url: '/admin/plataforma/dashboard', headers: { authorization: `Bearer ${tMaster}` } });
+    expect(r403.statusCode).toBe(403);
+
+    const tDev = await login(dev.email, dev.senha);
+    const ok = await app.inject({ method: 'GET', url: '/admin/plataforma/dashboard', headers: { authorization: `Bearer ${tDev}` } });
+    expect(ok.statusCode).toBe(200);
+    const body = ok.json();
+    expect(body.grupos.total).toBe(1);
+    expect(body.grupos.cortesia).toBe(1);
+    expect(body.servicos.postgres).toBe(true);
+    expect(body.servicos.crmApi).toBe(true);
+    expect(body.distribuicaoPorPlano.Enterprise).toBe(1);
   });
 
   it('login de usuário de grupo suspenso é bloqueado (403 grupo_suspenso)', async () => {
-    const seed = await seedSimples(); // empresa A/B sem grupo... usa grupo? seedSimples cria empresas sem grupo
-    // cria grupo + vincula a empresa do master e suspende
+    const seed = await seedSimples();
     const p = getPrisma();
     const grupo = await p.grupo.create({ data: { nome: 'Susp' } });
     await p.empresa.update({ where: { id: seed.empresa.id }, data: { grupoId: grupo.id } });
     await p.empresa.update({ where: { id: seed.empresaB.id }, data: { grupoId: grupo.id } });
-    await p.assinatura.create({ data: { grupoId: grupo.id, plano: 'pro', status: 'suspenso' } });
+    await p.assinatura.create({ data: { grupoId: grupo.id, planoId: 'pro', status: 'suspenso' } });
 
     const app = await getApp();
     const r = await app.inject({ method: 'POST', url: '/auth/login', payload: { email: seed.master.email, senha: seed.master.senha } });
     expect(r.statusCode).toBe(403);
     expect(r.json().code).toBe('grupo_suspenso');
+  });
+
+  it('DEV edita nome/slogan do grupo via PUT /admin/grupos/:id', async () => {
+    const dev = await seedDev();
+    const grupoId = await grupoComEmpresa('Antigo');
+    const app = await getApp();
+    const tDev = await login(dev.email, dev.senha);
+    const r = await app.inject({
+      method: 'PUT', url: `/admin/grupos/${grupoId}`,
+      headers: { authorization: `Bearer ${tDev}` },
+      payload: { nome: 'Novo Nome', slogan: 'Slogan novo' },
+    });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().nome).toBe('Novo Nome');
+    const g = await getPrisma().grupo.findUnique({ where: { id: grupoId } });
+    expect(g?.slogan).toBe('Slogan novo');
   });
 });

@@ -27,21 +27,55 @@ model Grupo {
   assinatura    Assinatura?
 }
 
+// Catálogo de PLANOS no banco (#66 / ADR-014). id é o slug (base/pro/enterprise/custom).
+// Limites por ESTRUTURA da operação; null = ilimitado. Seed em planos.ts (create-if-missing —
+// o DEV pode ajustar preço/limites direto no banco sem o boot sobrescrever).
+model Plano {
+  id                  String   @id // slug: base | pro | enterprise | custom
+  nome                String
+  descricao           String?
+  precoMensal         Float?   // R$/mês; null = sob consulta
+  ativo               Boolean  @default(true)
+  // Limites (null = ilimitado)
+  maxEmpresas         Int?
+  maxTiposEstoque     Int?
+  maxUsuariosCrm      Int?
+  maxOperadoresPdv    Int?
+  // Flags de recurso
+  apiLiberada         Boolean  @default(false)
+  relatoriosAvancados Boolean  @default(false)
+  multiUnidade        Boolean  @default(false)
+  suportePrioritario  Boolean  @default(false)
+  whiteLabel          Boolean  @default(false)
+  modulos             String[] @default([]) // vazio = todos os módulos
+  criadoEm            DateTime @default(now())
+  atualizadoEm        DateTime @updatedAt
+
+  assinaturas Assinatura[]
+}
+
 // Assinatura por grupo (#66 / ADR-014). Existe desde já — mesmo com tudo gratuito —
-// para a monetização (gateway Asaas) só plugar depois, sem refazer arquitetura.
+// para a monetização (gateway Asaas/Mercado Pago) só plugar depois, sem refazer arquitetura.
 model Assinatura {
   id              String    @id @default(uuid())
   grupoId         String    @unique
-  plano           String    @default("pro")    // base | pro | enterprise | custom (catálogo em código)
+  planoId         String    @default("pro")
   status          String    @default("trial")  // trial | ativo | inadimplente | suspenso | cortesia
   trialAte        DateTime?
+  proximaCobranca DateTime? // informativo até o gateway entrar
   expiraEm        DateTime? // p/ cortesia com prazo; null = nunca expira
   pagamentoManual Boolean   @default(true)     // true até o gateway entrar
   liberadoPor     String?   // quem (DEV) concedeu cortesia/alterou plano
+  observacoes     String?   // notas do DEV (negociação, contexto da cortesia, etc.)
+  // Preparação p/ gateway (fase 2: Asaas ou Mercado Pago) — sem cobrança automática.
+  provedorPagamento String? // 'asaas' | 'mercadopago'
+  customerId        String?
+  subscriptionId    String?
   criadoEm        DateTime  @default(now())
   atualizadoEm    DateTime  @updatedAt
 
   grupo Grupo @relation(fields: [grupoId], references: [id], onDelete: Cascade)
+  plano Plano @relation(fields: [planoId], references: [id])
 }
 
 // Personalização — tipos de estoque definidos pelo Master (substitui o enum hardcoded)

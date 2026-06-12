@@ -144,7 +144,7 @@ export async function provisionarGrupo(input: ProvisionarInput): Promise<Provisi
 
     // Assinatura padrão (#66/ADR-014): trial Pro de 30 dias; o DEV ajusta na Plataforma.
     await trx.assinatura.create({
-      data: { grupoId: grupo.id, plano: 'pro', status: 'trial', trialAte: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) },
+      data: { grupoId: grupo.id, planoId: 'pro', status: 'trial', trialAte: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) },
     });
 
     const empresa = await trx.empresa.create({ data: { nome: input.empresaNome.trim(), grupoId: grupo.id } });

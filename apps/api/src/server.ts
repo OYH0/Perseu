@@ -165,6 +165,9 @@ async function start() {
     await app.listen({ port: PORT, host: HOST });
     app.log.info(`API rodando em http://${HOST}:${PORT}`);
     await seedPlatformOwner(app.log);
+    // #66: garante o catálogo de planos no banco (create-if-missing; não sobrescreve edições).
+    const { seedPlanos } = await import('./modules/plataforma/planos.js');
+    await seedPlanos();
     if (NODE_ENV !== 'production') {
       app.log.info(`Swagger em http://${HOST}:${PORT}/docs`);
     }

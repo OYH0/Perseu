@@ -21,7 +21,7 @@ import { Configuracoes } from './screens/Configuracoes';
 import { Inventario } from './screens/Inventario';
 import { Aprovacoes } from './screens/Aprovacoes';
 import { PainelMaster } from './screens/PainelMaster';
-import { PlataformaShell } from './screens/Plataforma';
+import { PlataformaShell } from './screens/plataforma/Shell';
 import { Login } from './screens/Login';
 
 type Theme = 'dark' | 'light';

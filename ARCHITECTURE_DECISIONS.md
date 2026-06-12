@@ -461,38 +461,52 @@ Cobrar por usuário é ruim (usuário custa quase nada); o que custa é a **estr
 operação** (empresas, tipos de estoque, dados). Logo: cobra-se por estrutura.
 
 **Decisão.** Cadeia `Grupo → Plano → Limites → Status da assinatura → Pagamento (opcional)`.
-- **Planos em código** (`modules/plataforma/planos.ts`): Base (R$99), Pro (R$199),
-  Enterprise (R$399), Custom (sob consulta). Limites por **estrutura**: `maxEmpresas`,
-  `maxTiposEstoque` (+ `maxUsuariosCrm` / `maxOperadoresPdv` apertados no Base);
-  `null` = ilimitado. Cada plano declara módulos liberados, `api` e `whiteLabel`.
-- **`Assinatura` por grupo** (`@unique grupoId`): `plano`, `status`, `trialAte`,
-  `expiraEm`, `pagamentoManual`, `liberadoPor`. Status:
-  `trial | ativo | inadimplente | suspenso | cortesia` — todos existem já, mesmo sem
-  cobrança ligada.
+- **Planos no BANCO** (tabela `Plano`, id = slug): Base (R$99: 2 empresas / 2 tipos de
+  estoque / 5 usuários CRM / 10 operadores PDV), Pro (R$199: 5/5/∞/∞), Enterprise
+  (R$399: tudo ∞), Custom (sob consulta, white-label). `null` = ilimitado. Cada plano
+  tem `descricao`, `ativo`, flags (`apiLiberada`, `relatoriosAvancados`, `multiUnidade`,
+  `suportePrioritario`, `whiteLabel`) e `modulos` (vazio = todos). O seed
+  (`planos.ts`) é **create-if-missing** — o DEV ajusta preço/limites no banco sem o
+  boot sobrescrever.
+- **`Assinatura` por grupo** (`@unique grupoId`): `planoId` (FK), `status`, `trialAte`,
+  `proximaCobranca`, `expiraEm`, `pagamentoManual`, `liberadoPor`, `observacoes`.
+  Status: `trial | ativo | inadimplente | suspenso | cortesia` — todos existem já,
+  mesmo sem cobrança ligada.
 - **DEV pode dar CORTESIA** a qualquer grupo (plano cheio, sem cobrança, expirando
   quando quiser ou nunca). Crescer a base agora, cobrar depois.
 - **Enforcement real**: `verificarLimite()` roda antes de criar empresa / tipo de
-  estoque / convite (usuário CRM) / operador → `402 limite_plano` ao estourar.
+  estoque / convite (usuário CRM) / operador → **403** com código específico
+  (`limite_empresas_atingido`, `limite_tipos_estoque_atingido`,
+  `limite_usuarios_crm_atingido`, `limite_operadores_pdv_atingido`) e mensagem amigável.
   Grupo `suspenso`/`inadimplente` (ou trial/cortesia **expirados** — derivado por
   `statusEfetivo`) **bloqueia o login** dos usuários do grupo (`403 grupo_suspenso`).
   Usuários de plataforma (`papelSistema`) **nunca** são bloqueados por assinatura.
 - **Gateway (fase 2): Asaas** — PIX/cartão/boleto, assinatura recorrente, API simples,
-  popular em SaaS BR; Mercado Pago como alternativa. Hoje `pagamentoManual=true` e a
-  liberação é manual pelo DEV.
+  popular em SaaS BR; Mercado Pago como alternativa. A Assinatura já tem os campos
+  `provedorPagamento` / `customerId` / `subscriptionId` (opcionais) — plugar o gateway
+  não muda o schema. Hoje `pagamentoManual=true` e a liberação é manual pelo DEV.
 
 **Consequências.**
-- Tela **Assinaturas** no painel da Plataforma (DEV): por grupo, plano/status/uso vs
-  limites + ações **Alterar plano / Liberar cortesia / Suspender / Reativar**, auditadas
-  (`liberadoPor = e-mail do DEV`).
-- Grupos novos nascem em **trial Pro 30 dias** (`provisioning.service`); os grupos
-  existentes (Camerino, PPCELL) foram para **cortesia Enterprise (nunca expira)** no
-  backfill — o dono não é cobrado.
-- A fundação fica pronta: plugar o Asaas depois é só preencher `pagamentoManual=false`
-  e mapear webhooks de pagamento para `status` (ativo/inadimplente).
+- O módulo **🌎 Plataforma** virou um painel completo no MESMO design system do CRM
+  (sidebar/cards/tabelas/modais idênticos — extensão natural, não um app paralelo),
+  com submenus: **Dashboard** (grupos por status + 🟢 serviços CRM/PDV/Redis/BullMQ/
+  Postgres — e nada mais), **Grupos** (tabela com plano/status/uso vs limites + ações
+  [Entrar (#65)] [Editar] [Assinatura] [Suspender]), **Projetos** (visão arquitetural:
+  cards CRM/PDV/Mobile com status/versão/deploy), **Assinaturas** (gerenciar plano/
+  status/cortesia/datas/observações + **histórico de alterações** via auditoria +
+  receita estimada e distribuição por plano), **Health** (serviços + DLQ) e
+  **Auditoria** (trilha global). Visível APENAS p/ `papelSistema='dev'` — backend
+  valida tudo com `requirePlataforma` (nunca só o front).
+- Grupos novos nascem em **trial Pro 30 dias** (`provisioning.service`); trial vencido
+  vira `suspenso` (derivado) até regularização. Os grupos existentes foram para
+  **cortesia Enterprise (nunca expira)** — o dono não é cobrado.
+- A fundação fica pronta: plugar o Asaas depois é preencher os campos de gateway,
+  `pagamentoManual=false` e mapear webhooks para `status` (ativo/inadimplente).
 
 **Onde no código.** `apps/api/src/modules/plataforma/{planos,assinatura.service}.ts`,
-`apps/api/prisma` (`Assinatura`), enforcement em `admin/config.routes.ts`,
+`apps/api/prisma` (`Plano`, `Assinatura`), enforcement em `admin/config.routes.ts`,
 `admin/convites.routes.ts`, `admin/operadores.routes.ts`, bloqueio de login em
-`auth/auth.routes.ts`, endpoints `GET/PUT /admin/plataforma/assinaturas` em
-`admin/admin.routes.ts`, UI `apps/web/src/screens/Plataforma.tsx` (AssinaturasTab).
-Testes: `apps/api/tests/billing.test.ts`.
+`auth/auth.routes.ts`, endpoints `/admin/plataforma/{dashboard,planos,assinaturas,
+auditoria,projetos,dlq}` + `PUT /admin/grupos/:id` em
+`admin/admin.routes.ts`, UI `apps/web/src/screens/plataforma/` (Shell, Dashboard,
+Grupos, Projetos, Assinaturas, Health, Auditoria). Testes: `apps/api/tests/billing.test.ts`.
