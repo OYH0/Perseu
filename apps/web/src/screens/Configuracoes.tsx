@@ -76,8 +76,8 @@ export function Configuracoes() {
           })}
         </nav>
 
-        {/* Conteúdo da seção */}
-        <div style={{ flex: 1, minWidth: 0, maxWidth: 760, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {/* Conteúdo da seção — preenche a largura disponível (cards full-width). */}
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
           {secao === 'perfil' && <SecaoPerfil />}
           {secao === 'notificacoes' && <SecaoNotificacoes />}
           {secao === 'seguranca' && <SecaoSeguranca />}
