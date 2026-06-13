@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#09090b" />
+
+  <title>Perseu — CRM, Financeiro, Estoque e PDV integrados</title>
+  <meta name="description" content="Gerencie toda a sua operação em um único sistema. CRM, Financeiro, Estoque e PDV integrados para empresas que precisam crescer. Multiempresa, offline e com planos a partir de R$ 99/mês." />
+  <link rel="canonical" href="https://perseu.app/" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Perseu" />
+  <meta property="og:title" content="Perseu — CRM, Financeiro, Estoque e PDV integrados" />
+  <meta property="og:description" content="Gerencie toda a sua operação em um único sistema. CRM, Financeiro, Estoque e PDV integrados para empresas que precisam crescer." />
+  <meta property="og:url" content="https://perseu.app/" />
+  <meta property="og:image" content="https://perseu.app/og.png" />
+  <meta property="og:locale" content="pt_BR" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Perseu — CRM, Financeiro, Estoque e PDV integrados" />
+  <meta name="twitter:description" content="Gerencie toda a sua operação em um único sistema." />
+  <meta name="twitter:image" content="https://perseu.app/og.png" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Perseu",
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Web",
+    "description": "CRM, Financeiro, Estoque e PDV integrados para empresas que precisam crescer.",
+    "offers": { "@type": "Offer", "price": "99", "priceCurrency": "BRL" }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      { "@type": "Question", "name": "Posso usar em mais de uma empresa?", "acceptedAnswer": { "@type": "Answer", "text": "Sim. O Perseu é multiempresa de verdade: cada grupo administra suas empresas e unidades com dados isolados, e os planos definem quantas empresas você pode ter." } },
+      { "@type": "Question", "name": "Funciona offline?", "acceptedAnswer": { "@type": "Answer", "text": "O PDV é offline-first: o caixa continua vendendo mesmo sem internet e sincroniza tudo automaticamente quando a conexão volta." } },
+      { "@type": "Question", "name": "Tem aplicativo?", "acceptedAnswer": { "@type": "Answer", "text": "O aplicativo Android/iOS está em desenvolvimento, com PDV mobile, delivery, módulo garçom e aprovações. Veja o roadmap." } },
+      { "@type": "Question", "name": "Posso migrar meus dados?", "acceptedAnswer": { "@type": "Answer", "text": "Sim. Nossa equipe acompanha a importação de produtos, clientes e estoque na implantação, sem custo adicional nos planos pagos." } }
+    ]
+  }
+  </script>
+
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body>
+
+  <!-- ─── Header ─── -->
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="/">
+        <span class="brand-mark">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        </span>
+        Perseu
+      </a>
+      <nav class="main-nav" id="nav">
+        <a href="#produtos">Produtos</a>
+        <a href="#beneficios">Benefícios</a>
+        <a href="#planos">Planos</a>
+        <a href="#faq">FAQ</a>
+        <a href="#demonstracao">Contato</a>
+      </nav>
+      <div class="header-cta">
+        <a class="btn btn-ghost btn-sm" href="#planos">Conhecer planos</a>
+        <a class="btn btn-primary btn-sm" href="#demonstracao">Solicitar demonstração</a>
+      </div>
+      <button class="nav-toggle" id="nav-toggle" aria-label="Abrir menu" aria-expanded="false">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ─── Hero ─── -->
+    <section class="hero">
+      <div class="container">
+        <h1>Gerencie toda a sua operação em <em>um único sistema</em>.</h1>
+        <p>CRM, Financeiro, Estoque e PDV integrados para empresas que precisam crescer — multiempresa, com caixa offline e relatórios de verdade.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#demonstracao">Solicitar demonstração</a>
+          <a class="btn btn-ghost" href="#planos">Conhecer planos</a>
+        </div>
+
+        <!-- Mockup da plataforma (SVG — leve, sem imagem externa) -->
+        <div class="hero-mock" aria-hidden="true">
+          <svg viewBox="0 0 920 520" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mockup do painel Perseu">
+            <rect width="920" height="520" fill="#101013"/>
+            <!-- barra do navegador -->
+            <rect width="920" height="34" fill="#17171b"/>
+            <circle cx="20" cy="17" r="5" fill="#3f3f46"/><circle cx="38" cy="17" r="5" fill="#3f3f46"/><circle cx="56" cy="17" r="5" fill="#3f3f46"/>
+            <rect x="330" y="9" width="260" height="16" rx="8" fill="#0b0b0d"/>
+            <!-- sidebar -->
+            <rect x="0" y="34" width="190" height="486" fill="#0c0c0f"/>
+            <rect x="16" y="54" width="26" height="26" rx="7" fill="#f97316"/>
+            <rect x="52" y="58" width="86" height="9" rx="4" fill="#3f3f46"/>
+            <rect x="16" y="104" width="158" height="24" rx="6" fill="#1f1f24"/>
+            <rect x="26" y="111" width="9" height="9" rx="2" fill="#f97316"/><rect x="44" y="111" width="70" height="9" rx="4" fill="#a1a1aa"/>
+            <g fill="#27272a">
+              <rect x="26" y="146" width="9" height="9" rx="2"/><rect x="26" y="178" width="9" height="9" rx="2"/>
+              <rect x="26" y="210" width="9" height="9" rx="2"/><rect x="26" y="242" width="9" height="9" rx="2"/>
+              <rect x="26" y="274" width="9" height="9" rx="2"/>
+            </g>
+            <g fill="#3f3f46">
+              <rect x="44" y="146" width="92" height="9" rx="4"/><rect x="44" y="178" width="76" height="9" rx="4"/>
+              <rect x="44" y="210" width="98" height="9" rx="4"/><rect x="44" y="242" width="64" height="9" rx="4"/>
+              <rect x="44" y="274" width="84" height="9" rx="4"/>
+            </g>
+            <!-- header conteúdo -->
+            <rect x="214" y="58" width="180" height="14" rx="6" fill="#e4e4e7"/>
+            <rect x="214" y="80" width="120" height="9" rx="4" fill="#52525b"/>
+            <rect x="760" y="58" width="136" height="30" rx="7" fill="#f97316"/>
+            <!-- KPI cards -->
+            <g>
+              <rect x="214" y="116" width="160" height="84" rx="9" fill="#17171b" stroke="#232329"/>
+              <rect x="228" y="130" width="64" height="8" rx="4" fill="#52525b"/>
+              <rect x="228" y="150" width="84" height="16" rx="5" fill="#e4e4e7"/>
+              <rect x="228" y="176" width="48" height="7" rx="3.5" fill="#22c55e"/>
+            </g>
+            <g>
+              <rect x="388" y="116" width="160" height="84" rx="9" fill="#17171b" stroke="#232329"/>
+              <rect x="402" y="130" width="58" height="8" rx="4" fill="#52525b"/>
+              <rect x="402" y="150" width="74" height="16" rx="5" fill="#e4e4e7"/>
+              <rect x="402" y="176" width="54" height="7" rx="3.5" fill="#22c55e"/>
+            </g>
+            <g>
+              <rect x="562" y="116" width="160" height="84" rx="9" fill="#17171b" stroke="#232329"/>
+              <rect x="576" y="130" width="70" height="8" rx="4" fill="#52525b"/>
+              <rect x="576" y="150" width="64" height="16" rx="5" fill="#e4e4e7"/>
+              <rect x="576" y="176" width="44" height="7" rx="3.5" fill="#ef4444"/>
+            </g>
+            <g>
+              <rect x="736" y="116" width="160" height="84" rx="9" fill="#17171b" stroke="#232329"/>
+              <rect x="750" y="130" width="62" height="8" rx="4" fill="#52525b"/>
+              <rect x="750" y="150" width="80" height="16" rx="5" fill="#e4e4e7"/>
+              <rect x="750" y="176" width="50" height="7" rx="3.5" fill="#22c55e"/>
+            </g>
+            <!-- gráfico -->
+            <rect x="214" y="216" width="430" height="190" rx="9" fill="#17171b" stroke="#232329"/>
+            <rect x="230" y="232" width="110" height="9" rx="4" fill="#52525b"/>
+            <g fill="#f97316" opacity="0.9">
+              <rect x="238" y="340" width="26" height="46" rx="4"/>
+              <rect x="280" y="318" width="26" height="68" rx="4"/>
+              <rect x="322" y="300" width="26" height="86" rx="4"/>
+              <rect x="364" y="330" width="26" height="56" rx="4"/>
+              <rect x="406" y="282" width="26" height="104" rx="4"/>
+              <rect x="448" y="262" width="26" height="124" rx="4"/>
+              <rect x="490" y="294" width="26" height="92" rx="4"/>
+              <rect x="532" y="248" width="26" height="138" rx="4"/>
+              <rect x="574" y="270" width="26" height="116" rx="4"/>
+            </g>
+            <!-- painel lateral -->
+            <rect x="660" y="216" width="236" height="190" rx="9" fill="#17171b" stroke="#232329"/>
+            <rect x="676" y="232" width="96" height="9" rx="4" fill="#52525b"/>
+            <g>
+              <circle cx="688" cy="268" r="9" fill="#22c55e" opacity="0.25"/><rect x="706" y="263" width="120" height="9" rx="4" fill="#3f3f46"/>
+              <circle cx="688" cy="298" r="9" fill="#f97316" opacity="0.25"/><rect x="706" y="293" width="100" height="9" rx="4" fill="#3f3f46"/>
+              <circle cx="688" cy="328" r="9" fill="#3b82f6" opacity="0.25"/><rect x="706" y="323" width="132" height="9" rx="4" fill="#3f3f46"/>
+              <circle cx="688" cy="358" r="9" fill="#a855f7" opacity="0.25"/><rect x="706" y="353" width="88" height="9" rx="4" fill="#3f3f46"/>
+            </g>
+            <!-- tabela -->
+            <rect x="214" y="422" width="682" height="80" rx="9" fill="#17171b" stroke="#232329"/>
+            <g fill="#3f3f46">
+              <rect x="230" y="440" width="130" height="9" rx="4"/><rect x="420" y="440" width="80" height="9" rx="4"/>
+              <rect x="560" y="440" width="100" height="9" rx="4"/><rect x="740" y="440" width="60" height="9" rx="4"/>
+              <rect x="230" y="468" width="110" height="9" rx="4"/><rect x="420" y="468" width="96" height="9" rx="4"/>
+              <rect x="560" y="468" width="80" height="9" rx="4"/><rect x="740" y="468" width="70" height="9" rx="4"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── Produtos ─── -->
+    <section id="produtos">
+      <div class="container">
+        <span class="section-tag">A suíte</span>
+        <h2 class="section-title">Três produtos, uma única operação</h2>
+        <p class="section-sub">Gestão no escritório, venda no balcão e — em breve — tudo isso no bolso. Os três falam entre si em tempo real.</p>
+
+        <div class="grid-3" style="margin-top: 42px;">
+          <article class="card produto-card">
+            <span class="produto-icone">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            </span>
+            <h3>CRM</h3>
+            <p class="desc">Gestão completa da empresa, do financeiro ao relacionamento com o cliente.</p>
+            <ul>
+              <li>Financeiro com aprovações e recorrências</li>
+              <li>Estoque inteligente com validade e alertas</li>
+              <li>CRM com leads e pipeline</li>
+              <li>Compras e pedidos a fornecedor</li>
+              <li>Relatórios e exportações</li>
+            </ul>
+            <a class="btn btn-ghost btn-sm" href="#demonstracao">Conhecer CRM</a>
+          </article>
+
+          <article class="card produto-card">
+            <span class="produto-icone">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+            </span>
+            <h3>PDV</h3>
+            <p class="desc">Operação de vendas rápida e segura, feita para o ritmo do balcão.</p>
+            <ul>
+              <li>Caixa com abertura, sangria e fechamento</li>
+              <li>Impressão de cupom</li>
+              <li>Autorização de supervisor</li>
+              <li>Funciona offline e sincroniza sozinho</li>
+              <li>Multioperador com PIN</li>
+            </ul>
+            <a class="btn btn-ghost btn-sm" href="#demonstracao">Conhecer PDV</a>
+          </article>
+
+          <article class="card produto-card">
+            <span class="produto-icone">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+            </span>
+            <h3>Mobile <span class="badge-dev">Em desenvolvimento</span></h3>
+            <p class="desc">Aplicativo Android e iOS para operar de qualquer lugar.</p>
+            <ul>
+              <li>PDV mobile</li>
+              <li>Delivery</li>
+              <li>Módulo garçom</li>
+              <li>Aprovações na palma da mão</li>
+            </ul>
+            <a class="btn btn-ghost btn-sm" href="/roadmap.html">Ver roadmap</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── Benefícios ─── -->
+    <section id="beneficios" style="background: var(--bg-1); border-top: 1px solid var(--bd-1); border-bottom: 1px solid var(--bd-1);">
+      <div class="container">
+        <span class="section-tag">Por que Perseu</span>
+        <h2 class="section-title">Feito para operações que crescem</h2>
+        <p class="section-sub">Cada recurso nasceu de uma operação real — não de uma lista de marketing.</p>
+
+        <div class="beneficios-grid">
+          <div class="beneficio" style="background: var(--bg-0);">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg>
+            <h3>Multiempresa</h3>
+            <p>Várias empresas no mesmo painel, com dados totalmente isolados.</p>
+          </div>
+          <div class="beneficio" style="background: var(--bg-0);">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 1.892.402 3.13 1.5 4.5L12 22l6.5-7.5c1.098-1.37 1.5-2.608 1.5-4.5a8 8 0 0 0-8-8z"/></svg>
+            <h3>Multiunidade</h3>
+            <p>Matriz e filiais com estoque e caixa por unidade.</p>
+          </div>
+          <div class="beneficio" style="background: var(--bg-0);">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            <h3>Controle financeiro</h3>
+            <p>Despesas, receitas, aprovações e recorrências sob controle.</p>
+          </div>
+          <div class="beneficio" style="background: var(--bg-0);">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+            <h3>Estoque inteligente</h3>
+            <p>Validade, estoque mínimo e alertas antes do problema.</p>
+          </div>
+          <div class="beneficio" style="background: var(--bg-0);">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <h3>CRM integrado</h3>
+            <p>Clientes, leads e pipeline ao lado da operação — não em outra aba.</p>
+          </div>
+          <div class="beneficio" style="background: var(--bg-0);">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+            <h3>PDV integrado</h3>
+            <p>Venda no balcão vira movimento de estoque e financeiro na hora.</p>
+          </div>
+          <div class="beneficio" style="background: var(--bg-0);">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            <h3>Relatórios</h3>
+            <p>Números confiáveis para decidir, exportáveis em um clique.</p>
+          </div>
+          <div class="beneficio" style="background: var(--bg-0); display: flex; flex-direction: column; justify-content: center;">
+            <a class="btn btn-primary btn-sm" href="#demonstracao" style="align-self: flex-start;">Ver na prática →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── Planos ─── -->
+    <section id="planos">
+      <div class="container">
+        <span class="section-tag">Planos</span>
+        <h2 class="section-title">Preço pela estrutura, não por usuário</h2>
+        <p class="section-sub">Convide a equipe inteira sem medo: cobramos pelo tamanho da operação — empresas e estoques —, não por pessoas.</p>
+
+        <!-- Conteúdo estático p/ SEO e no-JS; o main.ts atualiza com os planos reais da API. -->
+        <div class="planos-grid" id="planos-grid">
+          <article class="plano" data-plano="base">
+            <h3>Base</h3>
+            <p class="plano-desc">Para operações iniciando</p>
+            <div class="plano-preco">R$ 99<small>/mês</small></div>
+            <ul>
+              <li data-limite="empresas">✓ 2 empresas</li>
+              <li data-limite="estoques">✓ 2 tipos de estoque</li>
+              <li data-limite="usuarios">✓ 5 usuários</li>
+              <li data-limite="operadores">✓ 10 operadores de PDV</li>
+              <li class="off" data-flag="api">✗ Acesso à API</li>
+              <li class="off" data-flag="relatorios">✗ Relatórios avançados</li>
+            </ul>
+            <a class="btn btn-ghost" href="#demonstracao">Começar agora</a>
+          </article>
+
+          <article class="plano destaque" data-plano="pro">
+            <span class="plano-popular">Mais popular</span>
+            <h3>Pro</h3>
+            <p class="plano-desc">Para operações em crescimento</p>
+            <div class="plano-preco">R$ 199<small>/mês</small></div>
+            <ul>
+              <li data-limite="empresas">✓ 5 empresas</li>
+              <li data-limite="estoques">✓ 5 tipos de estoque</li>
+              <li data-limite="usuarios">✓ Usuários ilimitados</li>
+              <li data-limite="operadores">✓ Operadores ilimitados</li>
+              <li data-flag="api">✓ Acesso à API</li>
+              <li data-flag="relatorios">✓ Relatórios avançados</li>
+            </ul>
+            <a class="btn btn-primary" href="#demonstracao">Começar agora</a>
+          </article>
+
+          <article class="plano" data-plano="enterprise">
+            <h3>Enterprise</h3>
+            <p class="plano-desc">Para redes e franquias</p>
+            <div class="plano-preco">R$ 399<small>/mês</small></div>
+            <ul>
+              <li data-limite="empresas">✓ Empresas ilimitadas</li>
+              <li data-limite="estoques">✓ Estoques ilimitados</li>
+              <li data-limite="usuarios">✓ Usuários ilimitados</li>
+              <li data-limite="operadores">✓ Operadores ilimitados</li>
+              <li data-flag="api">✓ Acesso à API</li>
+              <li data-flag="suporte">✓ Suporte prioritário</li>
+            </ul>
+            <a class="btn btn-ghost" href="#demonstracao">Começar agora</a>
+          </article>
+        </div>
+
+        <p class="planos-custom">Precisa de white-label ou de algo sob medida? <a href="#demonstracao">Fale com a gente</a> sobre o plano Custom.</p>
+      </div>
+    </section>
+
+    <!-- ─── Demonstração ─── -->
+    <section id="demonstracao" style="padding-top: 0;">
+      <div class="container">
+        <div class="demo-wrap">
+          <div class="demo-info">
+            <span class="section-tag">Demonstração</span>
+            <h2>Veja o Perseu rodando com a sua operação em mente</h2>
+            <p>Sem compromisso e sem cartão de crédito. A gente entende seu negócio e mostra exatamente o que importa para você.</p>
+            <ul>
+              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Demonstração guiada de 30 minutos</li>
+              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> 30 dias de teste grátis no plano Pro</li>
+              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Ajuda na migração dos seus dados</li>
+            </ul>
+          </div>
+
+          <form class="demo-form" id="form-demo" novalidate>
+            <div>
+              <label for="f-nome">Nome</label>
+              <input id="f-nome" name="nome" type="text" autocomplete="name" required minlength="2" maxlength="80" placeholder="Seu nome" />
+            </div>
+            <div>
+              <label for="f-empresa">Empresa</label>
+              <input id="f-empresa" name="empresa" type="text" autocomplete="organization" required minlength="2" maxlength="80" placeholder="Nome do seu negócio" />
+            </div>
+            <div class="form-row">
+              <div>
+                <label for="f-telefone">Telefone</label>
+                <input id="f-telefone" name="telefone" type="tel" autocomplete="tel" required minlength="8" maxlength="20" placeholder="(00) 00000-0000" />
+              </div>
+              <div>
+                <label for="f-email">E-mail</label>
+                <input id="f-email" name="email" type="email" autocomplete="email" required maxlength="120" placeholder="voce@empresa.com" />
+              </div>
+            </div>
+            <!-- honeypot: invisível p/ humanos; bots preenchem e são descartados -->
+            <div class="hp-field" aria-hidden="true">
+              <label for="f-website">Website</label>
+              <input id="f-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+            </div>
+            <div class="form-msg" id="form-msg" role="status"></div>
+            <button class="btn btn-primary" type="submit" id="form-btn">Solicitar demonstração</button>
+            <p style="font-size: 11.5px; color: var(--fg-3);">Ao enviar, você concorda com nossa <a href="/privacidade.html" style="text-decoration: underline;">Política de Privacidade</a>.</p>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── FAQ ─── -->
+    <section id="faq" style="padding-top: 0;">
+      <div class="container" style="text-align: center;">
+        <span class="section-tag">FAQ</span>
+        <h2 class="section-title">Perguntas frequentes</h2>
+
+        <div class="faq-list" style="text-align: left;">
+          <details>
+            <summary>Posso usar em mais de uma empresa?</summary>
+            <p>Sim. O Perseu é multiempresa de verdade: cada grupo administra suas empresas e unidades com dados totalmente isolados. O plano define quantas empresas você pode ter — e dá para crescer quando precisar.</p>
+          </details>
+          <details>
+            <summary>Funciona offline?</summary>
+            <p>O PDV é offline-first: se a internet cair, o caixa continua vendendo normalmente e tudo sincroniza sozinho quando a conexão volta. Nenhuma venda se perde.</p>
+          </details>
+          <details>
+            <summary>Tem aplicativo?</summary>
+            <p>O aplicativo Android/iOS está em desenvolvimento, com PDV mobile, delivery, módulo garçom e aprovações. Acompanhe no nosso <a href="/roadmap.html" style="color: var(--accent);">roadmap</a>.</p>
+          </details>
+          <details>
+            <summary>Posso migrar meus dados?</summary>
+            <p>Sim. Na implantação, nossa equipe acompanha a importação de produtos, clientes e estoque do seu sistema atual ou de planilhas — sem custo adicional nos planos pagos.</p>
+          </details>
+          <details>
+            <summary>Como funciona o período de teste?</summary>
+            <p>Todo grupo novo começa com 30 dias grátis no plano Pro, com todos os recursos liberados. Sem cartão de crédito: você só decide pagar se fizer sentido.</p>
+          </details>
+          <details>
+            <summary>Meus dados estão seguros?</summary>
+            <p>Sim. Autenticação em duas etapas, controle de permissões por papel, trilha de auditoria de todas as ações e backups diários automáticos com restauração testada.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ─── Footer ─── -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a class="brand" href="/">
+            <span class="brand-mark">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            </span>
+            Perseu
+          </a>
+          <p class="footer-sobre" id="sobre">Plataforma de gestão completa — CRM, Financeiro, Estoque e PDV — para empresas brasileiras que precisam crescer com controle.</p>
+        </div>
+        <div>
+          <h4>Produto</h4>
+          <ul>
+            <li><a href="#produtos">CRM</a></li>
+            <li><a href="#produtos">PDV</a></li>
+            <li><a href="/roadmap.html">Mobile (roadmap)</a></li>
+            <li><a href="#planos">Planos</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Empresa</h4>
+          <ul>
+            <li><a href="#sobre">Sobre</a></li>
+            <li><a href="#demonstracao">Contato</a></li>
+            <li><a href="#faq">FAQ</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Legal</h4>
+          <ul>
+            <li><a href="/privacidade.html">Política de Privacidade</a></li>
+            <li><a href="/termos.html">Termos de Uso</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© <span id="ano">2026</span> Perseu. Todos os direitos reservados.</span>
+        <span>Feito no Brasil 🇧🇷</span>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

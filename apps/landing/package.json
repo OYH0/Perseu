@@ -1,0 +1,17 @@
+{
+  "name": "@churrascaria/landing",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Landing page oficial da plataforma Perseu — camada comercial (#67)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vite": "^6.0.3"
+  }
+}

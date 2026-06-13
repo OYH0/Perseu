@@ -11,6 +11,7 @@ import { ProjetosPlataforma } from './Projetos';
 import { AssinaturasPlataforma } from './Assinaturas';
 import { HealthPlataforma } from './Health';
 import { AuditoriaPlataforma } from './Auditoria';
+import { LeadsPlataforma } from './Leads';
 import { Setup2FA } from './Setup2FA';
 
 /**
@@ -18,7 +19,7 @@ import { Setup2FA } from './Setup2FA';
  * DEV (papelSistema='dev'). MESMO design system do CRM (sidebar/cards/tabelas/modais),
  * responsabilidade completamente diferente: administrar a plataforma, não a operação.
  */
-type Secao = 'dashboard' | 'grupos' | 'projetos' | 'assinaturas' | 'health' | 'auditoria';
+type Secao = 'dashboard' | 'grupos' | 'projetos' | 'assinaturas' | 'leads' | 'health' | 'auditoria';
 type Theme = 'dark' | 'light';
 
 const SECOES: { id: Secao; label: string; icon: keyof typeof Icons }[] = [
@@ -26,6 +27,7 @@ const SECOES: { id: Secao; label: string; icon: keyof typeof Icons }[] = [
   { id: 'grupos', label: 'Grupos', icon: 'building' },
   { id: 'projetos', label: 'Projetos', icon: 'box' },
   { id: 'assinaturas', label: 'Assinaturas', icon: 'creditCard' },
+  { id: 'leads', label: 'Leads', icon: 'trending' },
   { id: 'health', label: 'Health', icon: 'activity' },
   { id: 'auditoria', label: 'Auditoria', icon: 'list' },
 ];
@@ -248,6 +250,7 @@ export function PlataformaShell() {
               {secao === 'grupos' && <GruposPlataforma onAssinatura={abrirAssinatura} />}
               {secao === 'projetos' && <ProjetosPlataforma />}
               {secao === 'assinaturas' && <AssinaturasPlataforma focoGrupo={focoGrupo} onConsumirFoco={() => setFocoGrupo(null)} />}
+              {secao === 'leads' && <LeadsPlataforma />}
               {secao === 'health' && <HealthPlataforma />}
               {secao === 'auditoria' && <AuditoriaPlataforma />}
             </>

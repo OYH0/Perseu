@@ -6,10 +6,14 @@ O sistema tem **2 produtos independentes** que sobem juntos:
 | --- | --- | --- |
 | **CRM (gestão)** | http://localhost:5173 | Produtos, estoque, financeiro, relatórios, usuários, operadores |
 | **PDV (caixa)** | http://localhost:5174 | Frente de caixa / vendas |
+| **Landing (site)** | http://localhost:5175 | Página comercial pública (planos + formulário de demonstração) |
 | CRM API | http://localhost:3001 | Backend do CRM |
 | PDV API | http://localhost:3002 | Backend do PDV |
 | Postgres | localhost:5432 | Banco (via Docker) |
 | Redis | localhost:6379 | Fila de eventos (via Docker) |
+
+> A landing é opcional no dia a dia — suba quando quiser mexer no site:
+> `npm run dev -w @churrascaria/landing` (precisa da CRM API de pé para planos/leads).
 
 ---
 

@@ -30,6 +30,7 @@ import settingsRoutes from './modules/settings/settings.routes.js';
 import adminRoutes from './modules/admin/admin.routes.js';
 import configRoutes from './modules/admin/config.routes.js';
 import empresasRoutes from './modules/empresas/empresas.routes.js';
+import publicRoutes from './modules/public/public.routes.js';
 
 const PORT = parseInt(process.env['PORT'] ?? '3001');
 const HOST = process.env['HOST'] ?? '0.0.0.0';
@@ -43,8 +44,10 @@ export async function buildServer() {
   });
 
   await app.register(helmet, { contentSecurityPolicy: false });
+  // LANDING_URL (#67): a landing consome /public/* de outra origem em produção.
+  const origensProd = [FRONTEND_URL, ...(process.env['LANDING_URL'] ? [process.env['LANDING_URL']] : [])];
   await app.register(cors, {
-    origin: NODE_ENV === 'development' ? true : [FRONTEND_URL],
+    origin: NODE_ENV === 'development' ? true : origensProd,
     credentials: true,
   });
   await app.register(rateLimit, {
@@ -134,6 +137,7 @@ export async function buildServer() {
   await app.register(configRoutes, { prefix: '/admin' });
   await app.register(operadoresRoutes, { prefix: '/admin' });
   await app.register(empresasRoutes, { prefix: '/empresas' });
+  await app.register(publicRoutes, { prefix: '/public' });
 
   return app;
 }

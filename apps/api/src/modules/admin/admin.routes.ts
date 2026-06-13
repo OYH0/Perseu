@@ -145,6 +145,13 @@ const adminRoutes: FastifyPluginAsync = async (app) => {
     return reply.send({ itens });
   });
 
+  // GET /admin/plataforma/leads — leads capturados pela landing (#67). Só DEV.
+  app.get('/plataforma/leads', { onRequest: [app.authenticate] }, async (request, reply) => {
+    if (!requirePlataforma(request, reply)) return;
+    const itens = await prisma.leadPlataforma.findMany({ orderBy: { criadoEm: 'desc' }, take: 100 });
+    return reply.send({ itens, total: await prisma.leadPlataforma.count() });
+  });
+
   // GET /admin/plataforma/projetos — visão arquitetural dos sistemas (CRM/PDV/Mobile). Só DEV.
   app.get('/plataforma/projetos', { onRequest: [app.authenticate] }, async (request, reply) => {
     if (!requirePlataforma(request, reply)) return;

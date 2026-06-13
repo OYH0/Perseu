@@ -78,6 +78,20 @@ model Assinatura {
   plano Plano @relation(fields: [planoId], references: [id])
 }
 
+// Leads da LANDING PAGE (#67) — interessados na plataforma (camada comercial).
+// Não confundir com Lead (CRM do cliente): este é lead NOSSO, da venda do SaaS.
+model LeadPlataforma {
+  id       String   @id @default(uuid())
+  nome     String
+  empresa  String
+  telefone String
+  email    String
+  origem   String   @default("landing") // landing | indicacao | outro
+  criadoEm DateTime @default(now())
+
+  @@index([criadoEm])
+}
+
 // Personalização — tipos de estoque definidos pelo Master (substitui o enum hardcoded)
 model TipoEstoque {
   id              String   @id @default(uuid())

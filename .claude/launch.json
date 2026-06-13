@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "landing",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "-w", "@churrascaria/landing"],
+      "port": 5175
+    },
+    {
+      "name": "crm-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "-w", "@churrascaria/web"],
+      "port": 5173
+    }
+  ]
+}

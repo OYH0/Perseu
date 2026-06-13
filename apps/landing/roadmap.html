@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#09090b" />
+  <title>Roadmap — Perseu</title>
+  <meta name="description" content="O que já está no ar e o que vem por aí na plataforma Perseu: CRM, PDV e o aplicativo mobile com delivery, garçom e aprovações." />
+  <link rel="canonical" href="https://perseu.app/roadmap.html" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Roadmap — Perseu" />
+  <meta property="og:description" content="O que já está no ar e o que vem por aí na plataforma Perseu." />
+  <meta property="og:url" content="https://perseu.app/roadmap.html" />
+  <meta property="og:image" content="https://perseu.app/og.png" />
+  <meta property="og:locale" content="pt_BR" />
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="/">
+        <span class="brand-mark">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        </span>
+        Perseu
+      </a>
+      <div class="header-cta">
+        <a class="btn btn-primary btn-sm" href="/#demonstracao">Solicitar demonstração</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-main">
+    <div class="container">
+      <span class="section-tag">Roadmap</span>
+      <h1>Para onde o Perseu está indo</h1>
+      <p class="lead">Construímos em ciclos curtos, com clientes reais usando cada entrega. Isto é o que já está no ar — e o que vem a seguir.</p>
+
+      <div class="roadmap-list">
+        <div class="roadmap-item done">
+          <span class="roadmap-dot"></span>
+          <div>
+            <h3>CRM completo <span class="badge-dev" style="color: var(--success); border-color: rgba(34,197,94,0.4); background: rgba(34,197,94,0.08);">No ar</span></h3>
+            <p>Financeiro com aprovações, estoque com validade e alertas, CRM com pipeline, compras, RH e relatórios. Multiempresa e multiunidade.</p>
+          </div>
+        </div>
+        <div class="roadmap-item done">
+          <span class="roadmap-dot"></span>
+          <div>
+            <h3>PDV offline-first <span class="badge-dev" style="color: var(--success); border-color: rgba(34,197,94,0.4); background: rgba(34,197,94,0.08);">No ar</span></h3>
+            <p>Caixa com abertura/sangria/fechamento, multioperador com PIN, autorização de supervisor, impressão de cupom e sincronização automática.</p>
+          </div>
+        </div>
+        <div class="roadmap-item done">
+          <span class="roadmap-dot"></span>
+          <div>
+            <h3>Segurança e operação <span class="badge-dev" style="color: var(--success); border-color: rgba(34,197,94,0.4); background: rgba(34,197,94,0.08);">No ar</span></h3>
+            <p>Autenticação em duas etapas, trilha de auditoria completa, backups diários com restauração testada e monitoramento de saúde dos serviços.</p>
+          </div>
+        </div>
+        <div class="roadmap-item atual">
+          <span class="roadmap-dot"></span>
+          <div>
+            <h3>Aplicativo Mobile <span class="badge-dev">Em desenvolvimento</span></h3>
+            <p>App Android e iOS para a operação: <strong>PDV mobile</strong> para vender de qualquer lugar, <strong>delivery</strong> com gestão de entregas, <strong>módulo garçom</strong> para pedidos na mesa e <strong>aprovações</strong> financeiras na palma da mão.</p>
+          </div>
+        </div>
+        <div class="roadmap-item">
+          <span class="roadmap-dot"></span>
+          <div>
+            <h3>Pagamento online <span class="badge-dev" style="color: var(--fg-3); border-color: var(--bd-2); background: transparent;">Planejado</span></h3>
+            <p>Assinatura com PIX, cartão e boleto, direto na plataforma.</p>
+          </div>
+        </div>
+        <div class="roadmap-item">
+          <span class="roadmap-dot"></span>
+          <div>
+            <h3>Central de ajuda e documentação <span class="badge-dev" style="color: var(--fg-3); border-color: var(--bd-2); background: transparent;">Planejado</span></h3>
+            <p>Base de conhecimento, tutoriais em vídeo e documentação da API pública.</p>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top: 48px;">
+        <a class="btn btn-primary" href="/#demonstracao">Quero ser avisado dos lançamentos</a>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-bottom" style="border-top: none; padding-top: 0;">
+        <span>© <span id="ano">2026</span> Perseu. Todos os direitos reservados.</span>
+        <span><a href="/">← Voltar para a página inicial</a></span>
+      </div>
+    </div>
+  </footer>
+  <script>document.getElementById('ano').textContent = new Date().getFullYear();</script>
+</body>
+</html>

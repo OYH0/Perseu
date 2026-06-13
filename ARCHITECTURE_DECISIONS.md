@@ -510,3 +510,48 @@ operação** (empresas, tipos de estoque, dados). Logo: cobra-se por estrutura.
 auditoria,projetos,dlq}` + `PUT /admin/grupos/:id` em
 `admin/admin.routes.ts`, UI `apps/web/src/screens/plataforma/` (Shell, Dashboard,
 Grupos, Projetos, Assinaturas, Health, Auditoria). Testes: `apps/api/tests/billing.test.ts`.
+
+---
+
+## ADR-015 — Landing page como projeto independente (camada comercial)
+
+**Status:** Aceito e implementado.
+
+**Contexto.** O produto existe (CRM, PDV, Plataforma, Billing), mas não há porta de
+entrada comercial. A landing NÃO é tela do CRM nem do módulo DEV — é a vitrine
+pública, com requisitos opostos aos dos apps (SEO, Lighthouse 95+, zero login).
+
+**Decisão.**
+- **Projeto separado `apps/landing`** no monorepo. **Vite + HTML/CSS/TS sem
+  framework**: HTML pré-renderizado (SEO real), sem React — página inteira em
+  ~12 kB gzip; Lighthouse 95+ por construção, não por otimização posterior.
+- **Conteúdo estático + melhoria progressiva**: a seção Planos já vem completa no
+  HTML (funciona sem JS e sem API); o `main.ts` atualiza os valores com os planos
+  REAIS via `GET /public/planos`. Única outra interação: o formulário de
+  demonstração (`POST /public/leads`).
+- **Superfície pública mínima na API** (`modules/public/public.routes.ts`):
+  `GET /public/planos` (só ativos) e `POST /public/leads` — ambos com rate limit
+  apertado (10/min) e o form com **honeypot** (bot recebe 201 falso e nada é salvo).
+  Em produção, `LANDING_URL` libera o CORS para o domínio da landing.
+- **Lead vira registro de verdade**: tabela `LeadPlataforma` (nome, empresa,
+  telefone, email, origem) — lead NOSSO (venda do SaaS), separado do `Lead` do CRM
+  dos clientes. Visível em **🌎 Plataforma → Leads** (DEV).
+- **Design**: dark premium estilo Stripe/Vercel/Linear — sem carrossel, sem
+  animação excessiva; mockup do produto em SVG inline (sem imagem externa).
+  Responsivo (desktop/tablet/mobile com menu hambúrguer).
+- **SEO**: meta tags, Open Graph + `og.png` (1200×630), canonical, JSON-LD
+  (SoftwareApplication + FAQPage), `sitemap.xml`, `robots.txt`.
+- **Preparada para crescer**: MPA — `roadmap.html`, `privacidade.html`,
+  `termos.html` já existem; blog/ajuda/docs/portal entram como novos inputs no
+  `vite.config.ts`, sem retrabalho.
+
+**Consequências.**
+- Funil completo: visitante → formulário → `LeadPlataforma` → tela Leads do DEV.
+- O domínio `perseu.app` é **placeholder** — trocar em canonical/OG/sitemap/robots
+  no lançamento (checklist no `apps/landing/README.md`).
+- Páginas legais são **modelo** (marcadas no próprio texto) — revisar com jurídico.
+
+**Onde no código.** `apps/landing/` (projeto completo),
+`apps/api/src/modules/public/public.routes.ts`, `apps/api/prisma`
+(`LeadPlataforma`), `GET /admin/plataforma/leads` em `admin/admin.routes.ts`,
+`apps/web/src/screens/plataforma/Leads.tsx`. Testes: `apps/api/tests/public.test.ts`.

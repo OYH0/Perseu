@@ -39,6 +39,7 @@ export async function resetDb() {
     throw new Error(`[SEGURANÇA] resetDb() recusado: banco "${nomeBanco}" não é de teste.`);
   }
   const p = getPrisma();
+  await p.leadPlataforma.deleteMany();
   await p.auditLog.deleteMany();
   await p.recorrenciaFinanceira.deleteMany();
   await p.leadHistorico.deleteMany();
