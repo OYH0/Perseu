@@ -13,6 +13,8 @@ import { api, downloadPdf, type Paginated } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
 import { DespesaForm, type DespesaFormValues } from './despesas/DespesaForm';
 import { useCategorias } from '../grupo/useCategorias';
+import { usePeriodo, periodoParams } from '../periodo/PeriodoContext';
+import { PeriodFilter } from '../ui/PeriodFilter';
 
 // carregado sob demanda — só baixa a lib de leitura de QR ao abrir o scanner
 const ScannerNota = lazy(() =>
@@ -70,6 +72,7 @@ function categoriaTone(nome: string): 'violet' | 'danger' | 'success' | 'warning
 export function Despesas() {
   const { empresaSelecionada } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
+  const periodo = usePeriodo();
   const qc = useQueryClient();
   const { nomes: categoriasGrupo } = useCategorias('despesa');
   const [filtroStatus, setFiltroStatus] = useState<'Todas' | Status>('Todas');
@@ -91,14 +94,14 @@ export function Despesas() {
   };
 
   const kpisQuery = useQuery({
-    queryKey: ['despesas', 'kpis', empresaId],
+    queryKey: ['despesas', 'kpis', empresaId, periodo.modo, periodo.inicioISO, periodo.fimISO],
     queryFn: async () =>
-      (await api.get<DespesasKpis>('/despesas/kpis', { params: { empresaId, periodo: 'ano' } })).data,
+      (await api.get<DespesasKpis>('/despesas/kpis', { params: { empresaId, ...periodoParams(periodo) } })).data,
     enabled: !!empresaId,
   });
 
   const listQuery = useQuery({
-    queryKey: ['despesas', 'list', { empresaId, filtroStatus, filtroCategoria, busca, page }],
+    queryKey: ['despesas', 'list', { empresaId, filtroStatus, filtroCategoria, busca, page, modo: periodo.modo, ini: periodo.inicioISO, fim: periodo.fimISO }],
     queryFn: async () =>
       (
         await api.get<Paginated<DespesaApi>>('/despesas', {
@@ -107,6 +110,8 @@ export function Despesas() {
             status: filtroStatus !== 'Todas' ? filtroStatus : undefined,
             categoria: filtroCategoria !== 'Todas' ? filtroCategoria : undefined,
             busca: busca.length >= 2 ? busca : undefined,
+            inicio: periodo.inicioISO,
+            fim: periodo.fimISO,
             page,
             pageSize,
           },
@@ -220,6 +225,7 @@ export function Despesas() {
         accent="var(--danger)"
         actions={
           <>
+            <PeriodFilter />
             <Button icon={<Icons.download size={13} />} onClick={exportarPdf}>
               Exportar PDF
             </Button>

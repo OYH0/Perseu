@@ -6,6 +6,7 @@ import { prisma } from '../../db/prisma.js';
 import { redis } from '../../db/redis.js';
 import type { JwtPayload } from '../../middleware/auth.js';
 import { authorizeEmpresa } from '../../middleware/auth.js';
+import { getPeriodoBounds, type PeriodoModo } from '../../lib/periodo.js';
 
 const KPI_TTL = 300; // 5 minutos
 
@@ -13,18 +14,18 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
 
   // GET /despesas/kpis?empresaId=&periodo=
   app.get('/kpis', { onRequest: [app.authenticate] }, async (request, reply) => {
-    const { empresaId, periodo } = request.query as { empresaId: string; periodo?: string };
+    const { empresaId, periodo = 'mes', inicio: ini, fim: fi } = request.query as { empresaId: string; periodo?: PeriodoModo; inicio?: string; fim?: string };
     const user = request.user as JwtPayload;
 
     if (user.papel !== 'master' && !user.empresaIds.includes(empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
 
-    const cacheKey = `kpis:despesas:${empresaId}:${periodo ?? 'mes'}`;
+    const cacheKey = `kpis:despesas:${empresaId}:${periodo}:${ini ?? ''}:${fi ?? ''}`;
     const cached = await redis.get(cacheKey);
     if (cached) return reply.send(JSON.parse(cached));
 
-    const { inicio, fim } = getPeriodoBounds(periodo ?? 'mes');
+    const { inicio, fim } = getPeriodoBounds(periodo, ini, fi);
 
     const despesas = await prisma.despesa.findMany({
       where: {
@@ -89,6 +90,12 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
       ...(filtros.subcategoria && { subcategoria: filtros.subcategoria }),
       ...(filtros.busca && {
         descricao: { contains: filtros.busca, mode: 'insensitive' as const },
+      }),
+      ...((filtros.inicio || filtros.fim) && {
+        dataVencimento: {
+          ...(filtros.inicio && { gte: new Date(filtros.inicio) }),
+          ...(filtros.fim && { lte: new Date(filtros.fim) }),
+        },
       }),
     };
 
@@ -191,40 +198,6 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
     return reply.send({ ok: true });
   });
 };
-
-function getPeriodoBounds(periodo: string): { inicio: Date; fim: Date } {
-  const agora = new Date();
-  const inicio = new Date();
-  const fim = new Date();
-
-  switch (periodo) {
-    case 'hoje':
-      inicio.setHours(0, 0, 0, 0);
-      fim.setHours(23, 59, 59, 999);
-      break;
-    case 'semana':
-      inicio.setDate(agora.getDate() - agora.getDay());
-      inicio.setHours(0, 0, 0, 0);
-      fim.setHours(23, 59, 59, 999);
-      break;
-    case 'mes':
-      inicio.setDate(1);
-      inicio.setHours(0, 0, 0, 0);
-      fim.setHours(23, 59, 59, 999);
-      break;
-    case 'ano':
-      inicio.setMonth(0, 1);
-      inicio.setHours(0, 0, 0, 0);
-      fim.setHours(23, 59, 59, 999);
-      break;
-    default:
-      inicio.setDate(1);
-      inicio.setHours(0, 0, 0, 0);
-      fim.setHours(23, 59, 59, 999);
-  }
-
-  return { inicio, fim };
-}
 
 async function invalidarCacheKpis(empresaId: string) {
   const keys = await redis.keys(`kpis:despesas:${empresaId}:*`);

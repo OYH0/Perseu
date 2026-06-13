@@ -2,73 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { calcularMargem, calcularROI, calcularPercentuaisEmpresa, MESES_ABREV } from '@churrascaria/shared';
 import { prisma } from '../../db/prisma.js';
 import type { JwtPayload } from '../../middleware/auth.js';
-
-type Periodo = 'mes' | 'trimestre' | 'semestre' | 'ano' | 'personalizado';
-
-interface PeriodoBounds {
-  inicio: Date;
-  fim: Date;
-  inicioAnterior: Date;
-  fimAnterior: Date;
-}
-
-function getPeriodo(periodo: Periodo, inicioParam?: string, fimParam?: string): PeriodoBounds {
-  const agora = new Date();
-  const inicio = new Date();
-  const fim = new Date();
-  const inicioAnterior = new Date();
-  const fimAnterior = new Date();
-
-  if (periodo === 'personalizado' && inicioParam && fimParam) {
-    const ini = new Date(inicioParam);
-    const f = new Date(fimParam);
-    if (ini > f) {
-      throw { statusCode: 400, message: 'Data de início deve ser anterior à data de fim' };
-    }
-    const duracaoMs = f.getTime() - ini.getTime();
-    ini.setHours(0, 0, 0, 0);
-    f.setHours(23, 59, 59, 999);
-    return {
-      inicio: ini,
-      fim: f,
-      inicioAnterior: new Date(ini.getTime() - duracaoMs - 1),
-      fimAnterior: new Date(ini.getTime() - 1),
-    };
-  }
-
-  switch (periodo) {
-    case 'mes':
-      inicio.setDate(1); inicio.setHours(0, 0, 0, 0);
-      fim.setHours(23, 59, 59, 999);
-      inicioAnterior.setMonth(agora.getMonth() - 1, 1); inicioAnterior.setHours(0, 0, 0, 0);
-      fimAnterior.setDate(0); fimAnterior.setHours(23, 59, 59, 999);
-      break;
-    case 'trimestre': {
-      const tri = Math.floor(agora.getMonth() / 3);
-      inicio.setMonth(tri * 3, 1); inicio.setHours(0, 0, 0, 0);
-      fim.setHours(23, 59, 59, 999);
-      inicioAnterior.setMonth((tri - 1) * 3, 1); inicioAnterior.setHours(0, 0, 0, 0);
-      fimAnterior.setMonth(tri * 3, 0); fimAnterior.setHours(23, 59, 59, 999);
-      break;
-    }
-    case 'semestre': {
-      const sem = Math.floor(agora.getMonth() / 6);
-      inicio.setMonth(sem * 6, 1); inicio.setHours(0, 0, 0, 0);
-      fim.setHours(23, 59, 59, 999);
-      inicioAnterior.setMonth((sem - 1) * 6, 1); inicioAnterior.setHours(0, 0, 0, 0);
-      fimAnterior.setMonth(sem * 6, 0); fimAnterior.setHours(23, 59, 59, 999);
-      break;
-    }
-    case 'ano':
-      inicio.setMonth(0, 1); inicio.setHours(0, 0, 0, 0);
-      fim.setHours(23, 59, 59, 999);
-      inicioAnterior.setFullYear(agora.getFullYear() - 1, 0, 1); inicioAnterior.setHours(0, 0, 0, 0);
-      fimAnterior.setFullYear(agora.getFullYear() - 1, 11, 31); fimAnterior.setHours(23, 59, 59, 999);
-      break;
-  }
-
-  return { inicio, fim, inicioAnterior, fimAnterior };
-}
+import { getPeriodoBounds, type PeriodoModo, type PeriodoBounds } from '../../lib/periodo.js';
 
 async function totalReceitas(empresaIds: string[], inicio: Date, fim: Date): Promise<number> {
   const r = await prisma.receita.aggregate({
@@ -124,7 +58,7 @@ const relatoriosRoutes: FastifyPluginAsync = async (app) => {
     const user = request.user as JwtPayload;
     const { empresaId, periodo = 'mes', inicio: ini, fim: fi, grupo } = request.query as {
       empresaId?: string;
-      periodo?: Periodo;
+      periodo?: PeriodoModo;
       inicio?: string;
       fim?: string;
       grupo?: string;
@@ -151,7 +85,7 @@ const relatoriosRoutes: FastifyPluginAsync = async (app) => {
 
     let bounds: PeriodoBounds;
     try {
-      bounds = getPeriodo(periodo as Periodo, ini, fi);
+      bounds = getPeriodoBounds(periodo, ini, fi);
     } catch (err) {
       const e = err as { statusCode?: number; message?: string };
       return reply.code(e.statusCode ?? 400).send({ error: e.message ?? 'Período inválido' });

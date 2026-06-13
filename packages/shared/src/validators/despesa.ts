@@ -19,6 +19,9 @@ export const despesaFiltroSchema = z.object({
   subcategoria: z.string().optional(),
   empresaId: z.string().uuid().optional(),
   busca: z.string().min(2).optional(),
+  // Período (#70): filtra dataVencimento no intervalo [inicio, fim] (ISO).
+  inicio: z.string().datetime().optional(),
+  fim: z.string().datetime().optional(),
   page: z.coerce.number().int().positive().default(1),
   pageSize: z.coerce.number().int().positive().max(100).default(50),
   orderBy: z.string().optional(),

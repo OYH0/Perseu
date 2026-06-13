@@ -3,24 +3,25 @@ import { prisma } from '../../db/prisma.js';
 import { redis } from '../../db/redis.js';
 import { calcularJuros, estaAtrasado, MESES_ABREV } from '@churrascaria/shared';
 import type { JwtPayload } from '../../middleware/auth.js';
+import { getPeriodoBounds, type PeriodoModo } from '../../lib/periodo.js';
 
 const KPI_TTL = 300;
 
 const dashboardRoutes: FastifyPluginAsync = async (app) => {
-  // GET /dashboard/kpis?empresaId=&periodo=hoje|semana|mes|ano
+  // GET /dashboard/kpis?empresaId=&periodo=hoje|semana|mes|semestre|ano|personalizado[&inicio&fim]
   app.get('/kpis', { onRequest: [app.authenticate] }, async (request, reply) => {
-    const { empresaId, periodo = 'hoje' } = request.query as { empresaId: string; periodo?: string };
+    const { empresaId, periodo = 'mes', inicio: ini, fim: fi } = request.query as { empresaId: string; periodo?: PeriodoModo; inicio?: string; fim?: string };
     const user = request.user as JwtPayload;
 
     if (user.papel !== 'master' && !user.empresaIds.includes(empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
 
-    const cacheKey = `dashboard:kpis:${empresaId}:${periodo}`;
+    const cacheKey = `dashboard:kpis:${empresaId}:${periodo}:${ini ?? ''}:${fi ?? ''}`;
     const cached = await redis.get(cacheKey);
     if (cached) return reply.send(JSON.parse(cached));
 
-    const { inicio, fim, inicioAnterior, fimAnterior } = getPeriodoBoundsComAnterior(periodo);
+    const { inicio, fim, inicioAnterior, fimAnterior } = getPeriodoBounds(periodo, ini, fi);
 
     const [receitasAtual, receitasAnterior, despesasAtual, despesasAnterior, pedidosAbertos] = await Promise.all([
       somarReceitas(empresaId, inicio, fim),
@@ -168,46 +169,6 @@ async function somarDespesas(empresaId: string, inicio: Date, fim: Date): Promis
   return Number(result._sum.valor ?? 0);
 }
 
-function getPeriodoBoundsComAnterior(periodo: string) {
-  const agora = new Date();
-  const inicio = new Date();
-  const fim = new Date();
-  const inicioAnterior = new Date();
-  const fimAnterior = new Date();
-
-  switch (periodo) {
-    case 'hoje':
-      inicio.setHours(0, 0, 0, 0);
-      fim.setHours(23, 59, 59, 999);
-      inicioAnterior.setDate(agora.getDate() - 1); inicioAnterior.setHours(0, 0, 0, 0);
-      fimAnterior.setDate(agora.getDate() - 1); fimAnterior.setHours(23, 59, 59, 999);
-      break;
-    case 'semana':
-      inicio.setDate(agora.getDate() - agora.getDay()); inicio.setHours(0, 0, 0, 0);
-      fim.setHours(23, 59, 59, 999);
-      inicioAnterior.setDate(inicio.getDate() - 7);
-      fimAnterior.setDate(inicio.getDate() - 1); fimAnterior.setHours(23, 59, 59, 999);
-      break;
-    case 'mes':
-      inicio.setDate(1); inicio.setHours(0, 0, 0, 0);
-      fim.setHours(23, 59, 59, 999);
-      inicioAnterior.setMonth(agora.getMonth() - 1, 1); inicioAnterior.setHours(0, 0, 0, 0);
-      fimAnterior.setDate(0); fimAnterior.setHours(23, 59, 59, 999);
-      break;
-    case 'ano':
-      inicio.setMonth(0, 1); inicio.setHours(0, 0, 0, 0);
-      fim.setHours(23, 59, 59, 999);
-      inicioAnterior.setFullYear(agora.getFullYear() - 1, 0, 1); inicioAnterior.setHours(0, 0, 0, 0);
-      fimAnterior.setFullYear(agora.getFullYear() - 1, 11, 31); fimAnterior.setHours(23, 59, 59, 999);
-      break;
-    default:
-      inicio.setHours(0, 0, 0, 0); fim.setHours(23, 59, 59, 999);
-      inicioAnterior.setDate(agora.getDate() - 1); inicioAnterior.setHours(0, 0, 0, 0);
-      fimAnterior.setDate(agora.getDate() - 1); fimAnterior.setHours(23, 59, 59, 999);
-  }
-
-  return { inicio, fim, inicioAnterior, fimAnterior };
-}
 
 function r2(n: number) { return Math.round(n * 100) / 100; }
 

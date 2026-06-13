@@ -5,23 +5,24 @@ import { prisma } from '../../db/prisma.js';
 import { redis } from '../../db/redis.js';
 import type { JwtPayload } from '../../middleware/auth.js';
 import { escopoEmpresa } from '../../middleware/auth.js';
+import { getPeriodoBounds, type PeriodoModo } from '../../lib/periodo.js';
 
 const KPI_TTL = 300;
 
 const receitasRoutes: FastifyPluginAsync = async (app) => {
   // GET /receitas/kpis
   app.get('/kpis', { onRequest: [app.authenticate] }, async (request, reply) => {
-    const { empresaId, periodo } = request.query as { empresaId: string; periodo?: string };
+    const { empresaId, periodo = 'mes', inicio: ini, fim: fi } = request.query as { empresaId: string; periodo?: PeriodoModo; inicio?: string; fim?: string };
     const user = request.user as JwtPayload;
     if (user.papel !== 'master' && !user.empresaIds.includes(empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
 
-    const cacheKey = `kpis:receitas:${empresaId}:${periodo ?? 'mes'}`;
+    const cacheKey = `kpis:receitas:${empresaId}:${periodo}:${ini ?? ''}:${fi ?? ''}`;
     const cached = await redis.get(cacheKey);
     if (cached) return reply.send(JSON.parse(cached));
 
-    const { inicio, fim } = getPeriodoBounds(periodo ?? 'mes');
+    const { inicio, fim } = getPeriodoBounds(periodo, ini, fi);
 
     const receitas = await prisma.receita.findMany({
       where: { empresaId, data: { gte: inicio, lte: fim }, deletedAt: null, status: { not: 'Cancelada' } },
@@ -44,7 +45,7 @@ const receitasRoutes: FastifyPluginAsync = async (app) => {
   // GET /receitas
   app.get('/', { onRequest: [app.authenticate] }, async (request, reply) => {
     const user = request.user as JwtPayload;
-    const { empresaId, status, busca, page = '1', pageSize = '50' } = request.query as Record<string, string>;
+    const { empresaId, status, busca, inicio, fim, page = '1', pageSize = '50' } = request.query as Record<string, string>;
 
     if (user.papel !== 'master' && empresaId && !user.empresaIds.includes(empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
@@ -57,6 +58,7 @@ const receitasRoutes: FastifyPluginAsync = async (app) => {
       empresaId: escopoEmpresa(user, empresaId),
       ...(status && status !== 'Todas' && { status }),
       ...(busca && busca.length >= 2 && { descricao: { contains: busca, mode: 'insensitive' as const } }),
+      ...((inicio || fim) && { data: { ...(inicio && { gte: new Date(inicio) }), ...(fim && { lte: new Date(fim) }) } }),
     };
 
     const [total, data] = await Promise.all([
@@ -129,19 +131,6 @@ const receitasRoutes: FastifyPluginAsync = async (app) => {
     return reply.send({ ok: true });
   });
 };
-
-function getPeriodoBounds(periodo: string): { inicio: Date; fim: Date } {
-  const agora = new Date();
-  const inicio = new Date();
-  const fim = new Date();
-  switch (periodo) {
-    case 'hoje': inicio.setHours(0,0,0,0); fim.setHours(23,59,59,999); break;
-    case 'semana': inicio.setDate(agora.getDate()-agora.getDay()); inicio.setHours(0,0,0,0); fim.setHours(23,59,59,999); break;
-    case 'ano': inicio.setMonth(0,1); inicio.setHours(0,0,0,0); fim.setHours(23,59,59,999); break;
-    default: inicio.setDate(1); inicio.setHours(0,0,0,0); fim.setHours(23,59,59,999);
-  }
-  return { inicio, fim };
-}
 
 async function invalidarCache(empresaId: string) {
   const keys = await redis.keys(`kpis:receitas:${empresaId}:*`);

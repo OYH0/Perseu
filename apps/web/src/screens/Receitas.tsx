@@ -7,6 +7,8 @@ import { formatarMoeda, formatarPaginacao } from '@churrascaria/shared';
 import { api, downloadPdf, type Paginated } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
 import { ReceitaForm, type ReceitaFormValues } from './receitas/ReceitaForm';
+import { usePeriodo, periodoParams } from '../periodo/PeriodoContext';
+import { PeriodFilter } from '../ui/PeriodFilter';
 
 type Status = 'Recebida' | 'Pendente' | 'Inadimplente';
 type Categoria = string;
@@ -44,6 +46,7 @@ function categoriaToneReceita(nome: string): 'success' | 'info' | 'neutral' | 'a
 export function Receitas() {
   const { empresaSelecionada } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
+  const periodo = usePeriodo();
   const qc = useQueryClient();
   const [filtroStatus, setFiltroStatus] = useState<'Todas' | Status>('Todas');
   const [busca, setBusca] = useState('');
@@ -56,14 +59,14 @@ export function Receitas() {
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const kpisQuery = useQuery({
-    queryKey: ['receitas', 'kpis', empresaId],
+    queryKey: ['receitas', 'kpis', empresaId, periodo.modo, periodo.inicioISO, periodo.fimISO],
     queryFn: async () =>
-      (await api.get<ReceitasKpis>('/receitas/kpis', { params: { empresaId, periodo: 'ano' } })).data,
+      (await api.get<ReceitasKpis>('/receitas/kpis', { params: { empresaId, ...periodoParams(periodo) } })).data,
     enabled: !!empresaId,
   });
 
   const listQuery = useQuery({
-    queryKey: ['receitas', 'list', empresaId, filtroStatus, busca, page],
+    queryKey: ['receitas', 'list', empresaId, filtroStatus, busca, page, periodo.modo, periodo.inicioISO, periodo.fimISO],
     queryFn: async () =>
       (
         await api.get<Paginated<ReceitaApi>>('/receitas', {
@@ -71,6 +74,8 @@ export function Receitas() {
             empresaId,
             status: filtroStatus !== 'Todas' ? filtroStatus : undefined,
             busca: busca.length >= 2 ? busca : undefined,
+            inicio: periodo.inicioISO,
+            fim: periodo.fimISO,
             page,
             pageSize,
           },
@@ -164,6 +169,7 @@ export function Receitas() {
         accent="var(--success)"
         actions={
           <>
+            <PeriodFilter />
             <Button icon={<Icons.download size={13} />} onClick={exportarPdf}>
               Exportar PDF
             </Button>

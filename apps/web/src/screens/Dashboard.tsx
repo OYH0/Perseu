@@ -1,14 +1,11 @@
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Badge, Button, Card, KPI, PageHeader, tdStyle, thStyle } from '../ui/primitives';
 import { Icons } from '../ui/icons';
 import { formatarMoeda, formatarVariacao, formatarEixoY, MESES_ABREV, formatarRelativo } from '@churrascaria/shared';
 import { api } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
-
-const PERIODOS = ['Hoje', 'Semana', 'Mês', 'Ano'] as const;
-type Periodo = (typeof PERIODOS)[number];
-const PERIODO_QUERY: Record<Periodo, string> = { Hoje: 'hoje', Semana: 'semana', Mês: 'mes', Ano: 'ano' };
+import { usePeriodo, periodoParams } from '../periodo/PeriodoContext';
+import { PeriodFilter } from '../ui/PeriodFilter';
 
 interface DashboardKpis {
   receitaHoje: number;
@@ -54,14 +51,14 @@ interface AlertasResp {
 export function Dashboard() {
   const { empresaSelecionada, usuario } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
-  const [periodo, setPeriodo] = useState<Periodo>('Hoje');
+  const periodo = usePeriodo();
 
   const kpis = useQuery({
-    queryKey: ['dashboard', 'kpis', empresaId, periodo],
+    queryKey: ['dashboard', 'kpis', empresaId, periodo.modo, periodo.inicioISO, periodo.fimISO],
     queryFn: async () =>
       (
         await api.get<DashboardKpis>('/dashboard/kpis', {
-          params: { empresaId, periodo: PERIODO_QUERY[periodo] },
+          params: { empresaId, ...periodoParams(periodo) },
         })
       ).data,
     enabled: !!empresaId,
@@ -106,17 +103,12 @@ export function Dashboard() {
         icon={<Icons.home size={19} />}
         title="Visão Geral"
         subtitle={`${saudacao}, ${usuario?.nome.split(' ')[0] ?? ''}`}
-        actions={
-          <>
-            <SegmentedPeriodo value={periodo} onChange={setPeriodo} />
-            <Button icon={<Icons.calendar size={13} />}>Data</Button>
-          </>
-        }
+        actions={<PeriodFilter />}
       />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 12 }}>
         <KPI
-          label={`Receita ${periodo.toLowerCase()}`}
+          label="Receita"
           value={k ? formatarMoeda(k.receitaHoje) : '—'}
           sub="vs. período anterior"
           icon={<Icons.trending size={13} />}
@@ -124,7 +116,7 @@ export function Dashboard() {
           trend={k ? { dir: variacaoRec.startsWith('+') ? 'up' : 'down', value: variacaoRec } : undefined}
         />
         <KPI
-          label={`Despesas ${periodo.toLowerCase()}`}
+          label="Despesas"
           value={k ? formatarMoeda(k.despesasHoje) : '—'}
           sub="vs. período anterior"
           icon={<Icons.trendingDown size={13} />}
@@ -309,43 +301,6 @@ export function Dashboard() {
           </div>
         </Card>
       </div>
-    </div>
-  );
-}
-
-function SegmentedPeriodo({ value, onChange }: { value: Periodo; onChange: (v: Periodo) => void }) {
-  return (
-    <div
-      style={{
-        display: 'inline-flex',
-        padding: 3,
-        gap: 2,
-        background: 'var(--bg-1)',
-        border: '1px solid var(--bd-1)',
-        borderRadius: 6,
-      }}
-    >
-      {PERIODOS.map((p) => {
-        const active = p === value;
-        return (
-          <button
-            key={p}
-            onClick={() => onChange(p)}
-            style={{
-              height: 24,
-              padding: '0 10px',
-              fontSize: 11.5,
-              border: 'none',
-              borderRadius: 4,
-              background: active ? 'var(--bg-3)' : 'transparent',
-              color: active ? 'var(--fg-0)' : 'var(--fg-2)',
-              fontWeight: active ? 500 : 400,
-            }}
-          >
-            {p}
-          </button>
-        );
-      })}
     </div>
   );
 }

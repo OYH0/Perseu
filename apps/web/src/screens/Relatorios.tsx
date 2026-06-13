@@ -5,10 +5,8 @@ import { Icons } from '../ui/icons';
 import { formatarMoeda, formatarVariacao, formatarEixoY, MESES_ABREV } from '@churrascaria/shared';
 import { api, downloadPdf } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
-
-const PERIODOS = ['Mês', 'Trimestre', 'Semestre', 'Ano'] as const;
-type PeriodoUi = (typeof PERIODOS)[number];
-const PERIODO_QUERY: Record<PeriodoUi, string> = { Mês: 'mes', Trimestre: 'trimestre', Semestre: 'semestre', Ano: 'ano' };
+import { usePeriodo, periodoParams } from '../periodo/PeriodoContext';
+import { PeriodFilter } from '../ui/PeriodFilter';
 
 interface Consolidado {
   periodo: { tipo: string; inicio: string; fim: string };
@@ -35,16 +33,16 @@ interface Consolidado {
 export function Relatorios() {
   const { empresaSelecionada } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
-  const [periodo, setPeriodo] = useState<PeriodoUi>('Ano');
+  const periodo = usePeriodo();
 
   // Relatórios são sempre da empresa selecionada no topbar — para ver outra,
   // basta trocar a empresa ativa. Não há mais consolidação por grupo.
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['relatorios', empresaId, periodo],
+    queryKey: ['relatorios', empresaId, periodo.modo, periodo.inicioISO, periodo.fimISO],
     queryFn: async () =>
       (
         await api.get<Consolidado>('/relatorios/consolidado', {
-          params: { empresaId, periodo: PERIODO_QUERY[periodo], grupo: 'false' },
+          params: { empresaId, ...periodoParams(periodo), grupo: 'false' },
         })
       ).data,
     enabled: !!empresaId,
@@ -53,10 +51,7 @@ export function Relatorios() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const exportarPdf = async () => {
     try {
-      await downloadPdf('/export/relatorios.pdf', {
-        empresaId,
-        periodo: PERIODO_QUERY[periodo],
-      });
+      await downloadPdf('/export/relatorios.pdf', { empresaId, ...periodoParams(periodo) });
       setFeedback('PDF gerado');
     } catch {
       setFeedback('Falha ao exportar PDF');
@@ -71,7 +66,7 @@ export function Relatorios() {
         subtitle={`${empresaSelecionada?.nome ?? 'Empresa não selecionada'} · indicadores financeiros`}
         actions={
           <>
-            <SegmentedPeriodo value={periodo} onChange={setPeriodo} />
+            <PeriodFilter />
             <Button icon={<Icons.download size={13} />} onClick={exportarPdf}>
               Exportar PDF
             </Button>
@@ -243,43 +238,6 @@ function IndicadorRow({
         </span>
       </td>
     </tr>
-  );
-}
-
-function SegmentedPeriodo({ value, onChange }: { value: PeriodoUi; onChange: (v: PeriodoUi) => void }) {
-  return (
-    <div
-      style={{
-        display: 'inline-flex',
-        padding: 3,
-        gap: 2,
-        background: 'var(--bg-1)',
-        border: '1px solid var(--bd-1)',
-        borderRadius: 6,
-      }}
-    >
-      {PERIODOS.map((p) => {
-        const active = p === value;
-        return (
-          <button
-            key={p}
-            onClick={() => onChange(p)}
-            style={{
-              height: 24,
-              padding: '0 10px',
-              fontSize: 11.5,
-              border: 'none',
-              borderRadius: 4,
-              background: active ? 'var(--bg-3)' : 'transparent',
-              color: active ? 'var(--fg-0)' : 'var(--fg-2)',
-              fontWeight: active ? 500 : 400,
-            }}
-          >
-            {p}
-          </button>
-        );
-      })}
-    </div>
   );
 }
 

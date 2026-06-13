@@ -4,6 +4,7 @@ import { Sidebar } from './layout/Sidebar';
 import { Topbar } from './layout/Topbar';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { GrupoProvider } from './grupo/GrupoContext';
+import { PeriodoProvider } from './periodo/PeriodoContext';
 import { EstoqueDinamico } from './screens/EstoqueDinamico';
 import { ScreenClientes } from './screens/Clientes';
 import { ScreenFornecedores } from './screens/Fornecedores';
@@ -59,7 +60,9 @@ function Protected() {
   }
   return (
     <GrupoProvider>
-      <Shell />
+      <PeriodoProvider>
+        <Shell />
+      </PeriodoProvider>
     </GrupoProvider>
   );
 }

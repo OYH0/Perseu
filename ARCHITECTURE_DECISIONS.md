@@ -613,3 +613,40 @@ estoque, custo, financeiro, fornecedor e indicadores nascem dele.
 `apps/api/prisma` (`DocumentoCompra`, `ItemDocumentoCompra`, `VinculoProdutoFornecedor`),
 `apps/web/src/screens/Compras.tsx`. Testes: `packages/shared/.../nfe-xml.test.ts` +
 `produto-match.test.ts`, `apps/api/tests/compras.test.ts`.
+
+---
+
+## ADR-017 — Período financeiro global e unificado
+
+**Status:** Aceito e implementado.
+
+**Contexto.** Cada tela financeira tinha sua PRÓPRIA implementação de período: o
+Dashboard com Hoje/Semana/Mês/Ano (default Hoje), Despesas/Receitas com o KPI fixo em
+'ano', Relatórios com Mês/Trimestre/Semestre/Ano + custom — e o backend tinha **3
+cópias divergentes** do cálculo de intervalo. Resultado: inconsistência e UX amadora.
+
+**Decisão.** Uma fonte única de período, ponta a ponta.
+- **Backend:** `apps/api/src/lib/periodo.ts` — `getPeriodoBounds(modo, inicio?, fim?)`
+  devolve `{inicio, fim, inicioAnterior, fimAnterior}` para
+  `hoje|semana|mes|trimestre|semestre|ano|personalizado`. **fim = último dia do
+  período** (não "até hoje"), conforme a spec. As 4 rotas (dashboard, despesas,
+  receitas, relatórios) importam esse helper; as 3 cópias locais foram removidas.
+  Endpoints aceitam `periodo` + `inicio`/`fim` (ISO). Listas de despesas/receitas
+  ganharam filtro de data — a TABELA também respeita o período, não só os cards.
+- **Frontend:** `PeriodoProvider`/`usePeriodo` (`apps/web/src/periodo/PeriodoContext.tsx`)
+  guarda `{modo, inicio, fim}`, **default Mês**, persiste em localStorage e ENTRE telas.
+  `<PeriodFilter/>` (`apps/web/src/ui/PeriodFilter.tsx`) é o único controle (Hoje/Mês/
+  Semestre/Ano + Período personalizado). Dashboard, Despesas, Receitas e Relatórios
+  consomem o MESMO estado — trocar uma vez vale em tudo.
+- **Comparação** "vs período anterior" já vem do helper (`inicioAnterior/fimAnterior`)
+  e alimenta os cards do Dashboard.
+
+**Consequências.** Datas em horário LOCAL (evita o deslize de fuso já documentado);
+data-only 'yyyy-mm-dd' é interpretada como local no backend. A seleção persiste ao
+navegar Despesas → Receitas → Relatórios. Comparação por período no Despesas/Receitas
+KPIs fica fácil de plugar (o helper já entrega o anterior).
+
+**Onde no código.** `apps/api/src/lib/periodo.ts` (+ uso em dashboard/despesas/receitas/
+relatorios routes), `packages/shared/.../validators/despesa.ts` (inicio/fim),
+`apps/web/src/periodo/PeriodoContext.tsx`, `apps/web/src/ui/PeriodFilter.tsx`, telas
+Dashboard/Despesas/Receitas/Relatorios. Testes: `apps/api/tests/periodo.test.ts`.
