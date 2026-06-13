@@ -578,10 +578,16 @@ estoque, custo, financeiro, fornecedor e indicadores nascem dele.
   **parcelas/vencimentos**. PDF/imagem/foto/WhatsApp ficam atrás do **mesmo seam**
   (`extrator.ts` → `extrairPorIa` devolve 501 até a IA/OCR entrar — mesma filosofia do
   gateway de pagamento: estrutura agora, integração depois).
-- **Matching com aprendizado** (`matching.service.ts`): 1º vínculo aprendido (100%),
-  2º nome igual normalizado, 3º similaridade por tokens ("Picanha" ⊂ "PICANHA BOV RESF").
-  ≥ 85% vincula sozinho; o resto pede confirmação. **Toda confirmação manual vira
-  aprendizado** — a próxima nota reconhece sozinha.
+- **Matching GENÉRICO orientado a IDENTIFICADORES** (`matching.service.ts`) — o motor NÃO
+  conhece "carne", "roupa" ou "celular"; serve a qualquer segmento. Ordem de precisão:
+  (1) aprendizado por código do fornecedor (cProd) e (2) por descrição = 100%;
+  (3) **GTIN/EAN** (código de barras do fabricante) = 99%; (4) **SKU** interno == código
+  do fornecedor = 96%; (5) nome igual normalizado = 95%; (6) similaridade por tokens
+  ("Picanha" ⊂ "PICANHA BOV RESF"). ≥ 85% vincula sozinho; o resto pede confirmação.
+  **Toda confirmação manual vira aprendizado** (descrição + código) — a próxima nota
+  reconhece sozinha. Produto é **universal**: `gtin`, `sku`, `unidadeMedida` (un/kg/l/m/
+  cx…), `ncm`, `marca` — a entrada da nota ainda enriquece GTIN/unidade que faltarem.
+  Custo médio é matemática pura, **independente da unidade**.
 - **Custo médio ponderado** (`custo.service.ts`, função pura): a entrada recalcula o
   custo pela média ponderada pela quantidade — antes o sistema nem recalculava custo.
 - **Cascata transacional e idempotente** (`aprovarDocumento`): resolve/cria fornecedor →

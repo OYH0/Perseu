@@ -386,6 +386,12 @@ model ItemEstoque {
   nome            String
   categoria       String
   codigoQr        String?  @unique
+  // Identificadores universais p/ matching de compras (#68) — qualquer segmento.
+  gtin            String?  // código de barras EAN/GTIN (do fabricante)
+  sku             String?  // código interno do lojista
+  unidadeMedida   String?  // un, kg, g, l, ml, m, m2, cx, fardo, saco... (white-label)
+  ncm             String?  // classificação fiscal (vem da NF-e)
+  marca           String?
   quantidadeAtual Decimal  @db.Decimal(10, 3)
   quantidadeMinima Decimal @db.Decimal(10, 3)
   custoUnitario   Decimal  @db.Decimal(12, 2)
@@ -410,6 +416,8 @@ model ItemEstoque {
   @@index([empresaId, tipoEstoque])
   @@index([empresaId, tipoEstoque, unidadeId])
   @@index([tipoEstoqueId])
+  @@index([empresaId, gtin])
+  @@index([empresaId, sku])
 }
 
 // Ledger imutável de estoque (event sourcing). O saldo do item é a soma das
@@ -705,6 +713,7 @@ model ItemDocumentoCompra {
   // extraído
   descricaoNota       String
   codigoFornecedor    String?
+  gtin                String? // EAN/GTIN do item na nota (cEAN)
   quantidade          Decimal @db.Decimal(10, 3)
   unidade             String?
   valorUnitario       Decimal @db.Decimal(12, 4)
@@ -729,7 +738,8 @@ model VinculoProdutoFornecedor {
   empresaId     String
   descricaoNorm String   // descrição normalizada da nota (chave de aprendizado)
   produtoId     String
-  fornecedorCnpj String?
+  fornecedorCnpj   String?
+  codigoFornecedor String? // código do produto no catálogo do fornecedor (cProd)
   acertos       Int      @default(1)
   criadoEm      DateTime @default(now())
   atualizadoEm  DateTime @updatedAt
@@ -738,6 +748,7 @@ model VinculoProdutoFornecedor {
 
   @@unique([empresaId, descricaoNorm])
   @@index([empresaId])
+  @@index([empresaId, fornecedorCnpj, codigoFornecedor])
 }
 
 // ─── RH ──────────────────────────────────────────────────────────────────────

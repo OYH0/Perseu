@@ -21,6 +21,10 @@ interface ItemEstoque {
   custoUnitario: number;
   dataValidade: string | null;
   unidade?: { codigo: string } | null;
+  gtin?: string | null;
+  sku?: string | null;
+  unidadeMedida?: string | null;
+  marca?: string | null;
 }
 
 interface CategoriaDinamica {
@@ -94,6 +98,10 @@ export function EstoqueDinamico() {
           quantidadeMinima: Number(v.quantidadeMinima),
           custoUnitario: Number(v.custoUnitario),
           dataValidade: v.dataValidade || undefined,
+          gtin: v.gtin?.trim() || null,
+          sku: v.sku?.trim() || null,
+          unidadeMedida: v.unidadeMedida?.trim() || null,
+          marca: v.marca?.trim() || null,
         })
       ).data,
     onSuccess: () => {
@@ -116,6 +124,10 @@ export function EstoqueDinamico() {
           quantidadeMinima: Number(v.quantidadeMinima),
           custoUnitario: Number(v.custoUnitario),
           dataValidade: v.dataValidade || undefined,
+          gtin: v.gtin?.trim() || null,
+          sku: v.sku?.trim() || null,
+          unidadeMedida: v.unidadeMedida?.trim() || null,
+          marca: v.marca?.trim() || null,
         })
       ).data,
     onSuccess: () => {
@@ -255,6 +267,10 @@ export function EstoqueDinamico() {
               nome: editar.nome,
               categoria: editar.categoria,
               unidadeId: editar.unidadeId ?? undefined,
+              gtin: editar.gtin ?? '',
+              sku: editar.sku ?? '',
+              unidadeMedida: editar.unidadeMedida ?? '',
+              marca: editar.marca ?? '',
               quantidadeAtual: String(editar.quantidadeAtual),
               quantidadeMinima: String(editar.quantidadeMinima),
               custoUnitario: String(editar.custoUnitario),

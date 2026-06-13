@@ -12,7 +12,9 @@
 
 export interface NFeItem {
   descricao: string;
-  codigoFornecedor: string | null;
+  codigoFornecedor: string | null; // cProd — código no catálogo do fornecedor
+  gtin: string | null;             // cEAN — código de barras EAN/GTIN
+  ncm: string | null;
   quantidade: number;
   unidade: string | null;
   valorUnitario: number;
@@ -71,6 +73,14 @@ function soDigitos(s: string | null): string | null {
   return d.length ? d : null;
 }
 
+/** GTIN só vale se for numérico (8/12/13/14 díg.); a NF-e usa "SEM GTIN" quando não há. */
+function gtinValido(s: string | null): string | null {
+  if (!s) return null;
+  const d = s.trim();
+  if (!/^\d{8}$|^\d{12,14}$/.test(d)) return null;
+  return d;
+}
+
 /** Extrai a chave do atributo Id="NFe35..." do elemento infNFe. */
 function extrairChave(xml: string): string | null {
   const m = /<(?:[\w-]+:)?infNFe\b[^>]*\bId="(?:NFe)?(\d{44})"/i.exec(xml);
@@ -108,6 +118,8 @@ export function parseNFeXml(xml: string): NFeDocumento | null {
     return {
       descricao: (pegar(prod, 'xProd') ?? '').trim(),
       codigoFornecedor: pegar(prod, 'cProd'),
+      gtin: gtinValido(pegar(prod, 'cEAN') ?? pegar(prod, 'cEANTrib')),
+      ncm: pegar(prod, 'NCM'),
       quantidade: num(pegar(prod, 'qCom') ?? pegar(prod, 'qTrib')),
       unidade: pegar(prod, 'uCom') ?? pegar(prod, 'uTrib'),
       valorUnitario: num(pegar(prod, 'vUnCom') ?? pegar(prod, 'vUnTrib')),

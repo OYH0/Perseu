@@ -13,6 +13,8 @@ import { parseNFeXml, type NFeParcela } from '@churrascaria/shared';
 export interface ExtracaoItem {
   descricaoNota: string;
   codigoFornecedor: string | null;
+  gtin: string | null;
+  ncm: string | null;
   quantidade: number;
   unidade: string | null;
   valorUnitario: number;
@@ -58,6 +60,8 @@ export function extrairDeXml(xml: string): ExtracaoDocumento {
     itens: nfe.itens.map((i) => ({
       descricaoNota: i.descricao,
       codigoFornecedor: i.codigoFornecedor,
+      gtin: i.gtin,
+      ncm: i.ncm,
       quantidade: i.quantidade,
       unidade: i.unidade,
       valorUnitario: i.valorUnitario,

@@ -42,6 +42,8 @@ const manualSchema = z.object({
   condicaoPagamento: z.string().max(60).optional().nullable(),
   itens: z.array(z.object({
     descricaoNota: z.string().min(1).max(200),
+    codigoFornecedor: z.string().max(60).optional().nullable(),
+    gtin: z.string().max(14).optional().nullable(),
     quantidade: z.number().positive(),
     unidade: z.string().max(10).optional().nullable(),
     valorUnitario: z.number().min(0),
@@ -101,7 +103,8 @@ const comprasRoutes: FastifyPluginAsync = async (app) => {
       condicaoPagamento: input.condicaoPagamento ?? null,
       parcelas: [],
       itens: input.itens.map((i) => ({
-        descricaoNota: i.descricaoNota, codigoFornecedor: null,
+        descricaoNota: i.descricaoNota, codigoFornecedor: i.codigoFornecedor ?? null,
+        gtin: i.gtin ?? null, ncm: null,
         quantidade: i.quantidade, unidade: i.unidade ?? null,
         valorUnitario: i.valorUnitario, valorTotal: i.quantidade * i.valorUnitario,
       })),

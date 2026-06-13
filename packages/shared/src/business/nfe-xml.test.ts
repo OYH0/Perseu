@@ -18,7 +18,9 @@ const XML_NFE = `<?xml version="1.0" encoding="UTF-8"?>
       <det nItem="1">
         <prod>
           <cProd>PIC001</cProd>
+          <cEAN>7891234567895</cEAN>
           <xProd>PICANHA BOV RESF</xProd>
+          <NCM>02013000</NCM>
           <uCom>KG</uCom>
           <qCom>25.0000</qCom>
           <vUnCom>48.9000000000</vUnCom>
@@ -28,6 +30,7 @@ const XML_NFE = `<?xml version="1.0" encoding="UTF-8"?>
       <det nItem="2">
         <prod>
           <cProd>FRA002</cProd>
+          <cEAN>SEM GTIN</cEAN>
           <xProd>FRALDINHA BOV RESF</xProd>
           <uCom>KG</uCom>
           <qCom>20.0000</qCom>
@@ -77,6 +80,13 @@ describe('parseNFeXml', () => {
       quantidade: 25, unidade: 'KG', valorUnitario: 48.9, valorTotal: 1222.5,
     });
     expect(nfe.itens[1]!.descricao).toBe('FRALDINHA BOV RESF');
+  });
+
+  it('extrai GTIN e NCM válidos; "SEM GTIN" vira null', () => {
+    const nfe = parseNFeXml(XML_NFE)!;
+    expect(nfe.itens[0]!.gtin).toBe('7891234567895'); // EAN válido
+    expect(nfe.itens[0]!.ncm).toBe('02013000');
+    expect(nfe.itens[1]!.gtin).toBeNull();             // "SEM GTIN" → null
   });
 
   it('extrai as duplicatas (parcelas) com vencimento', () => {

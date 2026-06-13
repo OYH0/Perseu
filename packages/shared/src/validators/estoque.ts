@@ -7,6 +7,12 @@ export const itemEstoqueSchema = z.object({
   nome: z.string().min(1).max(200),
   categoria: z.string().min(1),
   codigoQr: z.string().optional(),
+  // Identificadores universais (#68) — qualquer segmento.
+  gtin: z.string().max(14).regex(/^\d*$/, 'GTIN deve conter só dígitos').optional().nullable(),
+  sku: z.string().max(60).optional().nullable(),
+  unidadeMedida: z.string().max(10).optional().nullable(),
+  ncm: z.string().max(10).optional().nullable(),
+  marca: z.string().max(80).optional().nullable(),
   unidadeId: z.string().uuid().optional(),
   quantidadeAtual: z.number().min(0),
   quantidadeMinima: z.number().positive(),

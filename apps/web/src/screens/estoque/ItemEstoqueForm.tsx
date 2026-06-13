@@ -12,6 +12,11 @@ export interface ItemEstoqueFormValues {
   custoUnitario: string;
   dataValidade?: string;
   codigoQr?: string;
+  // Identificadores universais (#68) — usados no matching de compras.
+  gtin?: string;
+  sku?: string;
+  unidadeMedida?: string;
+  marca?: string;
 }
 
 interface Unidade {
@@ -52,6 +57,10 @@ export function ItemEstoqueForm({
     custoUnitario: initial?.custoUnitario ?? '0',
     dataValidade: initial?.dataValidade ?? '',
     codigoQr: initial?.codigoQr ?? '',
+    gtin: initial?.gtin ?? '',
+    sku: initial?.sku ?? '',
+    unidadeMedida: initial?.unidadeMedida ?? '',
+    marca: initial?.marca ?? '',
   });
   const [erro, setErro] = useState<string | null>(null);
 
@@ -151,6 +160,37 @@ export function ItemEstoqueForm({
           inputMode="decimal"
           value={values.custoUnitario}
           onChange={(e) => setValues({ ...values, custoUnitario: e.target.value })}
+          style={{ width: '100%' }}
+        />
+      </Field>
+      <Field label="Unidade (un, kg, l, m…)">
+        <Input
+          value={values.unidadeMedida ?? ''}
+          onChange={(e) => setValues({ ...values, unidadeMedida: e.target.value })}
+          placeholder="un"
+          style={{ width: '100%' }}
+        />
+      </Field>
+      <Field label="Código de barras (GTIN/EAN)">
+        <Input
+          inputMode="numeric"
+          value={values.gtin ?? ''}
+          onChange={(e) => setValues({ ...values, gtin: e.target.value.replace(/\D/g, '') })}
+          placeholder="7891234567895"
+          style={{ width: '100%' }}
+        />
+      </Field>
+      <Field label="SKU (código interno)">
+        <Input
+          value={values.sku ?? ''}
+          onChange={(e) => setValues({ ...values, sku: e.target.value })}
+          style={{ width: '100%' }}
+        />
+      </Field>
+      <Field label="Marca">
+        <Input
+          value={values.marca ?? ''}
+          onChange={(e) => setValues({ ...values, marca: e.target.value })}
           style={{ width: '100%' }}
         />
       </Field>

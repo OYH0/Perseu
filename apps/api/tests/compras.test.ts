@@ -145,6 +145,41 @@ describe('#68 Compras como motor', () => {
     expect(doc2.itens[0].produtoId).toBe(refri.id);
   });
 
+  it('matching por GTIN: casa pelo codigo de barras mesmo com descricao diferente', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const empresaId = await empresaAtiva(token);
+    const p = getPrisma();
+    // produto com GTIN cadastrado, nome NADA parecido com a descricao da nota
+    const prod = await p.itemEstoque.create({ data: { empresaId, tipoEstoque: 'geral', nome: 'Refri Cola Lata', categoria: 'Bebidas', gtin: '7894900011517', quantidadeAtual: 0, quantidadeMinima: 1, custoUnitario: 3 } });
+    const app = await getApp();
+    const xml = `<?xml version="1.0"?><nfeProc xmlns="http://x"><NFe><infNFe Id="NFe${'2'.repeat(44)}">
+      <ide><nNF>4242</nNF><serie>1</serie><dhEmi>2026-06-13T10:00:00-03:00</dhEmi></ide>
+      <emit><CNPJ>55555555000155</CNPJ><xNome>Atacadao Bebidas</xNome></emit>
+      <det><prod><cProd>X</cProd><cEAN>7894900011517</cEAN><xProd>COCA COLA 350ML LATA C/12</xProd><uCom>CX</uCom><qCom>1</qCom><vUnCom>36.00</vUnCom><vProd>36.00</vProd></prod></det>
+      <total><ICMSTot><vNF>36.00</vNF></ICMSTot></total></infNFe></NFe></nfeProc>`;
+    const doc = (await app.inject({ method: 'POST', url: '/compras/documentos/xml', headers: { authorization: `Bearer ${token}` }, payload: { xml } })).json();
+    expect(doc.itens[0].statusVinculo).toBe('vinculado');
+    expect(doc.itens[0].produtoId).toBe(prod.id);
+    expect(Number(doc.itens[0].confianca)).toBe(99); // casou por GTIN, nao por nome
+  });
+
+  it('e generico: funciona para qualquer segmento (ex.: roupas)', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const empresaId = await empresaAtiva(token);
+    const p = getPrisma();
+    await p.itemEstoque.create({ data: { empresaId, tipoEstoque: 'vestuario', nome: 'Camiseta Básica Preta M', categoria: 'Masculino', unidadeMedida: 'un', quantidadeAtual: 10, quantidadeMinima: 2, custoUnitario: 18 } });
+    const app = await getApp();
+    const xml = `<?xml version="1.0"?><nfeProc xmlns="http://x"><NFe><infNFe Id="NFe${'3'.repeat(44)}">
+      <ide><nNF>7001</nNF><serie>1</serie><dhEmi>2026-06-13T10:00:00-03:00</dhEmi></ide>
+      <emit><CNPJ>66666666000166</CNPJ><xNome>Confeccoes Brasil</xNome></emit>
+      <det><prod><cProd>CAM-M</cProd><xProd>CAMISETA BASICA PRETA M</xProd><uCom>UN</uCom><qCom>30</qCom><vUnCom>19.90</vUnCom><vProd>597.00</vProd></prod></det>
+      <total><ICMSTot><vNF>597.00</vNF></ICMSTot></total></infNFe></NFe></nfeProc>`;
+    const doc = (await app.inject({ method: 'POST', url: '/compras/documentos/xml', headers: { authorization: `Bearer ${token}` }, payload: { xml } })).json();
+    expect(doc.itens[0].statusVinculo).toBe('vinculado'); // casou por nome, sem nada de "carnes"
+  });
+
   it('historico do fornecedor agrega total, ultima compra e produtos', async () => {
     const seed = await seedSimples();
     const token = await login(seed.master.email, seed.master.senha);

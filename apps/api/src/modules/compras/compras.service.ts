@@ -28,10 +28,10 @@ export async function criarDocumento(
   ex: ExtracaoDocumento,
   arquivoUrl?: string | null,
 ) {
-  // Matching em lote: busca os produtos da empresa uma vez só.
-  const produtos = await prisma.itemEstoque.findMany({ where: { empresaId, deletedAt: null }, select: { id: true, nome: true } });
+  // Matching em lote: busca os produtos da empresa uma vez só (com identificadores).
+  const produtos = await prisma.itemEstoque.findMany({ where: { empresaId, deletedAt: null }, select: { id: true, nome: true, gtin: true, sku: true } });
   const matches = await Promise.all(
-    ex.itens.map((it) => sugerirVinculo(empresaId, it.descricaoNota, produtos)),
+    ex.itens.map((it) => sugerirVinculo(empresaId, { descricaoNota: it.descricaoNota, gtin: it.gtin, codigoFornecedor: it.codigoFornecedor }, produtos, ex.fornecedorCnpj)),
   );
   const confiancas = matches.map((m) => m.confianca);
   const confiancaMedia = confiancas.length ? Math.round(confiancas.reduce((s, c) => s + c, 0) / confiancas.length) : 0;
@@ -58,6 +58,7 @@ export async function criarDocumento(
         create: ex.itens.map((it, i) => ({
           descricaoNota: it.descricaoNota,
           codigoFornecedor: it.codigoFornecedor,
+          gtin: it.gtin,
           quantidade: it.quantidade,
           unidade: it.unidade,
           valorUnitario: it.valorUnitario,
@@ -110,7 +111,7 @@ export async function revincularItem(
     const produto = await prisma.itemEstoque.findFirst({ where: { id: acao.produtoId, empresaId, deletedAt: null }, select: { id: true, nome: true } });
     if (!produto) throw new CompraError(400, 'Produto inválido para esta empresa.');
     // Confirmação manual VIRA aprendizado na hora — a próxima nota reconhece sozinha.
-    await registrarAprendizado(empresaId, item.descricaoNota, produto.id, item.documento.fornecedorCnpj);
+    await registrarAprendizado(empresaId, item.descricaoNota, produto.id, item.documento.fornecedorCnpj, item.codigoFornecedor);
     return prisma.itemDocumentoCompra.update({
       where: { id: itemId },
       data: { produtoId: produto.id, produtoNomeSnapshot: produto.nome, statusVinculo: 'vinculado', confianca: 100 },
@@ -203,7 +204,12 @@ export async function aprovarDocumento(
       });
       await trx.itemEstoque.update({
         where: { id: estoque.id },
-        data: { quantidadeAtual: { increment: qEntrada }, custoUnitario: custoNovo, updatedById: quem.id ?? null },
+        data: {
+          quantidadeAtual: { increment: qEntrada }, custoUnitario: custoNovo, updatedById: quem.id ?? null,
+          // Enriquece o cadastro a partir da nota (genérico): GTIN e unidade quando faltarem.
+          ...(!estoque.gtin && item.gtin ? { gtin: item.gtin } : {}),
+          ...(!estoque.unidadeMedida && item.unidade ? { unidadeMedida: item.unidade } : {}),
+        },
       });
       await trx.movimentacaoEstoque.create({
         data: {
@@ -213,8 +219,8 @@ export async function aprovarDocumento(
           referenceType: 'pedido', referenceId: pedido.id, pedidoId: pedido.id, createdById: quem.id ?? null,
         },
       });
-      // Aprendizado: a próxima nota com esta descrição reconhece sozinha.
-      await registrarAprendizadoTrx(trx, empresaId, item.descricaoNota, estoque.id, doc.fornecedorCnpj);
+      // Aprendizado: a próxima nota deste fornecedor (descrição OU código) reconhece sozinha.
+      await registrarAprendizadoTrx(trx, empresaId, item.descricaoNota, estoque.id, doc.fornecedorCnpj, item.codigoFornecedor);
       produtosAtualizados.push(estoque.id);
     }
 
@@ -266,14 +272,14 @@ export async function aprovarDocumento(
 }
 
 /** Aprendizado dentro da transação (mesma lógica do matching.service, sem novo client). */
-async function registrarAprendizadoTrx(trx: Prisma.TransactionClient, empresaId: string, descricaoNota: string, produtoId: string, fornecedorCnpj: string | null) {
+async function registrarAprendizadoTrx(trx: Prisma.TransactionClient, empresaId: string, descricaoNota: string, produtoId: string, fornecedorCnpj: string | null, codigoFornecedor: string | null) {
   const { normalizarDescricaoProduto } = await import('@churrascaria/shared');
   const descricaoNorm = normalizarDescricaoProduto(descricaoNota);
   if (!descricaoNorm) return;
   await trx.vinculoProdutoFornecedor.upsert({
     where: { empresaId_descricaoNorm: { empresaId, descricaoNorm } },
-    create: { empresaId, descricaoNorm, produtoId, fornecedorCnpj },
-    update: { produtoId, acertos: { increment: 1 }, fornecedorCnpj: fornecedorCnpj ?? undefined },
+    create: { empresaId, descricaoNorm, produtoId, fornecedorCnpj, codigoFornecedor },
+    update: { produtoId, acertos: { increment: 1 }, fornecedorCnpj: fornecedorCnpj ?? undefined, codigoFornecedor: codigoFornecedor ?? undefined },
   });
 }
 
