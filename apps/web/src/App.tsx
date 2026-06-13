@@ -20,6 +20,7 @@ import { Alertas } from './screens/Alertas';
 import { Configuracoes } from './screens/Configuracoes';
 import { Inventario } from './screens/Inventario';
 import { Aprovacoes } from './screens/Aprovacoes';
+import { Compras } from './screens/Compras';
 import { PainelMaster } from './screens/PainelMaster';
 import { PlataformaShell } from './screens/plataforma/Shell';
 import { Login } from './screens/Login';
@@ -107,6 +108,7 @@ function Shell() {
             <Route path="/bebidas" element={<Navigate to="/estoque/bebidas" replace />} />
             <Route path="/descartaveis" element={<Navigate to="/estoque/descartaveis" replace />} />
             <Route path="/pedidos" element={<Pedidos />} />
+            <Route path="/compras" element={<Compras />} />
             <Route path="/alertas" element={<Alertas />} />
             <Route path="/clientes" element={<ScreenClientes />} />
             <Route path="/fornecedores" element={<ScreenFornecedores />} />

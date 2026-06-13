@@ -31,6 +31,7 @@ import adminRoutes from './modules/admin/admin.routes.js';
 import configRoutes from './modules/admin/config.routes.js';
 import empresasRoutes from './modules/empresas/empresas.routes.js';
 import publicRoutes from './modules/public/public.routes.js';
+import comprasRoutes from './modules/compras/compras.routes.js';
 
 const PORT = parseInt(process.env['PORT'] ?? '3001');
 const HOST = process.env['HOST'] ?? '0.0.0.0';
@@ -138,6 +139,7 @@ export async function buildServer() {
   await app.register(operadoresRoutes, { prefix: '/admin' });
   await app.register(empresasRoutes, { prefix: '/empresas' });
   await app.register(publicRoutes, { prefix: '/public' });
+  await app.register(comprasRoutes, { prefix: '/compras' });
 
   return app;
 }

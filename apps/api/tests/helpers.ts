@@ -41,6 +41,10 @@ export async function resetDb() {
   const p = getPrisma();
   await p.leadPlataforma.deleteMany();
   await p.auditLog.deleteMany();
+  // #68 Compras-motor (antes de pedido/estoque/empresa por causa das FKs):
+  await p.vinculoProdutoFornecedor.deleteMany();
+  await p.itemDocumentoCompra.deleteMany();
+  await p.documentoCompra.deleteMany();
   await p.recorrenciaFinanceira.deleteMany();
   await p.leadHistorico.deleteMany();
   await p.oportunidade.deleteMany();

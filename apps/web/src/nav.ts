@@ -65,6 +65,11 @@ export function buildNav(input: BuildNavInput = {}): NavGroup[] {
       { id: 'inventario', label: 'Inventário', icon: 'layers', path: '/inventario' },
     ];
 
+    // Compras (motor): documento do fornecedor → estoque + custo + financeiro (#68).
+    if (ativos.has('pedidos')) {
+      itensEstoque.push({ id: 'compras', label: 'Compras', icon: 'box', path: '/compras' });
+    }
+
     // Fila de aprovação de perdas/ajustes — só gestor (admin/master)
     if (ehAdminOuMaster) {
       itensEstoque.push({ id: 'aprovacoes', label: 'Aprovações', icon: 'shield', path: '/aprovacoes' });

@@ -1,0 +1,81 @@
+/**
+ * Extratores de documento de compra (#68 / ADR-016).
+ *
+ * Seam plugável (mesma filosofia do gateway de pagamento: estrutura agora, IA depois):
+ *   - XML de NF-e → determinístico, sem IA, já disponível.
+ *   - PDF / imagem / foto / WhatsApp → IA (OCR + LLM), atrás da mesma interface.
+ *
+ * O resto do motor (matching, cascata) não sabe de onde o documento veio: depende
+ * apenas de `ExtracaoDocumento`.
+ */
+import { parseNFeXml, type NFeParcela } from '@churrascaria/shared';
+
+export interface ExtracaoItem {
+  descricaoNota: string;
+  codigoFornecedor: string | null;
+  quantidade: number;
+  unidade: string | null;
+  valorUnitario: number;
+  valorTotal: number;
+}
+
+export interface ExtracaoDocumento {
+  origem: 'xml' | 'imagem' | 'pdf' | 'manual' | 'whatsapp';
+  fornecedorNome: string | null;
+  fornecedorCnpj: string | null;
+  numeroNota: string | null;
+  chaveNfe: string | null;
+  serie: string | null;
+  dataEmissao: Date | null;
+  valorTotal: number | null;
+  condicaoPagamento: string | null;
+  parcelas: NFeParcela[];
+  itens: ExtracaoItem[];
+  bruto: unknown; // payload original (auditoria / reprocesso)
+}
+
+export class ExtracaoError extends Error {
+  constructor(public statusCode: number, message: string, public code: string) { super(message); }
+}
+
+/** Extrai um documento a partir do XML de NF-e (modelo 55). */
+export function extrairDeXml(xml: string): ExtracaoDocumento {
+  const nfe = parseNFeXml(xml);
+  if (!nfe) throw new ExtracaoError(422, 'XML não reconhecido como NF-e.', 'xml_invalido');
+  if (nfe.itens.length === 0) throw new ExtracaoError(422, 'NF-e sem itens legíveis.', 'sem_itens');
+
+  return {
+    origem: 'xml',
+    fornecedorNome: nfe.emitenteNome,
+    fornecedorCnpj: nfe.emitenteCnpj,
+    numeroNota: nfe.numero,
+    chaveNfe: nfe.chave,
+    serie: nfe.serie,
+    dataEmissao: nfe.dataEmissao ? new Date(`${nfe.dataEmissao}T12:00:00`) : null,
+    valorTotal: nfe.valorTotal,
+    condicaoPagamento: nfe.parcelas.length > 1 ? `${nfe.parcelas.length}x (duplicatas)` : null,
+    parcelas: nfe.parcelas,
+    itens: nfe.itens.map((i) => ({
+      descricaoNota: i.descricao,
+      codigoFornecedor: i.codigoFornecedor,
+      quantidade: i.quantidade,
+      unidade: i.unidade,
+      valorUnitario: i.valorUnitario,
+      valorTotal: i.valorTotal,
+    })),
+    bruto: nfe,
+  };
+}
+
+/**
+ * Extração por IA (PDF / imagem / foto / WhatsApp). Seam para a Fase 2: aqui entra
+ * o OCR + LLM (Claude vision) que devolve o mesmo `ExtracaoDocumento`. Enquanto a
+ * credencial/serviço não estiver configurado, falha de forma clara — sem fingir.
+ */
+export async function extrairPorIa(_arquivo: Buffer, _mime: string): Promise<ExtracaoDocumento> {
+  throw new ExtracaoError(
+    501,
+    'Extração por IA (PDF/imagem) ainda não configurada. Por ora, envie o XML da NF-e ou cadastre manualmente.',
+    'ia_indisponivel',
+  );
+}

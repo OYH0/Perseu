@@ -1,0 +1,168 @@
+/**
+ * Rotas de Compras (#68 / ADR-016) — o "motor". Escopo por empresa (master/admin/staff).
+ * Entrada: XML de NF-e (determinístico) ou manual. PDF/imagem → 501 até a IA entrar.
+ */
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import type { JwtPayload } from '../../middleware/auth.js';
+import { prisma } from '../../db/prisma.js';
+import { extrairDeXml, ExtracaoError, type ExtracaoDocumento } from './extrator.js';
+import {
+  criarDocumento, listarDocumentos, obterDocumento, revincularItem,
+  aprovarDocumento, historicoFornecedor, CompraError,
+} from './compras.service.js';
+
+/**
+ * Resolve a empresa ativa: usa a `empresaId` enviada (query/body) se o usuário tiver
+ * acesso a ela — respeitando o seletor de empresa do front —, senão a primeira.
+ */
+function resolverEmpresa(user: JwtPayload, request: FastifyRequest): string | null {
+  if (user.empresaIds.length === 0) return null;
+  const q = (request.query ?? {}) as { empresaId?: string };
+  const b = (request.body ?? {}) as { empresaId?: string };
+  const pedido = q.empresaId || b.empresaId;
+  if (pedido && user.empresaIds.includes(pedido)) return pedido;
+  return user.empresaIds[0] ?? null;
+}
+
+function tratar(e: unknown, reply: FastifyReply): void {
+  if (e instanceof CompraError || e instanceof ExtracaoError) {
+    reply.code(e.statusCode).send({ error: e.message, code: 'code' in e ? e.code : undefined });
+    return;
+  }
+  throw e;
+}
+
+const xmlSchema = z.object({ xml: z.string().min(40, 'XML vazio ou inválido') });
+const manualSchema = z.object({
+  fornecedorNome: z.string().min(2).max(120),
+  fornecedorCnpj: z.string().max(20).optional().nullable(),
+  numeroNota: z.string().max(40).optional().nullable(),
+  dataEmissao: z.string().datetime().optional().nullable(),
+  condicaoPagamento: z.string().max(60).optional().nullable(),
+  itens: z.array(z.object({
+    descricaoNota: z.string().min(1).max(200),
+    quantidade: z.number().positive(),
+    unidade: z.string().max(10).optional().nullable(),
+    valorUnitario: z.number().min(0),
+  })).min(1, 'Informe ao menos um item'),
+});
+const revincularSchema = z.object({
+  produtoId: z.string().uuid().optional().nullable(),
+  statusVinculo: z.enum(['vinculado', 'ignorado', 'novo', 'pendente']).optional(),
+});
+
+const SEM_EMPRESA = 'Usuário sem empresa ativa.';
+
+const comprasRoutes: FastifyPluginAsync = async (app) => {
+  // GET /compras/documentos?status=
+  app.get('/documentos', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const empresaId = resolverEmpresa(request.user as JwtPayload, request);
+    if (!empresaId) return reply.code(400).send({ error: SEM_EMPRESA });
+    const { status } = request.query as { status?: string };
+    return reply.send({ documentos: await listarDocumentos(empresaId, status) });
+  });
+
+  // GET /compras/documentos/:id
+  app.get('/documentos/:id', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const empresaId = resolverEmpresa(request.user as JwtPayload, request);
+    if (!empresaId) return reply.code(400).send({ error: SEM_EMPRESA });
+    const { id } = request.params as { id: string };
+    try { return reply.send(await obterDocumento(id, empresaId)); }
+    catch (e) { return tratar(e, reply); }
+  });
+
+  // POST /compras/documentos/xml — envia o XML da NF-e (texto).
+  app.post('/documentos/xml', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const empresaId = resolverEmpresa(request.user as JwtPayload, request);
+    if (!empresaId) return reply.code(400).send({ error: SEM_EMPRESA });
+    const { xml } = xmlSchema.parse(request.body);
+    try {
+      const ex = extrairDeXml(xml);
+      const doc = await criarDocumento(empresaId, ex);
+      return reply.code(201).send(doc);
+    } catch (e) { return tratar(e, reply); }
+  });
+
+  // POST /compras/documentos/manual — cadastro manual (sem XML).
+  app.post('/documentos/manual', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const empresaId = resolverEmpresa(request.user as JwtPayload, request);
+    if (!empresaId) return reply.code(400).send({ error: SEM_EMPRESA });
+    const input = manualSchema.parse(request.body);
+    const ex: ExtracaoDocumento = {
+      origem: 'manual',
+      fornecedorNome: input.fornecedorNome,
+      fornecedorCnpj: input.fornecedorCnpj ?? null,
+      numeroNota: input.numeroNota ?? null,
+      chaveNfe: null,
+      serie: null,
+      dataEmissao: input.dataEmissao ? new Date(input.dataEmissao) : null,
+      valorTotal: input.itens.reduce((s, i) => s + i.quantidade * i.valorUnitario, 0),
+      condicaoPagamento: input.condicaoPagamento ?? null,
+      parcelas: [],
+      itens: input.itens.map((i) => ({
+        descricaoNota: i.descricaoNota, codigoFornecedor: null,
+        quantidade: i.quantidade, unidade: i.unidade ?? null,
+        valorUnitario: i.valorUnitario, valorTotal: i.quantidade * i.valorUnitario,
+      })),
+      bruto: null,
+    };
+    try {
+      const doc = await criarDocumento(empresaId, ex);
+      return reply.code(201).send(doc);
+    } catch (e) { return tratar(e, reply); }
+  });
+
+  // POST /compras/documentos/upload — PDF/imagem (501 até a IA entrar — seam da Fase 2).
+  app.post('/documentos/upload', { onRequest: [app.authenticate] }, async (_request, reply) => {
+    return reply.code(501).send({
+      error: 'Extração por IA (PDF/imagem) ainda não configurada. Envie o XML da NF-e ou cadastre manualmente.',
+      code: 'ia_indisponivel',
+    });
+  });
+
+  // PATCH /compras/itens/:id — vincular/ignorar/marcar como novo.
+  app.patch('/itens/:id', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const empresaId = resolverEmpresa(request.user as JwtPayload, request);
+    if (!empresaId) return reply.code(400).send({ error: SEM_EMPRESA });
+    const { id } = request.params as { id: string };
+    const input = revincularSchema.parse(request.body);
+    try { return reply.send(await revincularItem(id, empresaId, input)); }
+    catch (e) { return tratar(e, reply); }
+  });
+
+  // POST /compras/documentos/:id/aprovar — dispara a cascata.
+  app.post('/documentos/:id/aprovar', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const user = request.user as JwtPayload;
+    const empresaId = resolverEmpresa(user, request);
+    if (!empresaId) return reply.code(400).send({ error: SEM_EMPRESA });
+    const { id } = request.params as { id: string };
+    try {
+      const doc = await aprovarDocumento(id, empresaId, { id: user.sub, email: user.email }, request);
+      return reply.send(doc);
+    } catch (e) { return tratar(e, reply); }
+  });
+
+  // DELETE /compras/documentos/:id — descarta um documento ainda não lançado.
+  app.delete('/documentos/:id', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const empresaId = resolverEmpresa(request.user as JwtPayload, request);
+    if (!empresaId) return reply.code(400).send({ error: SEM_EMPRESA });
+    const { id } = request.params as { id: string };
+    const doc = await prisma.documentoCompra.findFirst({ where: { id, empresaId } });
+    if (!doc) return reply.code(404).send({ error: 'Documento não encontrado.' });
+    if (doc.status === 'lancado') return reply.code(400).send({ error: 'Documento já lançado não pode ser descartado.', code: 'ja_lancado' });
+    await prisma.documentoCompra.delete({ where: { id } });
+    return reply.send({ ok: true });
+  });
+
+  // GET /compras/fornecedores/:id/historico
+  app.get('/fornecedores/:id/historico', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const empresaId = resolverEmpresa(request.user as JwtPayload, request);
+    if (!empresaId) return reply.code(400).send({ error: SEM_EMPRESA });
+    const { id } = request.params as { id: string };
+    try { return reply.send(await historicoFornecedor(id, empresaId)); }
+    catch (e) { return tratar(e, reply); }
+  });
+};
+
+export default comprasRoutes;

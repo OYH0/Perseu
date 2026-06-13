@@ -6,4 +6,6 @@ export * from './alerta';
 export * from './despesa';
 export * from './senha';
 export * from './nfe';
+export * from './nfe-xml';
+export * from './produto-match';
 export * from './recorrencia';

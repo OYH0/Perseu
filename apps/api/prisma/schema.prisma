@@ -175,6 +175,7 @@ model Empresa {
   oportunidades    Oportunidade[]
   recorrencias     RecorrenciaFinanceira[]
   config           EmpresaConfig?
+  documentosCompra DocumentoCompra[]
 }
 
 // Overrides por empresa: módulos visíveis, accent, slogan etc.
@@ -334,12 +335,17 @@ model Despesa {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
+  // #68 Compras-motor: quando a despesa/conta-a-pagar nasce de um documento de compra.
+  documentoCompraId String?
+
   empresa    Empresa     @relation(fields: [empresaId], references: [id])
   fornecedor Fornecedor? @relation(fields: [fornecedorId], references: [id])
   createdBy  Usuario?    @relation("DespesaCriadaPor", fields: [createdById], references: [id])
+  documentoCompra DocumentoCompra? @relation(fields: [documentoCompraId], references: [id])
 
   @@index([empresaId, status])
   @@index([empresaId, dataVencimento])
+  @@index([documentoCompraId])
 }
 
 model Receita {
@@ -398,6 +404,8 @@ model ItemEstoque {
   movimentacoes    MovimentacaoEstoque[]
   descongelamentos Descongelamento[]
   createdBy        Usuario?              @relation("ItemEstoqueCriadoPor", fields: [createdById], references: [id])
+  itensDocumento   ItemDocumentoCompra[]
+  vinculosFornecedor VinculoProdutoFornecedor[]
 
   @@index([empresaId, tipoEstoque])
   @@index([empresaId, tipoEstoque, unidadeId])
@@ -501,6 +509,7 @@ model Pedido {
   movimentacoes MovimentacaoEstoque[]
   historico     PedidoHistorico[]
   createdBy     Usuario?              @relation("PedidoCriadoPor", fields: [createdById], references: [id])
+  documentoCompra DocumentoCompra?
 
   @@index([empresaId, status])
   @@index([origemVendaId])
@@ -642,7 +651,92 @@ model Fornecedor {
   pedidos   Pedido[]
   despesas  Despesa[]
   createdBy Usuario?  @relation("FornecedorCriadoPor", fields: [createdById], references: [id])
+  documentosCompra DocumentoCompra[]
 
+  @@index([empresaId])
+}
+
+// ─── COMPRAS COMO MOTOR (#68 / ADR-016) ──────────────────────────────────────
+// Documento recebido do fornecedor (XML de NF-e, PDF, imagem, manual, WhatsApp).
+// É a ORIGEM DE VERDADE: ao ser aprovado, dispara a cascata (estoque + custo médio
+// + despesa + conta a pagar + histórico do fornecedor + auditoria).
+model DocumentoCompra {
+  id          String   @id @default(uuid())
+  empresaId   String
+  origem      String   @default("upload")    // upload | xml | manual | whatsapp | imagem
+  tipoArquivo String?  // xml | pdf | imagem
+  arquivoUrl  String?
+  status      String   @default("recebido")  // recebido | processado | conferencia | aprovado | lancado | erro | descartado
+  // Extração (preenchida pelo extrator — XML determinístico ou, no futuro, IA)
+  fornecedorNome    String?
+  fornecedorCnpj    String?
+  numeroNota        String?
+  chaveNfe          String?
+  serie             String?
+  dataEmissao       DateTime?
+  valorTotal        Decimal? @db.Decimal(12, 2)
+  condicaoPagamento String?  // texto livre extraído (ex: "30 dias")
+  parcelas          Json?    // [{ numero, vencimento, valor }] das duplicatas da NF-e
+  extracaoBruta     Json?    // payload cru do extrator (auditoria / reprocesso)
+  confiancaMedia    Decimal? @db.Decimal(5, 2) // média de confiança do matching (0-100)
+  erro              String?
+  // Cascata gerada (idempotência + rastreabilidade)
+  fornecedorId String?
+  pedidoId     String?  @unique
+  lancadoEm    DateTime?
+  lancadoPorId String?
+  recebidoEm   DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  empresa    Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  fornecedor Fornecedor?           @relation(fields: [fornecedorId], references: [id])
+  pedido     Pedido?               @relation(fields: [pedidoId], references: [id])
+  itens      ItemDocumentoCompra[]
+  despesas   Despesa[]
+
+  @@index([empresaId, status])
+  @@index([empresaId, recebidoEm])
+}
+
+// Linha extraída do documento + resultado do matching com o produto interno.
+model ItemDocumentoCompra {
+  id                  String  @id @default(uuid())
+  documentoId         String
+  // extraído
+  descricaoNota       String
+  codigoFornecedor    String?
+  quantidade          Decimal @db.Decimal(10, 3)
+  unidade             String?
+  valorUnitario       Decimal @db.Decimal(12, 4)
+  valorTotal          Decimal @db.Decimal(12, 2)
+  // matching
+  produtoId           String?
+  produtoNomeSnapshot String?
+  confianca           Decimal? @db.Decimal(5, 2) // 0-100
+  statusVinculo       String   @default("pendente") // pendente | sugerido | vinculado | ignorado | novo
+  ordem               Int      @default(0)
+
+  documento DocumentoCompra @relation(fields: [documentoId], references: [id], onDelete: Cascade)
+  produto   ItemEstoque?    @relation(fields: [produtoId], references: [id])
+
+  @@index([documentoId])
+}
+
+// Aprendizado: descrição do fornecedor → produto interno (por empresa). A cada
+// confirmação, o sistema reconhece a próxima nota sozinho.
+model VinculoProdutoFornecedor {
+  id            String   @id @default(uuid())
+  empresaId     String
+  descricaoNorm String   // descrição normalizada da nota (chave de aprendizado)
+  produtoId     String
+  fornecedorCnpj String?
+  acertos       Int      @default(1)
+  criadoEm      DateTime @default(now())
+  atualizadoEm  DateTime @updatedAt
+
+  produto ItemEstoque @relation(fields: [produtoId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, descricaoNorm])
   @@index([empresaId])
 }
 

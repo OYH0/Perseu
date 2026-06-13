@@ -1,0 +1,165 @@
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { getApp, getPrisma, resetDb, seedSimples, login, closeAll } from './helpers';
+import { custoMedioPonderado } from '../src/modules/compras/custo.service.js';
+
+const XML = (numero: string) => `<?xml version="1.0"?>
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe">
+ <NFe><infNFe Id="NFe3526061234567800019055001000${numero.padStart(9, '0')}1000123456">
+  <ide><nNF>${numero}</nNF><serie>1</serie><dhEmi>2026-06-13T10:00:00-03:00</dhEmi></ide>
+  <emit><CNPJ>12345678000190</CNPJ><xNome>Frigorifico XYZ Ltda</xNome></emit>
+  <det nItem="1"><prod><cProd>PIC</cProd><xProd>PICANHA BOV RESF</xProd><uCom>KG</uCom><qCom>25.0000</qCom><vUnCom>48.9000</vUnCom><vProd>1222.50</vProd></prod></det>
+  <det nItem="2"><prod><cProd>FRA</cProd><xProd>FRALDINHA BOV RESF</xProd><uCom>KG</uCom><qCom>20.0000</qCom><vUnCom>31.5000</vUnCom><vProd>630.00</vProd></prod></det>
+  <total><ICMSTot><vNF>1852.50</vNF></ICMSTot></total>
+  <cobr>
+   <dup><nDup>001</nDup><dVenc>2026-07-13</dVenc><vDup>926.25</vDup></dup>
+   <dup><nDup>002</nDup><dVenc>2026-08-12</dVenc><vDup>926.25</vDup></dup>
+  </cobr>
+ </infNFe></NFe></nfeProc>`;
+
+async function seedProdutos(empresaId: string) {
+  const p = getPrisma();
+  await p.itemEstoque.create({ data: { empresaId, tipoEstoque: 'carnes', nome: 'Picanha', categoria: 'Bovinos', quantidadeAtual: 120, quantidadeMinima: 20, custoUnitario: 45.0 } });
+  await p.itemEstoque.create({ data: { empresaId, tipoEstoque: 'carnes', nome: 'Fraldinha', categoria: 'Bovinos', quantidadeAtual: 50, quantidadeMinima: 10, custoUnitario: 30.0 } });
+}
+
+/** Empresa ativa do master = empresaIds[0] do token. */
+async function empresaAtiva(token: string): Promise<string> {
+  const app = await getApp();
+  // cria um doc e le o empresaId que o backend resolveu
+  const r = await app.inject({ method: 'POST', url: '/compras/documentos/manual', headers: { authorization: `Bearer ${token}` },
+    payload: { fornecedorNome: 'Probe', itens: [{ descricaoNota: 'x', quantidade: 1, valorUnitario: 1 }] } });
+  const empresaId = r.json().empresaId as string;
+  await getPrisma().documentoCompra.delete({ where: { id: r.json().id } });
+  return empresaId;
+}
+
+describe('#68 Compras como motor', () => {
+  beforeAll(async () => { await getApp(); });
+  afterAll(async () => { await closeAll(); });
+  beforeEach(async () => { await resetDb(); });
+
+  it('custoMedioPonderado: media ponderada pela quantidade', () => {
+    expect(custoMedioPonderado(120, 45, 25, 48.9)).toBe(45.67);
+    expect(custoMedioPonderado(0, 0, 10, 20)).toBe(20);   // sem saldo -> custo da entrada
+    expect(custoMedioPonderado(100, 10, 0, 99)).toBe(10); // entrada nula -> nao muda
+  });
+
+  it('XML e extraido e os itens casam automaticamente com os produtos', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const empresaId = await empresaAtiva(token);
+    await seedProdutos(empresaId);
+
+    const app = await getApp();
+    const r = await app.inject({ method: 'POST', url: '/compras/documentos/xml', headers: { authorization: `Bearer ${token}` }, payload: { xml: XML('12345') } });
+    expect(r.statusCode).toBe(201);
+    const doc = r.json();
+    expect(doc.fornecedorNome).toBe('Frigorifico XYZ Ltda');
+    expect(doc.status).toBe('conferencia');
+    expect(doc.itens).toHaveLength(2);
+    // ambos reconhecidos sozinhos (similaridade alta)
+    expect(doc.itens.every((i: { statusVinculo: string }) => i.statusVinculo === 'vinculado')).toBe(true);
+  });
+
+  it('aprovar dispara a cascata: estoque + custo medio + despesas + pedido + fornecedor', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const empresaId = await empresaAtiva(token);
+    await seedProdutos(empresaId);
+    const app = await getApp();
+
+    const criado = await app.inject({ method: 'POST', url: '/compras/documentos/xml', headers: { authorization: `Bearer ${token}` }, payload: { xml: XML('12345') } });
+    const docId = criado.json().id;
+
+    const r = await app.inject({ method: 'POST', url: `/compras/documentos/${docId}/aprovar`, headers: { authorization: `Bearer ${token}` } });
+    expect(r.statusCode).toBe(200);
+    const doc = r.json();
+    expect(doc.status).toBe('lancado');
+    expect(doc.pedido.status).toBe('Entregue');
+
+    // estoque + custo medio ponderado
+    const picanha = doc.itens.find((i: { descricaoNota: string }) => i.descricaoNota === 'PICANHA BOV RESF');
+    expect(Number(picanha.produto.quantidadeAtual)).toBe(145);     // 120 + 25
+    expect(Number(picanha.produto.custoUnitario)).toBe(45.67);     // (120*45 + 25*48,9)/145
+    const fraldinha = doc.itens.find((i: { descricaoNota: string }) => i.descricaoNota === 'FRALDINHA BOV RESF');
+    expect(Number(fraldinha.produto.quantidadeAtual)).toBe(70);    // 50 + 20
+    expect(Number(fraldinha.produto.custoUnitario)).toBe(30.43);   // (50*30 + 20*31,5)/70
+
+    // contas a pagar: uma por duplicata
+    expect(doc.despesas).toHaveLength(2);
+    expect(doc.despesas.every((d: { status: string }) => d.status === 'Pendente')).toBe(true);
+    expect(Number(doc.despesas[0].valor)).toBe(926.25);
+
+    // fornecedor nasceu da compra
+    const forn = await getPrisma().fornecedor.findFirst({ where: { empresaId, cnpj: '12345678000190' } });
+    expect(forn).not.toBeNull();
+
+    // movimentacao de estoque registrada com motivo entrada_nf
+    const movs = await getPrisma().movimentacaoEstoque.findMany({ where: { motivo: 'entrada_nf' } });
+    expect(movs.length).toBe(2);
+  });
+
+  it('aprovacao e idempotente - nao relanca', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const empresaId = await empresaAtiva(token);
+    await seedProdutos(empresaId);
+    const app = await getApp();
+    const docId = (await app.inject({ method: 'POST', url: '/compras/documentos/xml', headers: { authorization: `Bearer ${token}` }, payload: { xml: XML('77777') } })).json().id;
+    await app.inject({ method: 'POST', url: `/compras/documentos/${docId}/aprovar`, headers: { authorization: `Bearer ${token}` } });
+    const r2 = await app.inject({ method: 'POST', url: `/compras/documentos/${docId}/aprovar`, headers: { authorization: `Bearer ${token}` } });
+    expect(r2.statusCode).toBe(400);
+    expect(r2.json().code).toBe('ja_lancado');
+    // nao duplicou estoque
+    const picanha = await getPrisma().itemEstoque.findFirst({ where: { empresaId, nome: 'Picanha' } });
+    expect(Number(picanha!.quantidadeAtual)).toBe(145);
+  });
+
+  it('aprende com o vinculo manual: a proxima nota reconhece sozinha', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const empresaId = await empresaAtiva(token);
+    const p = getPrisma();
+    const refri = await p.itemEstoque.create({ data: { empresaId, tipoEstoque: 'bebidas', nome: 'Refrigerante Cola 2L', categoria: 'Bebidas', quantidadeAtual: 0, quantidadeMinima: 5, custoUnitario: 6 } });
+    const app = await getApp();
+
+    const xmlRefri = (n: string) => `<?xml version="1.0"?><nfeProc xmlns="http://x"><NFe><infNFe Id="NFe${'1'.repeat(44)}">
+      <ide><nNF>${n}</nNF><serie>1</serie><dhEmi>2026-06-13T10:00:00-03:00</dhEmi></ide>
+      <emit><CNPJ>99999999000191</CNPJ><xNome>Distribuidora Bebidas</xNome></emit>
+      <det><prod><cProd>R</cProd><xProd>REFRIG COLA PET 2000ML</xProd><uCom>UN</uCom><qCom>10</qCom><vUnCom>6.50</vUnCom><vProd>65.00</vProd></prod></det>
+      <total><ICMSTot><vNF>65.00</vNF></ICMSTot></total></infNFe></NFe></nfeProc>`;
+
+    // 1a nota: descricao nao bate com "Refrigerante Cola 2L" -> pendente
+    const doc1 = (await app.inject({ method: 'POST', url: '/compras/documentos/xml', headers: { authorization: `Bearer ${token}` }, payload: { xml: xmlRefri('111') } })).json();
+    expect(doc1.itens[0].statusVinculo).not.toBe('vinculado');
+
+    // conferente vincula manualmente -> vira aprendizado
+    const patch = await app.inject({ method: 'PATCH', url: `/compras/itens/${doc1.itens[0].id}`, headers: { authorization: `Bearer ${token}` }, payload: { produtoId: refri.id } });
+    expect(patch.statusCode).toBe(200);
+    expect(patch.json().statusVinculo).toBe('vinculado');
+
+    // 2a nota com a MESMA descricao -> reconhece sozinha (confianca 100)
+    const doc2 = (await app.inject({ method: 'POST', url: '/compras/documentos/xml', headers: { authorization: `Bearer ${token}` }, payload: { xml: xmlRefri('222') } })).json();
+    expect(doc2.itens[0].statusVinculo).toBe('vinculado');
+    expect(Number(doc2.itens[0].confianca)).toBe(100);
+    expect(doc2.itens[0].produtoId).toBe(refri.id);
+  });
+
+  it('historico do fornecedor agrega total, ultima compra e produtos', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const empresaId = await empresaAtiva(token);
+    await seedProdutos(empresaId);
+    const app = await getApp();
+    const docId = (await app.inject({ method: 'POST', url: '/compras/documentos/xml', headers: { authorization: `Bearer ${token}` }, payload: { xml: XML('555') } })).json().id;
+    await app.inject({ method: 'POST', url: `/compras/documentos/${docId}/aprovar`, headers: { authorization: `Bearer ${token}` } });
+
+    const forn = await getPrisma().fornecedor.findFirst({ where: { empresaId, cnpj: '12345678000190' } });
+    const h = await app.inject({ method: 'GET', url: `/compras/fornecedores/${forn!.id}/historico`, headers: { authorization: `Bearer ${token}` } });
+    expect(h.statusCode).toBe(200);
+    const body = h.json();
+    expect(Number(body.totalComprado)).toBe(1852.5);
+    expect(body.totalNotas).toBe(1);
+    expect(body.produtosFornecidos).toEqual(expect.arrayContaining(['Picanha', 'Fraldinha']));
+  });
+});

@@ -1,0 +1,141 @@
+/**
+ * Parser de XML de NF-e (#68 / ADR-016) — extração DETERMINÍSTICA, sem IA.
+ *
+ * O XML da NF-e (modelo 55) é estruturado e padronizado pela SEFAZ: traz emitente,
+ * número, valor, itens e as duplicatas (parcelas/vencimentos). É de longe o insumo
+ * mais comum e confiável que um fornecedor brasileiro envia — então é o primeiro
+ * extrator do motor de Compras. PDF/imagem/foto entram depois, atrás do mesmo seam.
+ *
+ * Implementação sem dependência externa: extração tolerante a namespaces (nfe:, ns:)
+ * por tag local. Não valida assinatura — assume XML de NF-e autorizada.
+ */
+
+export interface NFeItem {
+  descricao: string;
+  codigoFornecedor: string | null;
+  quantidade: number;
+  unidade: string | null;
+  valorUnitario: number;
+  valorTotal: number;
+}
+
+export interface NFeParcela {
+  numero: string;
+  vencimento: string | null; // ISO yyyy-mm-dd
+  valor: number;
+}
+
+export interface NFeDocumento {
+  chave: string | null;
+  numero: string | null;
+  serie: string | null;
+  dataEmissao: string | null; // ISO
+  emitenteNome: string | null;
+  emitenteCnpj: string | null; // só dígitos
+  valorTotal: number | null;
+  itens: NFeItem[];
+  parcelas: NFeParcela[];
+}
+
+/** Remove o prefixo de namespace de um nome de tag (nfe:emit → emit). */
+function tagLocal(tag: string): string {
+  const i = tag.indexOf(':');
+  return i >= 0 ? tag.slice(i + 1) : tag;
+}
+
+/** Conteúdo do PRIMEIRO elemento <tag>…</tag> (qualquer namespace) dentro de `xml`. */
+function pegar(xml: string, tag: string): string | null {
+  const re = new RegExp(`<(?:[\\w-]+:)?${tag}\\b[^>]*>([\\s\\S]*?)</(?:[\\w-]+:)?${tag}>`, 'i');
+  const m = re.exec(xml);
+  return m ? m[1]!.trim() : null;
+}
+
+/** Todos os blocos <tag>…</tag> (para repetições: det, dup). */
+function pegarTodos(xml: string, tag: string): string[] {
+  const re = new RegExp(`<(?:[\\w-]+:)?${tag}\\b[^>]*>([\\s\\S]*?)</(?:[\\w-]+:)?${tag}>`, 'gi');
+  const out: string[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(xml)) !== null) out.push(m[1]!);
+  return out;
+}
+
+function num(s: string | null): number {
+  if (!s) return 0;
+  const n = Number(s.replace(',', '.'));
+  return Number.isFinite(n) ? n : 0;
+}
+
+function soDigitos(s: string | null): string | null {
+  if (!s) return null;
+  const d = s.replace(/\D/g, '');
+  return d.length ? d : null;
+}
+
+/** Extrai a chave do atributo Id="NFe35..." do elemento infNFe. */
+function extrairChave(xml: string): string | null {
+  const m = /<(?:[\w-]+:)?infNFe\b[^>]*\bId="(?:NFe)?(\d{44})"/i.exec(xml);
+  return m ? m[1]! : null;
+}
+
+/** dhEmi vem como ISO com fuso (2026-06-13T10:00:00-03:00); dEmi (antigo) só data. */
+function dataEmissaoIso(infNfe: string): string | null {
+  const dh = pegar(infNfe, 'dhEmi') ?? pegar(infNfe, 'dEmi');
+  if (!dh) return null;
+  return dh.slice(0, 10);
+}
+
+/**
+ * Faz o parse do XML da NF-e. Retorna null se não parecer um XML de NF-e
+ * (sem o bloco infNFe). Tolera o XML envelopado em nfeProc / soap.
+ */
+export function parseNFeXml(xml: string): NFeDocumento | null {
+  if (!xml || !/infNFe/i.test(xml)) return null;
+
+  const chave = extrairChave(xml);
+
+  // Bloco infNFe (núcleo) — se não achar o fechamento, usa o XML todo.
+  const infNfe =
+    /<(?:[\w-]+:)?infNFe\b[\s\S]*?<\/(?:[\w-]+:)?infNFe>/i.exec(xml)?.[0] ?? xml;
+
+  const ide = /<(?:[\w-]+:)?ide\b[\s\S]*?<\/(?:[\w-]+:)?ide>/i.exec(infNfe)?.[0] ?? '';
+  const emit = /<(?:[\w-]+:)?emit\b[\s\S]*?<\/(?:[\w-]+:)?emit>/i.exec(infNfe)?.[0] ?? '';
+  const total = /<(?:[\w-]+:)?total\b[\s\S]*?<\/(?:[\w-]+:)?total>/i.exec(infNfe)?.[0] ?? '';
+  const cobr = /<(?:[\w-]+:)?cobr\b[\s\S]*?<\/(?:[\w-]+:)?cobr>/i.exec(infNfe)?.[0] ?? '';
+
+  // Itens (det) — cada um tem um sub-bloco <prod>
+  const itens: NFeItem[] = pegarTodos(infNfe, 'det').map((det) => {
+    const prod = /<(?:[\w-]+:)?prod\b[\s\S]*?<\/(?:[\w-]+:)?prod>/i.exec(det)?.[0] ?? det;
+    return {
+      descricao: (pegar(prod, 'xProd') ?? '').trim(),
+      codigoFornecedor: pegar(prod, 'cProd'),
+      quantidade: num(pegar(prod, 'qCom') ?? pegar(prod, 'qTrib')),
+      unidade: pegar(prod, 'uCom') ?? pegar(prod, 'uTrib'),
+      valorUnitario: num(pegar(prod, 'vUnCom') ?? pegar(prod, 'vUnTrib')),
+      valorTotal: num(pegar(prod, 'vProd')),
+    };
+  }).filter((i) => i.descricao.length > 0);
+
+  // Duplicatas (parcelas)
+  const parcelas: NFeParcela[] = pegarTodos(cobr, 'dup').map((dup) => ({
+    numero: (pegar(dup, 'nDup') ?? '').trim(),
+    vencimento: pegar(dup, 'dVenc'),
+    valor: num(pegar(dup, 'vDup')),
+  }));
+
+  const valorTotal = num(pegar(total, 'vNF')) || itens.reduce((s, i) => s + i.valorTotal, 0) || null;
+
+  return {
+    chave,
+    numero: pegar(ide, 'nNF'),
+    serie: pegar(ide, 'serie'),
+    dataEmissao: dataEmissaoIso(infNfe),
+    emitenteNome: pegar(emit, 'xNome'),
+    emitenteCnpj: soDigitos(pegar(emit, 'CNPJ')),
+    valorTotal,
+    itens,
+    parcelas,
+  };
+}
+
+// silencia o noUnusedLocals do helper exposto p/ futuros extratores
+export { tagLocal };

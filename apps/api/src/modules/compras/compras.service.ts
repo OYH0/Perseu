@@ -1,0 +1,321 @@
+/**
+ * Compras como MOTOR (#68 / ADR-016) — origem de verdade do sistema.
+ *
+ * Documento do fornecedor → extração → matching → APROVAÇÃO dispara a cascata:
+ *   estoque (+entrada)  ·  custo médio ponderado  ·  pedido de compra (Entregue)
+ *   despesa/conta(s) a pagar  ·  histórico do fornecedor  ·  auditoria.
+ *
+ * A cascata é transacional e idempotente (status + pedidoId travam relançamento).
+ */
+import type { Prisma } from '@prisma/client';
+import type { FastifyRequest } from 'fastify';
+import { prisma } from '../../db/prisma.js';
+import { registrarAuditoria } from '../audit/audit.service.js';
+import { proximoNumeroPedido } from '../pedidos/pedidos.service.js';
+import { custoMedioPonderado } from './custo.service.js';
+import { sugerirVinculo, registrarAprendizado } from './matching.service.js';
+import type { ExtracaoDocumento } from './extrator.js';
+
+export class CompraError extends Error {
+  constructor(public statusCode: number, message: string, public code?: string) { super(message); }
+}
+
+const CATEGORIA_DESPESA_COMPRA = 'Compras';
+
+/** Cria o DocumentoCompra a partir de uma extração já feita e roda o matching dos itens. */
+export async function criarDocumento(
+  empresaId: string,
+  ex: ExtracaoDocumento,
+  arquivoUrl?: string | null,
+) {
+  // Matching em lote: busca os produtos da empresa uma vez só.
+  const produtos = await prisma.itemEstoque.findMany({ where: { empresaId, deletedAt: null }, select: { id: true, nome: true } });
+  const matches = await Promise.all(
+    ex.itens.map((it) => sugerirVinculo(empresaId, it.descricaoNota, produtos)),
+  );
+  const confiancas = matches.map((m) => m.confianca);
+  const confiancaMedia = confiancas.length ? Math.round(confiancas.reduce((s, c) => s + c, 0) / confiancas.length) : 0;
+
+  return prisma.documentoCompra.create({
+    data: {
+      empresaId,
+      origem: ex.origem,
+      tipoArquivo: ex.origem === 'xml' ? 'xml' : ex.origem === 'manual' ? null : ex.origem,
+      arquivoUrl: arquivoUrl ?? null,
+      status: 'conferencia',
+      fornecedorNome: ex.fornecedorNome,
+      fornecedorCnpj: ex.fornecedorCnpj,
+      numeroNota: ex.numeroNota,
+      chaveNfe: ex.chaveNfe,
+      serie: ex.serie,
+      dataEmissao: ex.dataEmissao,
+      valorTotal: ex.valorTotal ?? null,
+      condicaoPagamento: ex.condicaoPagamento,
+      parcelas: ex.parcelas.length ? (ex.parcelas as unknown as Prisma.InputJsonValue) : undefined,
+      extracaoBruta: ex.bruto !== undefined ? (ex.bruto as Prisma.InputJsonValue) : undefined,
+      confiancaMedia,
+      itens: {
+        create: ex.itens.map((it, i) => ({
+          descricaoNota: it.descricaoNota,
+          codigoFornecedor: it.codigoFornecedor,
+          quantidade: it.quantidade,
+          unidade: it.unidade,
+          valorUnitario: it.valorUnitario,
+          valorTotal: it.valorTotal,
+          produtoId: matches[i]!.produtoId,
+          produtoNomeSnapshot: matches[i]!.produtoNome,
+          confianca: matches[i]!.confianca,
+          statusVinculo: matches[i]!.statusVinculo,
+          ordem: i,
+        })),
+      },
+    },
+    include: { itens: { orderBy: { ordem: 'asc' } } },
+  });
+}
+
+export async function listarDocumentos(empresaId: string, status?: string) {
+  return prisma.documentoCompra.findMany({
+    where: { empresaId, ...(status ? { status } : {}) },
+    orderBy: { recebidoEm: 'desc' },
+    include: { _count: { select: { itens: true } } },
+    take: 200,
+  });
+}
+
+export async function obterDocumento(id: string, empresaId: string) {
+  const doc = await prisma.documentoCompra.findFirst({
+    where: { id, empresaId },
+    include: {
+      itens: { orderBy: { ordem: 'asc' }, include: { produto: { select: { id: true, nome: true, custoUnitario: true, quantidadeAtual: true } } } },
+      despesas: { select: { id: true, dataVencimento: true, valor: true, status: true, descricao: true } },
+      pedido: { select: { id: true, numero: true, status: true } },
+    },
+  });
+  if (!doc) throw new CompraError(404, 'Documento não encontrado.');
+  return doc;
+}
+
+/** Vincula/ignora/marca-como-novo um item do documento (decisão do conferente). */
+export async function revincularItem(
+  itemId: string,
+  empresaId: string,
+  acao: { produtoId?: string | null; statusVinculo?: 'vinculado' | 'ignorado' | 'novo' | 'pendente' },
+) {
+  const item = await prisma.itemDocumentoCompra.findUnique({ where: { id: itemId }, include: { documento: true } });
+  if (!item || item.documento.empresaId !== empresaId) throw new CompraError(404, 'Item não encontrado.');
+  if (item.documento.status === 'lancado') throw new CompraError(400, 'Documento já lançado — não é possível alterar vínculos.', 'ja_lancado');
+
+  if (acao.produtoId) {
+    const produto = await prisma.itemEstoque.findFirst({ where: { id: acao.produtoId, empresaId, deletedAt: null }, select: { id: true, nome: true } });
+    if (!produto) throw new CompraError(400, 'Produto inválido para esta empresa.');
+    // Confirmação manual VIRA aprendizado na hora — a próxima nota reconhece sozinha.
+    await registrarAprendizado(empresaId, item.descricaoNota, produto.id, item.documento.fornecedorCnpj);
+    return prisma.itemDocumentoCompra.update({
+      where: { id: itemId },
+      data: { produtoId: produto.id, produtoNomeSnapshot: produto.nome, statusVinculo: 'vinculado', confianca: 100 },
+    });
+  }
+  const novoStatus = acao.statusVinculo ?? 'pendente';
+  return prisma.itemDocumentoCompra.update({
+    where: { id: itemId },
+    data: {
+      statusVinculo: novoStatus,
+      ...(novoStatus === 'ignorado' || novoStatus === 'pendente' || novoStatus === 'novo'
+        ? { produtoId: null, produtoNomeSnapshot: null, confianca: novoStatus === 'pendente' ? 0 : null }
+        : {}),
+    },
+  });
+}
+
+interface Quem { id?: string | null; email?: string | null }
+
+/**
+ * APROVA o documento e dispara a cascata. Idempotente: documento já lançado falha.
+ * Exige que todos os itens estejam VINCULADOS ou IGNORADOS (nenhum pendente/sugerido/novo).
+ */
+export async function aprovarDocumento(
+  documentoId: string,
+  empresaId: string,
+  quem: Quem,
+  req?: FastifyRequest,
+) {
+  const doc = await prisma.documentoCompra.findFirst({
+    where: { id: documentoId, empresaId },
+    include: { itens: true },
+  });
+  if (!doc) throw new CompraError(404, 'Documento não encontrado.');
+  if (doc.status === 'lancado' || doc.pedidoId) throw new CompraError(400, 'Documento já foi lançado.', 'ja_lancado');
+
+  const pendentes = doc.itens.filter((i) => i.statusVinculo !== 'vinculado' && i.statusVinculo !== 'ignorado');
+  if (pendentes.length > 0) {
+    throw new CompraError(409, `${pendentes.length} item(ns) ainda precisam ser vinculados ou ignorados.`, 'itens_pendentes');
+  }
+  const aLancar = doc.itens.filter((i) => i.statusVinculo === 'vinculado' && i.produtoId);
+  if (aLancar.length === 0) throw new CompraError(409, 'Nenhum item vinculado para lançar.', 'sem_itens');
+
+  const dataDoc = doc.dataEmissao ?? new Date();
+  const numero = await proximoNumeroPedido(dataDoc);
+  const produtosAtualizados: string[] = [];
+
+  await prisma.$transaction(async (trx) => {
+    // 1) Fornecedor (acha por CNPJ/nome na empresa; cria se novo) — histórico nasce aqui.
+    let fornecedorId = doc.fornecedorId ?? null;
+    if (!fornecedorId) {
+      const achado = doc.fornecedorCnpj
+        ? await trx.fornecedor.findFirst({ where: { empresaId, cnpj: doc.fornecedorCnpj, deletedAt: null } })
+        : doc.fornecedorNome
+          ? await trx.fornecedor.findFirst({ where: { empresaId, nome: doc.fornecedorNome, deletedAt: null } })
+          : null;
+      if (achado) fornecedorId = achado.id;
+      else if (doc.fornecedorNome) {
+        const novo = await trx.fornecedor.create({
+          data: { empresaId, nome: doc.fornecedorNome, cnpj: doc.fornecedorCnpj, categoria: CATEGORIA_DESPESA_COMPRA, createdById: quem.id ?? null },
+        });
+        fornecedorId = novo.id;
+      }
+    }
+
+    // 2) Pedido de compra ENTREGUE (a venda/financeiro/estoque nascem dele).
+    const valorTotal = Number(doc.valorTotal ?? aLancar.reduce((s, i) => s + Number(i.valorTotal), 0));
+    const pedido = await trx.pedido.create({
+      data: {
+        numero, empresaId, tipo: 'Compra', fornecedorId, data: dataDoc, status: 'Entregue',
+        valorTotal, pagamento: 'Não pago',
+        observacoes: `Gerado do documento de compra ${doc.numeroNota ? `NF ${doc.numeroNota}` : doc.id.slice(0, 8)}`,
+        createdById: quem.id ?? null,
+      },
+    });
+    await trx.pedidoHistorico.create({
+      data: { pedidoId: pedido.id, evento: 'criado', descricao: `Pedido lançado automaticamente a partir do documento de compra (motor)`, usuarioId: quem.id ?? null, usuarioEmail: quem.email ?? null },
+    });
+
+    // 3) Itens: pedido + estoque + custo médio ponderado + movimentação + aprendizado.
+    for (const item of aLancar) {
+      const estoque = await trx.itemEstoque.findUnique({ where: { id: item.produtoId! } });
+      if (!estoque) continue;
+      const qEntrada = Number(item.quantidade);
+      const custoEntrada = Number(item.valorUnitario);
+      const custoNovo = custoMedioPonderado(Number(estoque.quantidadeAtual), Number(estoque.custoUnitario), qEntrada, custoEntrada);
+
+      await trx.itemPedido.create({
+        data: { pedidoId: pedido.id, produtoId: estoque.id, produtoNome: estoque.nome, quantidade: qEntrada, precoUnitario: custoEntrada, subtotal: Number(item.valorTotal) },
+      });
+      await trx.itemEstoque.update({
+        where: { id: estoque.id },
+        data: { quantidadeAtual: { increment: qEntrada }, custoUnitario: custoNovo, updatedById: quem.id ?? null },
+      });
+      await trx.movimentacaoEstoque.create({
+        data: {
+          itemId: estoque.id, tipo: 'entrada', motivo: 'entrada_nf', quantidade: qEntrada,
+          custoUnitario: custoEntrada, responsavel: quem.email ?? 'motor-compras',
+          observacao: `Entrada por compra (NF ${doc.numeroNota ?? '—'})`,
+          referenceType: 'pedido', referenceId: pedido.id, pedidoId: pedido.id, createdById: quem.id ?? null,
+        },
+      });
+      // Aprendizado: a próxima nota com esta descrição reconhece sozinha.
+      await registrarAprendizadoTrx(trx, empresaId, item.descricaoNota, estoque.id, doc.fornecedorCnpj);
+      produtosAtualizados.push(estoque.id);
+    }
+
+    // 4) Despesa / contas a pagar — uma por duplicata, ou uma única pelo total.
+    const parcelas = (doc.parcelas as { numero?: string; vencimento?: string | null; valor?: number }[] | null) ?? [];
+    const fornecedorNomeLabel = doc.fornecedorNome ?? 'Fornecedor';
+    if (parcelas.length > 0) {
+      let n = 0;
+      for (const p of parcelas) {
+        n++;
+        await trx.despesa.create({
+          data: {
+            empresaId, fornecedorId, documentoCompraId: doc.id,
+            dataVencimento: p.vencimento ? new Date(`${p.vencimento}T12:00:00`) : dataDoc,
+            descricao: `NF ${doc.numeroNota ?? '—'} ${fornecedorNomeLabel} — parcela ${p.numero || n}/${parcelas.length}`,
+            categoria: CATEGORIA_DESPESA_COMPRA, numeronf: doc.numeroNota,
+            valor: Number(p.valor ?? 0), status: 'Pendente', createdById: quem.id ?? null,
+          },
+        });
+      }
+    } else {
+      await trx.despesa.create({
+        data: {
+          empresaId, fornecedorId, documentoCompraId: doc.id,
+          dataVencimento: dataDoc,
+          descricao: `NF ${doc.numeroNota ?? '—'} ${fornecedorNomeLabel}`,
+          categoria: CATEGORIA_DESPESA_COMPRA, numeronf: doc.numeroNota,
+          valor: valorTotal, status: 'Pendente', createdById: quem.id ?? null,
+        },
+      });
+    }
+
+    // 5) Fecha o documento: ligado ao pedido (idempotência) e marcado como lançado.
+    await trx.documentoCompra.update({
+      where: { id: doc.id },
+      data: { status: 'lancado', pedidoId: pedido.id, fornecedorId, lancadoEm: new Date(), lancadoPorId: quem.id ?? null },
+    });
+  });
+
+  // 6) Auditoria + publicação p/ o PDV (best-effort, fora da transação).
+  await registrarAuditoria({
+    req: req as FastifyRequest, acao: 'create', modulo: 'compra', entidadeId: documentoId, empresaId,
+    descricao: `Lançou documento de compra ${doc.numeroNota ? `NF ${doc.numeroNota}` : ''} (${aLancar.length} itens) — estoque, custo e financeiro atualizados`,
+    depois: { numero, itens: aLancar.length, valorTotal: Number(doc.valorTotal ?? 0) },
+  });
+  await publicarProdutosBestEffort(produtosAtualizados);
+
+  return obterDocumento(documentoId, empresaId);
+}
+
+/** Aprendizado dentro da transação (mesma lógica do matching.service, sem novo client). */
+async function registrarAprendizadoTrx(trx: Prisma.TransactionClient, empresaId: string, descricaoNota: string, produtoId: string, fornecedorCnpj: string | null) {
+  const { normalizarDescricaoProduto } = await import('@churrascaria/shared');
+  const descricaoNorm = normalizarDescricaoProduto(descricaoNota);
+  if (!descricaoNorm) return;
+  await trx.vinculoProdutoFornecedor.upsert({
+    where: { empresaId_descricaoNorm: { empresaId, descricaoNorm } },
+    create: { empresaId, descricaoNorm, produtoId, fornecedorCnpj },
+    update: { produtoId, acertos: { increment: 1 }, fornecedorCnpj: fornecedorCnpj ?? undefined },
+  });
+}
+
+/** Publica os produtos atualizados para o PDV. Nunca derruba a request se o bus falhar. */
+async function publicarProdutosBestEffort(produtoIds: string[]) {
+  if (produtoIds.length === 0 || process.env['NODE_ENV'] === 'test') return;
+  try {
+    const { publicarProdutoUpsert, produtoDeItem } = await import('../../eventos/publisher.js');
+    const itens = await prisma.itemEstoque.findMany({ where: { id: { in: produtoIds } } });
+    for (const i of itens) await publicarProdutoUpsert(produtoDeItem(i));
+  } catch {
+    /* bus indisponível — o backfill /admin/sync/pdv reconcilia depois */
+  }
+}
+
+/** Histórico de compras de um fornecedor (total, última, média mensal, produtos). */
+export async function historicoFornecedor(fornecedorId: string, empresaId: string) {
+  const fornecedor = await prisma.fornecedor.findFirst({ where: { id: fornecedorId, empresaId } });
+  if (!fornecedor) throw new CompraError(404, 'Fornecedor não encontrado.');
+
+  const docs = await prisma.documentoCompra.findMany({
+    where: { empresaId, fornecedorId, status: 'lancado' },
+    orderBy: { dataEmissao: 'desc' },
+    include: { itens: { where: { statusVinculo: 'vinculado' }, select: { produtoNomeSnapshot: true } } },
+  });
+
+  const totalComprado = docs.reduce((s, d) => s + Number(d.valorTotal ?? 0), 0);
+  const ultima = docs[0] ?? null;
+  const produtos = Array.from(new Set(docs.flatMap((d) => d.itens.map((i) => i.produtoNomeSnapshot).filter(Boolean) as string[])));
+
+  // média mensal: total / meses distintos com compra (mínimo 1).
+  const meses = new Set(docs.map((d) => (d.dataEmissao ?? d.recebidoEm).toISOString().slice(0, 7)));
+  const mediaMensal = totalComprado / Math.max(1, meses.size);
+
+  return {
+    fornecedor: { id: fornecedor.id, nome: fornecedor.nome, cnpj: fornecedor.cnpj },
+    totalComprado,
+    totalNotas: docs.length,
+    ultimaCompra: ultima ? { data: ultima.dataEmissao, valor: Number(ultima.valorTotal ?? 0), numeroNota: ultima.numeroNota } : null,
+    mediaMensal: Math.round(mediaMensal * 100) / 100,
+    produtosFornecidos: produtos,
+  };
+}
+
+export { registrarAprendizado };

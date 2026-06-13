@@ -555,3 +555,55 @@ pública, com requisitos opostos aos dos apps (SEO, Lighthouse 95+, zero login).
 `apps/api/src/modules/public/public.routes.ts`, `apps/api/prisma`
 (`LeadPlataforma`), `GET /admin/plataforma/leads` em `admin/admin.routes.ts`,
 `apps/web/src/screens/plataforma/Leads.tsx`. Testes: `apps/api/tests/public.test.ts`.
+
+---
+
+## ADR-016 — Compras como motor (origem de verdade)
+
+**Status:** Aceito e implementado (Fase 1: XML de NF-e + cascata; IA/WhatsApp na Fase 2).
+
+**Contexto.** Em quase todo ERP o funcionário lança a mesma compra 5 vezes (pedido,
+estoque, conta a pagar, financeiro, custo). Decisão: o documento do fornecedor entra
+**uma vez** e o sistema propaga o resto. O módulo Compras vira a **origem de verdade** —
+estoque, custo, financeiro, fornecedor e indicadores nascem dele.
+
+**Decisão.** Fluxo `Documento → Extração → Vínculo (com aprendizado) → Aprovação → Cascata`.
+- **`DocumentoCompra`** (pedido recebido): origem (xml/manual/imagem/whatsapp), status
+  `recebido → conferencia → lancado` (+ erro/descartado), dados extraídos, `parcelas`
+  (duplicatas), `confiancaMedia`, e os vínculos da cascata (`pedidoId @unique`,
+  `fornecedorId`) que garantem **idempotência**. `ItemDocumentoCompra` = linha extraída
+  + matching. `VinculoProdutoFornecedor` = aprendizado (descrição normalizada → produto).
+- **Extração determinística (sem IA): parser de NF-e XML** (`packages/shared/nfe-xml.ts`) —
+  é o que o fornecedor brasileiro mais envia; extrai emitente, número, valor, itens e
+  **parcelas/vencimentos**. PDF/imagem/foto/WhatsApp ficam atrás do **mesmo seam**
+  (`extrator.ts` → `extrairPorIa` devolve 501 até a IA/OCR entrar — mesma filosofia do
+  gateway de pagamento: estrutura agora, integração depois).
+- **Matching com aprendizado** (`matching.service.ts`): 1º vínculo aprendido (100%),
+  2º nome igual normalizado, 3º similaridade por tokens ("Picanha" ⊂ "PICANHA BOV RESF").
+  ≥ 85% vincula sozinho; o resto pede confirmação. **Toda confirmação manual vira
+  aprendizado** — a próxima nota reconhece sozinha.
+- **Custo médio ponderado** (`custo.service.ts`, função pura): a entrada recalcula o
+  custo pela média ponderada pela quantidade — antes o sistema nem recalculava custo.
+- **Cascata transacional e idempotente** (`aprovarDocumento`): resolve/cria fornecedor →
+  cria Pedido de Compra (Entregue) → por item: ItemPedido + entrada de estoque + custo
+  médio + `MovimentacaoEstoque` (motivo `entrada_nf`) + aprendizado → cria Despesa(s)
+  como **conta(s) a pagar** (uma por duplicata, ou única pelo total) → marca o documento
+  como `lancado` ligado ao pedido → auditoria + publicação do produto pro PDV
+  (best-effort). Exige todos os itens `vinculado` ou `ignorado`; relançar falha
+  (`ja_lancado`). **Histórico do fornecedor** (total, última, média mensal, produtos)
+  é derivado dos documentos lançados.
+
+**Consequências.**
+- Diferencial real para alimentação (churrascaria/restaurante/hamburgueria): zero
+  redigitação a partir do XML; custo e margem ficam corretos sozinhos.
+- UI **Compras** (Estoque → Compras): receber XML → conferência/vínculo por item →
+  aprovar → vê pedido, contas a pagar e custos atualizados. Mesmo design system do CRM.
+- **Fase 2 (atrás do seam, sem refazer arquitetura):** OCR por IA de PDF/foto, recepção
+  por WhatsApp (`Compras@empresa`), e sugestão automática de compra (consumo médio ×
+  cobertura de estoque × melhor preço no histórico).
+
+**Onde no código.** `packages/shared/src/business/{nfe-xml,produto-match}.ts`,
+`apps/api/src/modules/compras/{extrator,custo.service,matching.service,compras.service,compras.routes}.ts`,
+`apps/api/prisma` (`DocumentoCompra`, `ItemDocumentoCompra`, `VinculoProdutoFornecedor`),
+`apps/web/src/screens/Compras.tsx`. Testes: `packages/shared/.../nfe-xml.test.ts` +
+`produto-match.test.ts`, `apps/api/tests/compras.test.ts`.
