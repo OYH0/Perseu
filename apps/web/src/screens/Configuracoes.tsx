@@ -1,11 +1,17 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Input, PageHeader, Select } from '../ui/primitives';
+import { useNavigate } from 'react-router-dom';
+import { Badge, Button, Card, Input, PageHeader, Select } from '../ui/primitives';
 import { Icons } from '../ui/icons';
 import { api } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
 import { validarSenhaForte } from '@churrascaria/shared';
 
+/**
+ * Configurações — painel seccionado (estilo SaaS). Cada seção é isolada; a navegação
+ * lateral filtra o conteúdo (escala sem virar formulário infinito). Seções com backend
+ * real são funcionais; as demais mostram o escopo planejado, sem controles falsos.
+ */
 interface Preferences {
   pushNotifications: boolean;
   emailAlerts: boolean;
@@ -18,119 +24,357 @@ interface Preferences {
   densidadePreferida: 'compact' | 'comfortable';
 }
 
+type SecaoId =
+  | 'perfil' | 'notificacoes' | 'seguranca' | 'empresas'
+  | 'usuarios' | 'integracoes' | 'faturamento' | 'avancado';
+
+interface SecaoDef { id: SecaoId; label: string; icon: keyof typeof Icons; soMaster?: boolean }
+
+const SECOES: SecaoDef[] = [
+  { id: 'perfil', label: 'Perfil', icon: 'user' },
+  { id: 'notificacoes', label: 'Notificações', icon: 'bell' },
+  { id: 'seguranca', label: 'Segurança', icon: 'shield' },
+  { id: 'empresas', label: 'Empresas', icon: 'building' },
+  { id: 'usuarios', label: 'Usuários e Permissões', icon: 'users', soMaster: true },
+  { id: 'integracoes', label: 'Integrações', icon: 'globe' },
+  { id: 'faturamento', label: 'Faturamento', icon: 'creditCard', soMaster: true },
+  { id: 'avancado', label: 'Avançado', icon: 'settings' },
+];
+
 export function Configuracoes() {
   const { usuario } = useAuth();
-  const qc = useQueryClient();
-
-  const prefsQuery = useQuery({
-    queryKey: ['settings', 'preferences'],
-    queryFn: async () => (await api.get<Preferences>('/settings/preferences')).data,
-  });
-
-  const updatePrefs = useMutation({
-    mutationFn: async (patch: Partial<Preferences>) =>
-      (await api.patch<Preferences>('/settings/preferences', patch)).data,
-    onSuccess: (data) => {
-      qc.setQueryData(['settings', 'preferences'], data);
-    },
-  });
-
-  const p = prefsQuery.data;
+  const [secao, setSecao] = useState<SecaoId>('perfil');
+  const ehMaster = usuario?.papel === 'master';
+  const itens = SECOES.filter((s) => !s.soMaster || ehMaster);
 
   return (
-    <div className="fade-in" style={{ maxWidth: 760 }}>
-      <PageHeader icon={<Icons.settings size={19} />} title="Configurações" subtitle="Preferências do usuário e sistema" />
+    <div className="fade-in">
+      <PageHeader icon={<Icons.settings size={19} />} title="Configurações" subtitle="Gerencie sua conta, segurança e o sistema" />
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {/* Perfil */}
-        <Card padding={0}>
-          <CardHeader title="Perfil do usuário" subtitle="Informações pessoais" />
-          <PerfilForm />
-        </Card>
-
-        {/* Notificações */}
-        <Card padding={0}>
-          <CardHeader title="Notificações" subtitle="Quando e como avisar" />
-          <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <ToggleRow
-              label="Notificações push"
-              hint="Receber notificações no navegador"
-              value={p?.pushNotifications ?? false}
-              onChange={(v) => updatePrefs.mutate({ pushNotifications: v })}
-              disabled={!p}
-            />
-            <ToggleRow
-              label="Lembrete de despesas próximas ao vencimento"
-              hint="Aviso por padrão N dias antes"
-              value={p?.lembreteVencimento ?? false}
-              onChange={(v) => updatePrefs.mutate({ lembreteVencimento: v })}
-              disabled={!p}
-            />
-            {p?.lembreteVencimento && (
-              <Row indent label="Dias de antecedência">
-                <Select
-                  value={String(p?.diasAntecedenciaAlerta ?? 3)}
-                  options={['1', '3', '7', '15']}
-                  onChange={(v) => updatePrefs.mutate({ diasAntecedenciaAlerta: parseInt(v) })}
-                  style={{ width: 80 }}
-                />
-                <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>dia(s) antes</span>
-              </Row>
-            )}
-            <ToggleRow
-              label="Alertas por email"
-              hint="Despesas atrasadas e vencimentos críticos"
-              value={p?.emailAlerts ?? false}
-              onChange={(v) => updatePrefs.mutate({ emailAlerts: v })}
-              disabled={!p}
-            />
-          </div>
-        </Card>
-
-        {/* Aparência */}
-        <Card padding={0}>
-          <CardHeader title="Aparência" subtitle="Tema e densidade" />
-          <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <Row label="Tema preferido">
-              <Select
-                value={p?.temaPreferido ?? 'dark'}
-                options={['dark', 'light']}
-                onChange={(v) => updatePrefs.mutate({ temaPreferido: v as 'dark' | 'light' })}
-                style={{ width: 130 }}
-              />
-            </Row>
-            <Row label="Densidade">
-              <Select
-                value={p?.densidadePreferida ?? 'compact'}
-                options={['compact', 'comfortable']}
-                onChange={(v) => updatePrefs.mutate({ densidadePreferida: v as 'compact' | 'comfortable' })}
-                style={{ width: 150 }}
-              />
-            </Row>
-            <Row label="Empresa padrão">
-              <Select
-                value={p?.empresaPadraoId ?? ''}
-                options={(usuario?.empresas ?? []).map((e) => e.nome)}
-                onChange={(nome) => {
-                  const e = usuario?.empresas.find((x) => x.nome === nome);
-                  if (e) updatePrefs.mutate({ empresaPadraoId: e.id });
+      <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start' }}>
+        {/* Navegação das seções */}
+        <nav style={{ width: 220, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          {itens.map((s) => {
+            const IconC = Icons[s.icon];
+            const ativo = secao === s.id;
+            return (
+              <button
+                key={s.id}
+                onClick={() => setSecao(s.id)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 10, width: '100%', height: 36, padding: '0 12px',
+                  borderRadius: 7, border: 'none', cursor: 'pointer', textAlign: 'left',
+                  background: ativo ? 'var(--bg-3)' : 'transparent',
+                  color: ativo ? 'var(--fg-0)' : 'var(--fg-2)',
+                  fontSize: 13, fontWeight: ativo ? 500 : 400,
                 }}
-                style={{ width: 220 }}
-              />
-            </Row>
-          </div>
-        </Card>
+              >
+                <IconC size={15} style={{ color: ativo ? 'var(--accent)' : 'var(--fg-3)' }} />
+                {s.label}
+              </button>
+            );
+          })}
+        </nav>
 
-        {/* Segurança */}
-        <Card padding={0}>
-          <CardHeader title="Segurança" subtitle="Senha e autenticação" />
-          <AlterarSenhaForm />
-        </Card>
+        {/* Conteúdo da seção */}
+        <div style={{ flex: 1, minWidth: 0, maxWidth: 760, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {secao === 'perfil' && <SecaoPerfil />}
+          {secao === 'notificacoes' && <SecaoNotificacoes />}
+          {secao === 'seguranca' && <SecaoSeguranca />}
+          {secao === 'empresas' && <SecaoEmpresas />}
+          {secao === 'usuarios' && <SecaoUsuarios />}
+          {secao === 'integracoes' && <SecaoIntegracoes />}
+          {secao === 'faturamento' && <SecaoFaturamento />}
+          {secao === 'avancado' && <SecaoAvancado />}
+        </div>
       </div>
     </div>
   );
 }
 
+/* ─── hook de preferências (compartilhado por Perfil e Notificações) ─── */
+function usePrefs() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['settings', 'preferences'], queryFn: async () => (await api.get<Preferences>('/settings/preferences')).data });
+  const update = useMutation({
+    mutationFn: async (patch: Partial<Preferences>) => (await api.patch<Preferences>('/settings/preferences', patch)).data,
+    onSuccess: (data) => qc.setQueryData(['settings', 'preferences'], data),
+  });
+  return { p: q.data, update };
+}
+
+/* ─── PERFIL ─── */
+function SecaoPerfil() {
+  const { usuario } = useAuth();
+  const { p, update } = usePrefs();
+  return (
+    <>
+      <Card padding={0}>
+        <CardHeader title="Perfil do usuário" subtitle="Informações da sua conta" />
+        <PerfilForm />
+      </Card>
+      <Card padding={0}>
+        <CardHeader title="Preferências" subtitle="Aparência e padrões do sistema" />
+        <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <Row label="Tema">
+            <Select value={p?.temaPreferido ?? 'dark'} options={['dark', 'light']} onChange={(v) => update.mutate({ temaPreferido: v as 'dark' | 'light' })} style={{ width: 130 }} />
+          </Row>
+          <Row label="Densidade">
+            <Select value={p?.densidadePreferida ?? 'compact'} options={['compact', 'comfortable']} onChange={(v) => update.mutate({ densidadePreferida: v as 'compact' | 'comfortable' })} style={{ width: 150 }} />
+          </Row>
+          <Row label="Empresa padrão">
+            <Select
+              value={(usuario?.empresas ?? []).find((e) => e.id === p?.empresaPadraoId)?.nome ?? ''}
+              options={(usuario?.empresas ?? []).map((e) => e.nome)}
+              onChange={(nome) => { const e = usuario?.empresas.find((x) => x.nome === nome); if (e) update.mutate({ empresaPadraoId: e.id }); }}
+              style={{ width: 220 }}
+            />
+          </Row>
+          <Row label="Fuso horário">
+            <span style={{ fontSize: 12.5, color: 'var(--fg-2)' }}>{p?.fusoHorario ?? 'America/Fortaleza'}</span>
+          </Row>
+        </div>
+      </Card>
+    </>
+  );
+}
+
+/* ─── NOTIFICAÇÕES ─── */
+function SecaoNotificacoes() {
+  const { p, update } = usePrefs();
+  return (
+    <Card padding={0}>
+      <CardHeader title="Notificações" subtitle="Quando e como o sistema avisa você" />
+      <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <ToggleRow label="Notificações push" hint="Receber avisos no navegador" value={p?.pushNotifications ?? false} onChange={(v) => update.mutate({ pushNotifications: v })} disabled={!p} />
+        <ToggleRow label="Alertas por e-mail" hint="Despesas atrasadas e vencimentos críticos" value={p?.emailAlerts ?? false} onChange={(v) => update.mutate({ emailAlerts: v })} disabled={!p} />
+        <ToggleRow label="Lembrete de contas a vencer" hint="Aviso alguns dias antes do vencimento" value={p?.lembreteVencimento ?? false} onChange={(v) => update.mutate({ lembreteVencimento: v })} disabled={!p} />
+        {p?.lembreteVencimento && (
+          <Row indent label="Dias de antecedência">
+            <Select value={String(p?.diasAntecedenciaAlerta ?? 3)} options={['1', '3', '7', '15']} onChange={(v) => update.mutate({ diasAntecedenciaAlerta: parseInt(v) })} style={{ width: 80 }} />
+            <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>dia(s) antes</span>
+          </Row>
+        )}
+      </div>
+      <div style={{ padding: '12px 16px', borderTop: '1px solid var(--bd-1)', fontSize: 11.5, color: 'var(--fg-3)' }}>
+        Notificações granulares por categoria (financeiro, estoque, CRM) e por canal (WhatsApp, push mobile)
+        chegam junto com as integrações. O e-mail dispara quando o servidor de e-mail estiver configurado.
+      </div>
+    </Card>
+  );
+}
+
+/* ─── SEGURANÇA ─── */
+function SecaoSeguranca() {
+  return (
+    <>
+      <Card padding={0}>
+        <CardHeader title="Alterar senha" subtitle="Use uma senha forte e única" />
+        <AlterarSenhaForm />
+      </Card>
+      <Card padding={0}>
+        <CardHeader title="Autenticação em duas etapas (2FA)" subtitle="Camada extra de segurança no login" />
+        <Ativar2FA />
+      </Card>
+      <Card padding={0}>
+        <CardHeader title="Sessões ativas" subtitle="Dispositivos conectados à sua conta" />
+        <SessoesPanel />
+      </Card>
+    </>
+  );
+}
+
+function Ativar2FA() {
+  const [qr, setQr] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [backupCodes, setBackupCodes] = useState<string[] | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function iniciar() {
+    setBusy(true); setErro(null);
+    try { setQr((await api.post<{ qr: string }>('/auth/2fa/setup')).data.qr); }
+    catch { setErro('Não foi possível gerar o QR Code.'); }
+    setBusy(false);
+  }
+  async function ativar() {
+    setBusy(true); setErro(null);
+    try { setBackupCodes((await api.post<{ backupCodes: string[] }>('/auth/2fa/activate', { code: code.trim() })).data.backupCodes); }
+    catch (e) { setErro((e as { response?: { data?: { error?: string } } }).response?.data?.error ?? 'Código inválido.'); }
+    setBusy(false);
+  }
+
+  if (backupCodes) {
+    return (
+      <div style={{ padding: 16 }}>
+        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--success)', marginBottom: 8 }}>✓ 2FA ativado. Guarde seus backup codes — não serão exibidos de novo:</div>
+        <div className="mono" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, background: 'var(--bg-0)', border: '1px solid var(--bd-1)', borderRadius: 8, padding: 14, fontSize: 13 }}>
+          {backupCodes.map((c) => <span key={c}>{c}</span>)}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div style={{ padding: 16 }}>
+      {!qr ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <span style={{ flex: 1, fontSize: 12.5, color: 'var(--fg-2)' }}>Use um app autenticador (Google Authenticator, Authy, 1Password) para gerar códigos.</span>
+          <Button variant="primary" onClick={iniciar} disabled={busy}>{busy ? 'Gerando…' : 'Configurar 2FA'}</Button>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap' }}>
+          <img src={qr} alt="QR Code 2FA" style={{ width: 150, height: 150, borderRadius: 8, background: '#fff', padding: 6 }} />
+          <div style={{ flex: 1, minWidth: 180 }}>
+            <div style={{ fontSize: 12, color: 'var(--fg-3)', marginBottom: 8 }}>Escaneie e digite o código de 6 dígitos:</div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <Input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} maxLength={6} placeholder="000000" style={{ width: 120, textAlign: 'center' }} />
+              <Button variant="primary" onClick={ativar} disabled={busy || code.length !== 6}>{busy ? 'Ativando…' : 'Ativar'}</Button>
+            </div>
+            {erro && <div style={{ color: 'var(--danger)', fontSize: 12, marginTop: 8 }}>{erro}</div>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface Sessao { id: string; dispositivo: string | null; ip: string | null; createdAt: string }
+function SessoesPanel() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['auth', 'sessoes'], queryFn: async () => (await api.get<Sessao[]>('/auth/sessoes')).data });
+  const encerrar = useMutation({
+    mutationFn: async (id: string) => (await api.delete(`/auth/sessoes/${id}`)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['auth', 'sessoes'] }),
+  });
+  const itens = q.data ?? [];
+  return (
+    <div style={{ padding: itens.length ? 0 : 16 }}>
+      {q.isLoading && <div style={{ padding: 16, fontSize: 12.5, color: 'var(--fg-3)' }}>Carregando…</div>}
+      {!q.isLoading && itens.length === 0 && <div style={{ fontSize: 12.5, color: 'var(--fg-3)' }}>Nenhuma sessão ativa.</div>}
+      {itens.map((s, i) => (
+        <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderBottom: i < itens.length - 1 ? '1px solid var(--bd-1)' : 'none' }}>
+          <Icons.shield size={15} style={{ color: 'var(--fg-3)' }} />
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 12.5, color: 'var(--fg-1)' }}>{s.dispositivo || 'Dispositivo desconhecido'}</div>
+            <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>{s.ip ?? 'IP —'} · desde {new Date(s.createdAt).toLocaleString('pt-BR')}</div>
+          </div>
+          <Button size="sm" variant="danger" onClick={() => encerrar.mutate(s.id)} disabled={encerrar.isPending}>Encerrar</Button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ─── EMPRESAS ─── */
+function SecaoEmpresas() {
+  const { usuario } = useAuth();
+  const navigate = useNavigate();
+  const ehMaster = usuario?.papel === 'master';
+  return (
+    <Card padding={0}>
+      <CardHeader title="Empresas" subtitle="As empresas do seu grupo às quais você tem acesso" />
+      <div>
+        {(usuario?.empresas ?? []).map((e, i, arr) => (
+          <div key={e.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderBottom: i < arr.length - 1 ? '1px solid var(--bd-1)' : 'none' }}>
+            <div style={{ width: 30, height: 30, borderRadius: 7, background: 'var(--accent-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Icons.building size={15} color="var(--accent)" />
+            </div>
+            <div style={{ flex: 1, fontSize: 13, color: 'var(--fg-0)' }}>{e.nome}</div>
+            <Badge tone={e.papel === 'master' ? 'warning' : e.papel === 'admin' ? 'info' : 'neutral'}>{e.papel}</Badge>
+          </div>
+        ))}
+      </div>
+      <div style={{ padding: '12px 16px', borderTop: '1px solid var(--bd-1)', display: 'flex', alignItems: 'center', gap: 10 }}>
+        <span style={{ flex: 1, fontSize: 11.5, color: 'var(--fg-3)' }}>
+          {ehMaster ? 'Edição de empresas, unidades, dados fiscais e branding ficam na Administração do Grupo.' : 'Só o Master do grupo edita dados das empresas.'}
+        </span>
+        {ehMaster && <Button size="sm" onClick={() => navigate('/master')}>Administração do Grupo</Button>}
+      </div>
+    </Card>
+  );
+}
+
+/* ─── USUÁRIOS E PERMISSÕES (master) ─── */
+function SecaoUsuarios() {
+  const navigate = useNavigate();
+  return (
+    <Card padding={0}>
+      <CardHeader title="Usuários e Permissões" subtitle="Equipe do grupo, papéis e convites" />
+      <div style={{ padding: 16, fontSize: 12.5, color: 'var(--fg-2)', lineHeight: 1.6 }}>
+        Gerencie os usuários do grupo, papéis (master/admin/staff) por empresa e convites na
+        <b> Administração do Grupo</b>. Operadores de PDV (código/PIN) ficam no mesmo lugar.
+      </div>
+      <div style={{ padding: '12px 16px', borderTop: '1px solid var(--bd-1)', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+        <Button onClick={() => navigate('/master')} variant="primary">Abrir Administração do Grupo</Button>
+      </div>
+    </Card>
+  );
+}
+
+/* ─── INTEGRAÇÕES (seam — Fase 2) ─── */
+function SecaoIntegracoes() {
+  const grupos: { titulo: string; itens: string[] }[] = [
+    { titulo: 'Mensageria', itens: ['WhatsApp (recepção de pedidos/notas)', 'E-mail — SMTP / Gmail / Outlook'] },
+    { titulo: 'Pagamentos', itens: ['Asaas', 'Mercado Pago', 'Stripe', 'Pagar.me'] },
+    { titulo: 'Marketplaces', itens: ['Mercado Livre', 'Shopee', 'Amazon'] },
+    { titulo: 'ERP / Fiscal', itens: ['Bling', 'Tiny', 'Omie'] },
+  ];
+  return (
+    <>
+      <EmBreve titulo="Integrações" descricao="Conecte canais e serviços externos. A arquitetura já está preparada (mesmo padrão do gateway de pagamento); cada conector entra atrás desta tela." />
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        {grupos.map((g) => (
+          <Card key={g.titulo}>
+            <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 8 }}>{g.titulo}</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {g.itens.map((i) => (
+                <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, color: 'var(--fg-2)' }}>
+                  <span>{i}</span><Badge tone="neutral">em breve</Badge>
+                </div>
+              ))}
+            </div>
+          </Card>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/* ─── FATURAMENTO (master, leitura) ─── */
+function SecaoFaturamento() {
+  return (
+    <EmBreve
+      titulo="Faturamento"
+      descricao="Seu plano, uso e faturas. O plano da sua conta é gerido pela plataforma (cobrança manual nesta fase); a tela de autoatendimento com cartão/PIX e histórico de faturas entra com o gateway de pagamento. Para mudar de plano agora, fale com o suporte."
+    />
+  );
+}
+
+/* ─── AVANÇADO ─── */
+function SecaoAvancado() {
+  return (
+    <EmBreve
+      titulo="Avançado"
+      descricao="Exportação e importação de dados, API & Webhooks, backup manual e solicitações LGPD (exportar/excluir meus dados). O backup automático diário do sistema já roda no servidor; o autoatendimento destas ações entra aqui."
+    />
+  );
+}
+
+function EmBreve({ titulo, descricao }: { titulo: string; descricao: string }) {
+  return (
+    <Card padding={0}>
+      <CardHeader title={titulo} subtitle="Em desenvolvimento" />
+      <div style={{ padding: 16, display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+        <div style={{ width: 30, height: 30, borderRadius: 7, background: 'var(--bg-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <Icons.settings size={15} style={{ color: 'var(--fg-3)' }} />
+        </div>
+        <p style={{ fontSize: 12.5, color: 'var(--fg-2)', lineHeight: 1.6, margin: 0 }}>{descricao}</p>
+      </div>
+    </Card>
+  );
+}
+
+/* ─── componentes reutilizados ─── */
 function CardHeader({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--bd-1)' }}>
@@ -149,19 +393,7 @@ function Row({ label, children, indent }: { label: string; children: ReactNode; 
   );
 }
 
-function ToggleRow({
-  label,
-  hint,
-  value,
-  onChange,
-  disabled,
-}: {
-  label: string;
-  hint?: string;
-  value: boolean;
-  onChange: (v: boolean) => void;
-  disabled?: boolean;
-}) {
+function ToggleRow({ label, hint, value, onChange, disabled }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
       <div style={{ flex: 1 }}>
@@ -169,35 +401,10 @@ function ToggleRow({
         {hint && <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>{hint}</div>}
       </div>
       <button
-        role="switch"
-        aria-checked={value}
-        disabled={disabled}
-        onClick={() => onChange(!value)}
-        style={{
-          width: 32,
-          height: 18,
-          padding: 0,
-          background: value ? 'var(--accent)' : 'var(--bg-3)',
-          border: 'none',
-          borderRadius: 12,
-          position: 'relative',
-          transition: 'background 0.15s',
-          cursor: disabled ? 'not-allowed' : 'pointer',
-          opacity: disabled ? 0.5 : 1,
-        }}
+        role="switch" aria-checked={value} disabled={disabled} onClick={() => onChange(!value)}
+        style={{ width: 32, height: 18, padding: 0, background: value ? 'var(--accent)' : 'var(--bg-3)', border: 'none', borderRadius: 12, position: 'relative', transition: 'background 0.15s', cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1 }}
       >
-        <span
-          style={{
-            position: 'absolute',
-            top: 2,
-            left: value ? 16 : 2,
-            width: 14,
-            height: 14,
-            borderRadius: '50%',
-            background: '#fff',
-            transition: 'left 0.15s',
-          }}
-        />
+        <span style={{ position: 'absolute', top: 2, left: value ? 16 : 2, width: 14, height: 14, borderRadius: '50%', background: '#fff', transition: 'left 0.15s' }} />
       </button>
     </div>
   );
@@ -210,20 +417,11 @@ function PerfilForm() {
   const [salvando, setSalvando] = useState(false);
   const [feedback, setFeedback] = useState<{ tipo: 'sucesso' | 'erro'; msg: string } | null>(null);
 
-  useEffect(() => {
-    if (usuario) {
-      setNome(usuario.nome);
-      setEmail(usuario.email);
-    }
-  }, [usuario]);
+  useEffect(() => { if (usuario) { setNome(usuario.nome); setEmail(usuario.email); } }, [usuario]);
 
   const salvar = async () => {
-    if (!nome.trim()) {
-      setFeedback({ tipo: 'erro', msg: 'Nome é obrigatório' });
-      return;
-    }
-    setSalvando(true);
-    setFeedback(null);
+    if (!nome.trim()) { setFeedback({ tipo: 'erro', msg: 'Nome é obrigatório' }); return; }
+    setSalvando(true); setFeedback(null);
     try {
       await api.put('/auth/perfil', { nome, email });
       setFeedback({ tipo: 'sucesso', msg: 'Perfil atualizado' });
@@ -236,29 +434,11 @@ function PerfilForm() {
 
   return (
     <div style={{ padding: 16, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-      <Field label="Nome completo">
-        <Input value={nome} onChange={(e) => setNome(e.target.value)} style={{ width: '100%' }} />
-      </Field>
-      <Field label="E-mail">
-        <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} style={{ width: '100%' }} />
-      </Field>
+      <Field label="Nome completo"><Input value={nome} onChange={(e) => setNome(e.target.value)} style={{ width: '100%' }} /></Field>
+      <Field label="E-mail"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} style={{ width: '100%' }} /></Field>
       <div style={{ gridColumn: '1 / span 2', display: 'flex', alignItems: 'center', gap: 10 }}>
-        <Button variant="primary" onClick={salvar} disabled={salvando}>
-          {salvando ? 'Salvando…' : 'Atualizar perfil'}
-        </Button>
-        {feedback && (
-          <span
-            style={{
-              fontSize: 12,
-              color: feedback.tipo === 'sucesso' ? 'var(--success)' : 'var(--danger)',
-              padding: '4px 10px',
-              background: feedback.tipo === 'sucesso' ? 'var(--success-soft)' : 'var(--danger-soft)',
-              borderRadius: 6,
-            }}
-          >
-            {feedback.msg}
-          </span>
-        )}
+        <Button variant="primary" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : 'Atualizar perfil'}</Button>
+        {feedback && <FeedbackPill {...feedback} />}
       </div>
     </div>
   );
@@ -272,23 +452,14 @@ function AlterarSenhaForm() {
   const [feedback, setFeedback] = useState<{ tipo: 'sucesso' | 'erro'; msg: string } | null>(null);
 
   const submit = async () => {
-    if (nova !== conf) {
-      setFeedback({ tipo: 'erro', msg: 'As senhas não coincidem' });
-      return;
-    }
+    if (nova !== conf) { setFeedback({ tipo: 'erro', msg: 'As senhas não coincidem' }); return; }
     const v = validarSenhaForte(nova);
-    if (!v.valida) {
-      setFeedback({ tipo: 'erro', msg: v.erros[0] ?? 'Senha fraca' });
-      return;
-    }
-    setSalvando(true);
-    setFeedback(null);
+    if (!v.valida) { setFeedback({ tipo: 'erro', msg: v.erros[0] ?? 'Senha fraca' }); return; }
+    setSalvando(true); setFeedback(null);
     try {
       await api.post('/auth/senha', { senhaAtual: atual, novaSenha: nova });
       setFeedback({ tipo: 'sucesso', msg: 'Senha alterada. Faça login novamente.' });
-      setAtual('');
-      setNova('');
-      setConf('');
+      setAtual(''); setNova(''); setConf('');
     } catch (err) {
       const e = err as { response?: { data?: { error?: string } } };
       setFeedback({ tipo: 'erro', msg: e.response?.data?.error ?? 'Erro ao alterar senha' });
@@ -298,55 +469,31 @@ function AlterarSenhaForm() {
 
   return (
     <div style={{ padding: 16, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-      <Field label="Senha atual">
-        <Input type="password" value={atual} onChange={(e) => setAtual(e.target.value)} style={{ width: '100%' }} />
-      </Field>
+      <Field label="Senha atual"><Input type="password" value={atual} onChange={(e) => setAtual(e.target.value)} style={{ width: '100%' }} /></Field>
       <div />
-      <Field label="Nova senha">
-        <Input type="password" value={nova} onChange={(e) => setNova(e.target.value)} style={{ width: '100%' }} />
-      </Field>
-      <Field label="Confirmar nova senha">
-        <Input type="password" value={conf} onChange={(e) => setConf(e.target.value)} style={{ width: '100%' }} />
-      </Field>
-      <div style={{ gridColumn: '1 / span 2', fontSize: 11, color: 'var(--fg-3)' }}>
-        Mínimo 8 caracteres · 1 maiúscula · 1 número · 1 caractere especial (!@#$%...)
-      </div>
+      <Field label="Nova senha"><Input type="password" value={nova} onChange={(e) => setNova(e.target.value)} style={{ width: '100%' }} /></Field>
+      <Field label="Confirmar nova senha"><Input type="password" value={conf} onChange={(e) => setConf(e.target.value)} style={{ width: '100%' }} /></Field>
+      <div style={{ gridColumn: '1 / span 2', fontSize: 11, color: 'var(--fg-3)' }}>Mínimo 8 caracteres · 1 maiúscula · 1 número · 1 caractere especial (!@#$%…)</div>
       <div style={{ gridColumn: '1 / span 2', display: 'flex', alignItems: 'center', gap: 10 }}>
-        <Button variant="primary" onClick={submit} disabled={salvando || !atual || !nova || !conf}>
-          {salvando ? 'Salvando…' : 'Alterar senha'}
-        </Button>
-        {feedback && (
-          <span
-            style={{
-              fontSize: 12,
-              color: feedback.tipo === 'sucesso' ? 'var(--success)' : 'var(--danger)',
-              padding: '4px 10px',
-              background: feedback.tipo === 'sucesso' ? 'var(--success-soft)' : 'var(--danger-soft)',
-              borderRadius: 6,
-            }}
-          >
-            {feedback.msg}
-          </span>
-        )}
+        <Button variant="primary" onClick={submit} disabled={salvando || !atual || !nova || !conf}>{salvando ? 'Salvando…' : 'Alterar senha'}</Button>
+        {feedback && <FeedbackPill {...feedback} />}
       </div>
     </div>
+  );
+}
+
+function FeedbackPill({ tipo, msg }: { tipo: 'sucesso' | 'erro'; msg: string }) {
+  return (
+    <span style={{ fontSize: 12, color: tipo === 'sucesso' ? 'var(--success)' : 'var(--danger)', padding: '4px 10px', background: tipo === 'sucesso' ? 'var(--success-soft)' : 'var(--danger-soft)', borderRadius: 6 }}>
+      {msg}
+    </span>
   );
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <span
-        style={{
-          fontSize: 10.5,
-          color: 'var(--fg-3)',
-          textTransform: 'uppercase',
-          letterSpacing: '0.05em',
-          fontWeight: 500,
-        }}
-      >
-        {label}
-      </span>
+      <span style={{ fontSize: 10.5, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>{label}</span>
       {children}
     </label>
   );

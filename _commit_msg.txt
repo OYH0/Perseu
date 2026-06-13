@@ -1,0 +1,26 @@
+#69 Configuracoes vira painel seccionado (arquitetura SaaS escalavel)
+
+Antes: tudo empilhado numa pagina (Perfil + Notificacoes + Aparencia +
+Seguranca competindo pelo mesmo espaco, sem hierarquia, sem espaco p/ crescer).
+Agora: navegacao lateral interna que FILTRA o conteudo por secao.
+
+Secoes: Perfil (dados + preferencias/aparencia), Notificacoes, Seguranca,
+Empresas, Usuarios e Permissoes (master), Integracoes, Faturamento (master),
+Avancado.
+
+Ligado ao backend real (nada falso):
+- Perfil: PUT /auth/perfil + preferencias (PATCH /settings/preferences).
+- Seguranca: alterar senha (POST /auth/senha), 2FA (setup/activate, com backup
+  codes), Sessoes ativas (GET /auth/sessoes + DELETE = logout remoto).
+- Empresas: lista as empresas do usuario + atalho p/ Administracao do Grupo.
+- Usuarios e Permissoes: atalho p/ Administracao do Grupo.
+
+Seams honestos (mesmo padrao do gateway de pagamento), marcados "em breve":
+- Integracoes (WhatsApp/e-mail/pagamentos/marketplaces/ERP).
+- Faturamento (autoatendimento de plano/faturas com o gateway).
+- Avancado (export/import, API/webhooks, backup manual, LGPD).
+
+Verificado ao vivo: navegacao troca o conteudo por secao; senha/2FA/sessoes
+funcionais; placeholders honestos. web tsc limpo.
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
