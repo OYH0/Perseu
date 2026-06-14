@@ -351,11 +351,10 @@ section { padding: 88px 0; }
 .stock-row .sr-min { font-size: 9.5px; color: var(--fg-3); }
 
 /* phones */
-.phones { display: flex; gap: 22px; justify-content: center; margin-top: 46px; }
+.phones { display: flex; gap: 22px; justify-content: center; align-items: flex-start; margin-top: 46px; }
 .phone { width: 248px; flex-shrink: 0; background: #000; border: 8px solid #16161b; border-radius: 38px; overflow: hidden; position: relative; box-shadow: 0 40px 80px -20px rgba(0,0,0,0.7); }
 .phone-notch { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 86px; height: 20px; background: #000; border-radius: 99px; z-index: 5; }
-.phone-screen { background: var(--bg-0); height: 566px; overflow: hidden; display: flex; flex-direction: column; text-align: left; }
-.phones .phone:nth-child(2) { margin-top: 30px; }
+.phone-screen { background: var(--bg-0); height: 620px; overflow: hidden; display: flex; flex-direction: column; text-align: left; }
 /* corpo rolável (clipa limpo) + barra de abas fixa, como no app real */
 .ph-body { flex: 1; overflow: hidden; padding: 40px 12px 6px; display: flex; flex-direction: column; gap: 10px; }
 .ph-head { display: flex; align-items: center; gap: 9px; }
