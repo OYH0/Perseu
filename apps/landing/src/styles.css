@@ -273,3 +273,41 @@ section { padding: 88px 0; }
   html { scroll-behavior: auto; }
   * { transition: none !important; }
 }
+
+/* ─── Fluxo / passos (mesmo dark minimalista) ─── */
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 42px; }
+.step {
+  background: var(--bg-1); border: 1px solid var(--bd-1); border-radius: var(--radius);
+  padding: 22px; position: relative;
+}
+.step-num { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--accent); }
+.step h3 { font-size: 15px; margin: 10px 0 6px; }
+.step p { font-size: 13px; color: var(--fg-2); }
+.step::after {
+  content: '→'; position: absolute; top: 50%; right: -11px; transform: translateY(-50%);
+  color: var(--fg-3); font-size: 16px; z-index: 1;
+}
+.steps .step:last-child::after { display: none; }
+
+/* ─── Segmentos atendidos ─── */
+.segmentos-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 40px; }
+.segmento {
+  display: flex; align-items: center; gap: 10px; background: var(--bg-1);
+  border: 1px solid var(--bd-1); border-radius: var(--radius); padding: 14px 16px;
+  font-size: 13.5px; color: var(--fg-1); transition: border-color 0.15s;
+}
+.segmento:hover { border-color: var(--bd-2); }
+.segmento svg { color: var(--accent); flex-shrink: 0; }
+
+/* ─── CTA final ─── */
+.cta-band { text-align: center; padding: 80px 0; border-top: 1px solid var(--bd-1); }
+.cta-band h2 { font-size: clamp(26px, 4vw, 38px); margin-bottom: 12px; }
+.cta-band p { color: var(--fg-2); font-size: 16px; max-width: 540px; margin: 0 auto 30px; }
+
+@media (max-width: 960px) {
+  .steps, .segmentos-grid { grid-template-columns: 1fr 1fr; }
+  .step::after { display: none; }
+}
+@media (max-width: 640px) {
+  .steps, .segmentos-grid { grid-template-columns: 1fr; }
+}
