@@ -19,6 +19,9 @@
   --accent-soft: rgba(249, 115, 22, 0.12);
   --success: #22c55e;
   --warning: #eab308;
+  --danger: #f05252;
+  --info: #60a5fa;
+  --violet: #a78bfa;
   --radius: 10px;
   --maxw: 1100px;
   --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -310,4 +313,61 @@ section { padding: 88px 0; }
 }
 @media (max-width: 640px) {
   .steps, .segmentos-grid { grid-template-columns: 1fr; }
+}
+
+/* ─── Demonstrações do produto (split + mockups) ─── */
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+.split.rev .split-text { order: 2; }
+.split-text .section-tag { margin-bottom: 12px; }
+.split-text h2 { font-size: clamp(24px, 3.2vw, 34px); margin-bottom: 12px; }
+.split-text > p { font-size: 15px; color: var(--fg-2); }
+.checks { list-style: none; margin-top: 22px; display: flex; flex-direction: column; gap: 14px; }
+.checks li { display: flex; gap: 12px; }
+.checks .ck { width: 24px; height: 24px; border-radius: 7px; background: var(--accent-soft); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+.checks .ck-t { font-size: 14.5px; font-weight: 600; color: var(--fg-0); }
+.checks .ck-d { font-size: 13px; color: var(--fg-2); line-height: 1.5; }
+
+/* mockup card (reaproveita a linguagem do hero-mock) */
+.mock { background: var(--bg-1); border: 1px solid var(--bd-2); border-radius: 14px; overflow: hidden; box-shadow: 0 30px 70px -25px rgba(0,0,0,0.6); }
+.mock-top { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-bottom: 1px solid var(--bd-1); background: var(--bg-0); }
+.mock-top .mt-ico { width: 26px; height: 26px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; }
+.mock-top .mt-title { font-size: 13.5px; font-weight: 600; color: var(--fg-0); }
+.mock-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 5px; font-size: 10.5px; font-weight: 600; }
+.mock-chip .cdot { width: 5px; height: 5px; border-radius: 5px; }
+.mock-body { padding: 14px; }
+
+/* KPIs pequenos */
+.kpi-mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.kpi-mini { background: var(--bg-2); border: 1px solid var(--bd-1); border-radius: 8px; padding: 11px; }
+.kpi-mini .kl { font-size: 9.5px; color: var(--fg-2); text-transform: uppercase; letter-spacing: 0.04em; }
+.kpi-mini .kv { font-family: var(--mono); font-size: 18px; font-weight: 700; letter-spacing: -0.02em; margin-top: 4px; }
+.kpi-mini .ks { font-size: 10px; color: var(--fg-3); margin-top: 2px; }
+
+/* linhas de estoque */
+.stock-row { display: flex; align-items: center; gap: 10px; padding: 9px 11px; background: var(--bg-2); border: 1px solid var(--bd-1); border-radius: 8px; }
+.stock-row .sr-name { font-size: 12.5px; font-weight: 600; color: var(--fg-0); }
+.stock-row .sr-cat { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: var(--bg-3); color: var(--fg-2); }
+.stock-row .sr-q { font-family: var(--mono); font-size: 18px; font-weight: 700; line-height: 1; }
+.stock-row .sr-min { font-size: 9.5px; color: var(--fg-3); }
+
+/* phones */
+.phones { display: flex; gap: 22px; justify-content: center; margin-top: 46px; }
+.phone { width: 248px; flex-shrink: 0; background: #000; border: 8px solid #16161b; border-radius: 38px; overflow: hidden; position: relative; box-shadow: 0 40px 80px -20px rgba(0,0,0,0.7); }
+.phone-notch { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 86px; height: 20px; background: #000; border-radius: 99px; z-index: 5; }
+.phone-screen { background: var(--bg-0); height: 500px; overflow: hidden; padding: 40px 13px 14px; }
+.phones .phone:nth-child(2) { margin-top: 30px; }
+
+/* stats band */
+.stats-band { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+.stat { text-align: center; padding: 18px; }
+.stat-v { font-family: var(--mono); font-size: clamp(30px, 4.4vw, 46px); font-weight: 700; letter-spacing: -0.03em; color: var(--fg-0); }
+.stat-l { font-size: 13px; color: var(--fg-2); margin-top: 4px; }
+
+@media (max-width: 900px) {
+  .split { grid-template-columns: 1fr; gap: 30px; }
+  .split.rev .split-text { order: 0; }
+  .stats-band { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 640px) {
+  .phones .phone:nth-child(2) { display: none; }
 }

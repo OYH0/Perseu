@@ -268,6 +268,164 @@
       </div>
     </section>
 
+    <!-- ─── Demonstração: Estoque ─── -->
+    <section id="estoque">
+      <div class="container">
+        <div class="split">
+          <div class="split-text">
+            <span class="section-tag">Estoque</span>
+            <h2>Estoque que avisa antes de faltar</h2>
+            <p>Cada item tem mínimo, validade e localização. O sistema mostra o status na hora e avisa antes da ruptura — em qualquer segmento.</p>
+            <ul class="checks">
+              <li><span class="ck"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><div><div class="ck-t">Mínimos e ruptura automáticos</div><div class="ck-d">Status colorido por item e por unidade, sem planilha.</div></div></li>
+              <li><span class="ck"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><div><div class="ck-t">Validade e curva ABC</div><div class="ck-d">Saiba o que vence primeiro e onde está parado o seu capital.</div></div></li>
+              <li><span class="ck"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><div><div class="ck-t">Custo médio e transferências</div><div class="ck-d">Custo recalculado a cada compra; mova itens entre lojas.</div></div></li>
+            </ul>
+          </div>
+          <div>
+            <div class="mock">
+              <div class="mock-top">
+                <span class="mt-ico" style="background: rgba(96,165,250,0.16); color: var(--info);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>
+                <span class="mt-title">Estoque</span>
+                <span style="margin-left:auto; display:inline-flex; gap:6px;">
+                  <span class="mock-chip" style="background: rgba(96,165,250,0.14); color: var(--info);"><span class="cdot" style="background: var(--info);"></span>120 itens</span>
+                  <span class="mock-chip" style="background: rgba(240,82,82,0.14); color: var(--danger);"><span class="cdot" style="background: var(--danger);"></span>8 em baixa</span>
+                </span>
+              </div>
+              <div class="mock-body" style="display:flex; flex-direction:column; gap:8px;">
+                <div class="stock-row" style="border-left: 3px solid var(--success);"><div style="flex:1; min-width:0;"><div class="sr-name">Camiseta Básica P</div><span class="sr-cat">Vestuário</span></div><div style="text-align:right;"><div class="sr-q" style="color: var(--fg-0);">48</div><div class="sr-min">mín 20</div></div></div>
+                <div class="stock-row" style="border-left: 3px solid var(--warning);"><div style="flex:1; min-width:0;"><div class="sr-name">Tênis Runner 42</div><span class="sr-cat">Calçados</span></div><div style="text-align:right;"><div class="sr-q" style="color: var(--warning);">6</div><div class="sr-min">mín 10</div></div></div>
+                <div class="stock-row" style="border-left: 3px solid var(--danger);"><div style="flex:1; min-width:0;"><div class="sr-name">Fone sem fio</div><span class="sr-cat">Eletrônicos</span></div><div style="text-align:right;"><div class="sr-q" style="color: var(--danger);">0</div><div class="sr-min">mín 5</div></div></div>
+                <div class="stock-row" style="border-left: 3px solid var(--success);"><div style="flex:1; min-width:0;"><div class="sr-name">Carregador USB-C</div><span class="sr-cat">Acessórios</span></div><div style="text-align:right;"><div class="sr-q" style="color: var(--fg-0);">130</div><div class="sr-min">mín 40</div></div></div>
+                <div class="stock-row" style="border-left: 3px solid var(--warning);"><div style="flex:1; min-width:0;"><div class="sr-name">Mochila Cargo</div><span class="sr-cat">Bolsas</span></div><div style="text-align:right;"><div class="sr-q" style="color: var(--warning);">9</div><div class="sr-min">mín 12</div></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── Demonstração: Relatórios / Lucro ─── -->
+    <section id="relatorios" style="background: var(--bg-1); border-top: 1px solid var(--bd-1); border-bottom: 1px solid var(--bd-1);">
+      <div class="container">
+        <div class="split rev">
+          <div class="split-text">
+            <span class="section-tag">Relatórios</span>
+            <h2>O lucro da operação, sem achismo</h2>
+            <p>Receitas e despesas consolidadas por empresa e período, com evolução mensal, margem e os indicadores que importam para decidir.</p>
+            <ul class="checks">
+              <li><span class="ck"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><div><div class="ck-t">DRE por empresa e por período</div><div class="ck-d">Hoje, mês, semestre, ano ou intervalo personalizado.</div></div></li>
+              <li><span class="ck"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><div><div class="ck-t">Comparação com o período anterior</div><div class="ck-d">Veja se cresceu ou caiu, em cada indicador.</div></div></li>
+              <li><span class="ck"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><div><div class="ck-t">Exportação em PDF</div><div class="ck-d">Relatório de qualquer período em um clique.</div></div></li>
+            </ul>
+          </div>
+          <div>
+            <div class="mock">
+              <div class="mock-top">
+                <span class="mt-ico" style="background: var(--accent-soft); color: var(--accent);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="4" width="3" height="14"/></svg></span>
+                <span class="mt-title">Relatórios</span>
+                <span class="mock-chip" style="margin-left:auto; background: var(--bg-2); color: var(--fg-2);">Este mês</span>
+              </div>
+              <div class="mock-body">
+                <div class="kpi-mini-grid" style="margin-bottom: 10px;">
+                  <div class="kpi-mini"><div class="kl">Receitas</div><div class="kv" style="color: var(--success);">R$ 142.0k</div><div class="ks">▲ +8,4% vs. anterior</div></div>
+                  <div class="kpi-mini"><div class="kl">Despesas</div><div class="kv" style="color: var(--danger);">R$ 96.5k</div><div class="ks">▲ +4,1%</div></div>
+                  <div class="kpi-mini"><div class="kl">Lucro líquido</div><div class="kv" style="color: var(--accent);">R$ 45.5k</div><div class="ks">margem 32,0%</div></div>
+                  <div class="kpi-mini"><div class="kl">Ticket médio</div><div class="kv">R$ 86</div><div class="ks">▲ +2,3%</div></div>
+                </div>
+                <div style="background: var(--bg-2); border: 1px solid var(--bd-1); border-radius: 8px; padding: 12px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px;">
+                    <span style="font-size: 11.5px; font-weight: 600;">Evolução mensal</span>
+                    <span style="display:inline-flex; gap:10px; font-size:10px; color: var(--fg-3);">
+                      <span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:8px; height:2px; background: var(--success);"></span>Receitas</span>
+                      <span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:8px; height:2px; background: var(--danger);"></span>Despesas</span>
+                      <span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:8px; height:2px; background: var(--accent);"></span>Lucro</span>
+                    </span>
+                  </div>
+                  <svg viewBox="0 0 320 96" style="width:100%; height:auto; display:block;" preserveAspectRatio="none">
+                    <line x1="0" y1="24" x2="320" y2="24" stroke="var(--bd-1)" stroke-width="1"/>
+                    <line x1="0" y1="60" x2="320" y2="60" stroke="var(--bd-1)" stroke-width="1"/>
+                    <polyline fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="0,52 53,44 106,30 160,34 213,20 266,16 320,12"/>
+                    <polyline fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="0,66 53,62 106,58 160,56 213,52 266,50 320,48"/>
+                    <polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round" stroke-linejoin="round" points="0,80 53,76 106,72 160,70 213,66 266,62 320,58"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── Demonstração: Mobile ─── -->
+    <section id="mobile-demo">
+      <div class="container" style="text-align: center;">
+        <span class="section-tag">No bolso da equipe</span>
+        <h2 class="section-title">A operação vai com você</h2>
+        <p class="section-sub" style="margin: 0 auto;">O mesmo sistema, adaptado ao celular: confira estoque no salão, aprove pedidos na rua e acompanhe o caixa de qualquer lugar.</p>
+
+        <div class="phones">
+          <!-- Home -->
+          <div class="phone">
+            <div class="phone-notch"></div>
+            <div class="phone-screen" style="text-align:left;">
+              <div style="display:flex; align-items:center; gap:9px; margin-bottom:14px;">
+                <span style="width:32px; height:32px; border-radius:9px; background: linear-gradient(135deg, var(--accent), #ea580c); display:inline-flex; align-items:center; justify-content:center;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
+                <div><div style="font-size:15px; font-weight:700; color: var(--fg-0);">Bom dia 👋</div><div style="font-size:10px; color: var(--fg-3);">Visão geral · hoje</div></div>
+              </div>
+              <div style="background: linear-gradient(135deg, var(--accent-soft), var(--bg-1)); border: 1px solid rgba(249,115,22,0.3); border-radius: 12px; padding: 14px; margin-bottom: 10px;">
+                <div style="font-size:9.5px; color: var(--accent); font-weight:600; text-transform:uppercase; letter-spacing:0.05em;">Receita do mês</div>
+                <div class="mono" style="font-size:26px; font-weight:700; letter-spacing:-0.02em; color: var(--fg-0);">R$ 142.0k</div>
+                <div style="font-size:10px; color: var(--fg-2); margin-top:5px;">Lucro R$ 45,5k · margem 32%</div>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
+                <div style="background: var(--bg-1); border: 1px solid var(--bd-1); border-radius:10px; padding:10px;"><div style="font-size:9px; color:var(--fg-2); text-transform:uppercase;">Despesas</div><div class="mono" style="font-size:16px; font-weight:700; color: var(--danger); margin-top:3px;">R$ 96,5k</div></div>
+                <div style="background: var(--bg-1); border: 1px solid var(--bd-1); border-radius:10px; padding:10px;"><div style="font-size:9px; color:var(--fg-2); text-transform:uppercase;">Pedidos</div><div class="mono" style="font-size:16px; font-weight:700; color: var(--info); margin-top:3px;">6</div></div>
+                <div style="background: var(--bg-1); border: 1px solid var(--bd-1); border-radius:10px; padding:10px;"><div style="font-size:9px; color:var(--fg-2); text-transform:uppercase;">Est. baixo</div><div class="mono" style="font-size:16px; font-weight:700; color: var(--warning); margin-top:3px;">8</div></div>
+                <div style="background: var(--bg-1); border: 1px solid var(--bd-1); border-radius:10px; padding:10px;"><div style="font-size:9px; color:var(--fg-2); text-transform:uppercase;">A receber</div><div class="mono" style="font-size:16px; font-weight:700; color: var(--accent); margin-top:3px;">R$ 38k</div></div>
+              </div>
+              <div style="font-size:11px; font-weight:600; color: var(--fg-1); margin-bottom:8px;">Alertas recentes</div>
+              <div style="display:flex; align-items:center; gap:9px; background: var(--bg-1); border: 1px solid var(--bd-1); border-radius:10px; padding:9px; margin-bottom:6px;"><span style="width:26px; height:26px; border-radius:8px; background: rgba(240,82,82,0.16); color: var(--danger); display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span><div style="flex:1; min-width:0;"><div style="font-size:11.5px; font-weight:600;">Produto em ruptura</div><div style="font-size:9.5px; color: var(--fg-3);">Fone sem fio · loja Matriz</div></div></div>
+              <div style="display:flex; align-items:center; gap:9px; background: var(--bg-1); border: 1px solid var(--bd-1); border-radius:10px; padding:9px;"><span style="width:26px; height:26px; border-radius:8px; background: rgba(234,179,8,0.16); color: var(--warning); display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span><div style="flex:1; min-width:0;"><div style="font-size:11.5px; font-weight:600;">Conta a pagar vence amanhã</div><div style="font-size:9.5px; color: var(--fg-3);">Fornecedor · R$ 1.240</div></div></div>
+            </div>
+          </div>
+          <!-- Estoque -->
+          <div class="phone">
+            <div class="phone-notch"></div>
+            <div class="phone-screen" style="text-align:left;">
+              <div style="display:flex; align-items:center; gap:9px; margin-bottom:4px;">
+                <span style="width:30px; height:30px; border-radius:8px; background: rgba(96,165,250,0.18); color: var(--info); display:inline-flex; align-items:center; justify-content:center;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>
+                <div><div style="font-size:15px; font-weight:700; color: var(--fg-0);">Estoque</div><div style="font-size:10px; color: var(--fg-3);">120 itens · 8 em baixa</div></div>
+              </div>
+              <div style="display:flex; gap:6px; margin:12px 0;">
+                <span style="padding:5px 11px; border-radius:99px; font-size:11px; font-weight:500; background: var(--accent); color:#fff;">Todos</span>
+                <span style="padding:5px 11px; border-radius:99px; font-size:11px; font-weight:500; background: var(--bg-2); color: var(--fg-1); border:1px solid var(--bd-1);">Em baixa</span>
+                <span style="padding:5px 11px; border-radius:99px; font-size:11px; font-weight:500; background: var(--bg-2); color: var(--fg-1); border:1px solid var(--bd-1);">Zerados</span>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:7px;">
+                <div style="display:flex; align-items:center; gap:10px; background: var(--bg-1); border:1px solid var(--bd-1); border-left:3px solid var(--success); border-radius:10px; padding:10px;"><div style="flex:1;"><div style="font-size:12.5px; font-weight:600;">Camiseta Básica P</div><span style="font-size:10px; padding:1px 6px; border-radius:4px; background: var(--bg-3); color: var(--fg-2);">Vestuário</span></div><div style="text-align:right;"><div class="mono" style="font-size:19px; font-weight:700; color: var(--fg-0); line-height:1;">48</div><div style="font-size:9px; color: var(--fg-3);">mín 20</div></div></div>
+                <div style="display:flex; align-items:center; gap:10px; background: var(--bg-1); border:1px solid var(--bd-1); border-left:3px solid var(--warning); border-radius:10px; padding:10px;"><div style="flex:1;"><div style="font-size:12.5px; font-weight:600;">Tênis Runner 42</div><span style="font-size:10px; padding:1px 6px; border-radius:4px; background: var(--bg-3); color: var(--fg-2);">Calçados</span></div><div style="text-align:right;"><div class="mono" style="font-size:19px; font-weight:700; color: var(--warning); line-height:1;">6</div><div style="font-size:9px; color: var(--fg-3);">mín 10</div></div></div>
+                <div style="display:flex; align-items:center; gap:10px; background: var(--bg-1); border:1px solid var(--bd-1); border-left:3px solid var(--danger); border-radius:10px; padding:10px;"><div style="flex:1;"><div style="font-size:12.5px; font-weight:600;">Fone sem fio</div><span style="font-size:10px; padding:1px 6px; border-radius:4px; background: var(--bg-3); color: var(--fg-2);">Eletrônicos</span></div><div style="text-align:right;"><div class="mono" style="font-size:19px; font-weight:700; color: var(--danger); line-height:1;">0</div><div style="font-size:9px; color: var(--fg-3);">mín 5</div></div></div>
+                <div style="display:flex; align-items:center; gap:10px; background: var(--bg-1); border:1px solid var(--bd-1); border-left:3px solid var(--success); border-radius:10px; padding:10px;"><div style="flex:1;"><div style="font-size:12.5px; font-weight:600;">Carregador USB-C</div><span style="font-size:10px; padding:1px 6px; border-radius:4px; background: var(--bg-3); color: var(--fg-2);">Acessórios</span></div><div style="text-align:right;"><div class="mono" style="font-size:19px; font-weight:700; color: var(--fg-0); line-height:1;">130</div><div style="font-size:9px; color: var(--fg-3);">mín 40</div></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── Stats ─── -->
+    <section style="background: var(--bg-1); border-top: 1px solid var(--bd-1); border-bottom: 1px solid var(--bd-1); padding: 56px 0;">
+      <div class="container">
+        <div class="stats-band">
+          <div class="stat"><div class="stat-v">3</div><div class="stat-l">produtos integrados (CRM · PDV · Mobile)</div></div>
+          <div class="stat"><div class="stat-v">∞</div><div class="stat-l">empresas e unidades no Enterprise</div></div>
+          <div class="stat"><div class="stat-v">100%</div><div class="stat-l">em tempo real, web e celular</div></div>
+          <div class="stat"><div class="stat-v">30d</div><div class="stat-l">grátis, sem cartão de crédito</div></div>
+        </div>
+      </div>
+    </section>
+
     <!-- ─── Benefícios ─── -->
     <section id="beneficios" style="background: var(--bg-1); border-top: 1px solid var(--bd-1); border-bottom: 1px solid var(--bd-1);">
       <div class="container">
