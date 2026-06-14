@@ -354,8 +354,23 @@ section { padding: 88px 0; }
 .phones { display: flex; gap: 22px; justify-content: center; margin-top: 46px; }
 .phone { width: 248px; flex-shrink: 0; background: #000; border: 8px solid #16161b; border-radius: 38px; overflow: hidden; position: relative; box-shadow: 0 40px 80px -20px rgba(0,0,0,0.7); }
 .phone-notch { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 86px; height: 20px; background: #000; border-radius: 99px; z-index: 5; }
-.phone-screen { background: var(--bg-0); height: 500px; overflow: hidden; padding: 40px 13px 14px; }
+.phone-screen { background: var(--bg-0); height: 566px; overflow: hidden; display: flex; flex-direction: column; text-align: left; }
 .phones .phone:nth-child(2) { margin-top: 30px; }
+/* corpo rolável (clipa limpo) + barra de abas fixa, como no app real */
+.ph-body { flex: 1; overflow: hidden; padding: 40px 12px 6px; display: flex; flex-direction: column; gap: 10px; }
+.ph-head { display: flex; align-items: center; gap: 9px; }
+.ph-logo { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(135deg, var(--accent), #ea580c); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.ph-kpi { background: var(--bg-1); border: 1px solid var(--bd-1); border-radius: 12px; padding: 11px; }
+.ph-kpi .kl { font-size: 8px; color: var(--fg-2); text-transform: uppercase; letter-spacing: 0.04em; }
+.ph-kpi .ki { width: 21px; height: 21px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.ph-kpi .kv { font-family: var(--mono); font-size: 18px; font-weight: 700; margin-top: 6px; letter-spacing: -0.02em; line-height: 1; }
+.ph-kpi .ks { font-size: 8px; color: var(--fg-3); margin-top: 3px; }
+.ph-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ph-tab { flex-shrink: 0; height: 50px; border-top: 1px solid var(--bd-1); background: var(--bg-1); display: flex; }
+.ph-tab span { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--fg-3); font-size: 8px; }
+.ph-tab span.on { color: var(--accent); }
+.ph-srow { display: flex; align-items: center; gap: 10px; background: var(--bg-1); border: 1px solid var(--bd-1); border-radius: 11px; padding: 10px; }
+.ph-badge { font-size: 9.5px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: rgba(240,82,82,0.16); color: var(--danger); }
 
 /* stats band */
 .stats-band { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
