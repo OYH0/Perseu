@@ -4,8 +4,28 @@ import bcrypt from 'bcryptjs';
 import { conviteSchema, aceitarConviteSchema, validarSenhaForte } from '@churrascaria/shared';
 import { prisma } from '../../db/prisma.js';
 import type { JwtPayload } from '../../middleware/auth.js';
+import { enviarEmail, type EmailInput } from '../notify/notify.service.js';
 
 const HORAS_VALIDADE = 48;
+
+/** Template do e-mail de convite (#auditoria Fase 2). HTML responsivo simples. */
+function emailConvite(para: string, empresa: string, papel: string, link: string, horas: number): EmailInput {
+  const html = `<!doctype html><html><body style="margin:0;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#18181b">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 0"><tr><td align="center">
+    <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:12px;border:1px solid #e4e4e7">
+      <tr><td style="padding:32px 32px 8px">
+        <h1 style="margin:0;font-size:20px">Você foi convidado(a) para ${empresa}</h1>
+        <p style="margin:16px 0 0;font-size:14px;line-height:1.6;color:#3f3f46">Crie sua senha e acesse o sistema com o papel <strong>${papel}</strong>. Este convite expira em ${horas} horas.</p>
+      </td></tr>
+      <tr><td style="padding:24px 32px 32px">
+        <a href="${link}" style="display:inline-block;background:#18181b;color:#fff;text-decoration:none;padding:12px 24px;border-radius:8px;font-size:14px;font-weight:600">Aceitar convite</a>
+        <p style="margin:20px 0 0;font-size:12px;color:#71717a;word-break:break-all">Ou copie o link: ${link}</p>
+      </td></tr>
+    </table>
+  </td></tr></table></body></html>`;
+  const texto = `Você foi convidado(a) para ${empresa} (papel ${papel}). Aceite em: ${link} (expira em ${horas}h).`;
+  return { para, assunto: `Convite para acessar ${empresa}`, html, texto };
+}
 
 const conviteRoutes: FastifyPluginAsync = async (app) => {
   // POST /convites — admin/master cria convite
@@ -26,7 +46,7 @@ const conviteRoutes: FastifyPluginAsync = async (app) => {
     }
 
     // #66/ADR-014: limite de usuários CRM do plano do grupo (plano Base limita).
-    const empresaConvite = await prisma.empresa.findUnique({ where: { id: input.empresaId }, select: { grupoId: true } });
+    const empresaConvite = await prisma.empresa.findUnique({ where: { id: input.empresaId }, select: { grupoId: true, nome: true } });
     const { verificarLimite, LimitePlanoError } = await import('../plataforma/assinatura.service.js');
     try { await verificarLimite(empresaConvite?.grupoId, 'usuariosCrm'); }
     catch (e) { if (e instanceof LimitePlanoError) return reply.code(e.statusCode).send({ error: e.message, code: e.code }); throw e; }
@@ -47,8 +67,11 @@ const conviteRoutes: FastifyPluginAsync = async (app) => {
     });
 
     const link = `${process.env['FRONTEND_URL'] ?? 'http://localhost:5173'}/aceitar-convite?token=${token}`;
-    // TODO: enviar email real (Resend/Sendgrid). Em dev, logamos.
-    request.log.info(`📩 convite gerado para ${input.email}: ${link}`);
+
+    // #auditoria Fase 2: envia o convite por e-mail (Resend). No-op seguro sem credencial.
+    const empresaNome = empresaConvite?.nome ?? 'sua equipe';
+    const envio = await enviarEmail(emailConvite(input.email.toLowerCase(), empresaNome, input.papel, link, HORAS_VALIDADE));
+    request.log.info(`📩 convite para ${input.email} (${envio.enviado ? 'enviado' : `nao enviado: ${envio.motivo}`}): ${link}`);
 
     return reply.code(201).send({
       id: convite.id,
