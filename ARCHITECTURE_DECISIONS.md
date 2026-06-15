@@ -604,6 +604,13 @@ estoque, custo, financeiro, fornecedor e indicadores nascem dele.
   redigitação a partir do XML; custo e margem ficam corretos sozinhos.
 - UI **Compras** (Estoque → Compras): receber XML → conferência/vínculo por item →
   aprovar → vê pedido, contas a pagar e custos atualizados. Mesmo design system do CRM.
+- **Produto novo sem sair da tela**: quando o item não casa, a própria linha tem
+  **"+ Criar produto"** (`POST /compras/itens/:id/criar-produto` →
+  `criarProdutoEVincular`). Abre um modal **pré-preenchido pela NF-e** (nome, custo,
+  unidade, GTIN, código do fornecedor → SKU) + **"Onde armazenar?"** (tipos de estoque
+  do grupo). Salvou → produto criado (saldo 0; a entrada vem na aprovação) e **vinculado
+  na hora**, com aprendizado (a próxima nota reconhece sozinha). Por item: **vincular /
+  criar / ignorar** (ignorado = não controla estoque, entra só no financeiro pelo total).
 - **Fase 2 (atrás do seam, sem refazer arquitetura):** OCR por IA de PDF/foto, recepção
   por WhatsApp (`Compras@empresa`), e sugestão automática de compra (consumo médio ×
   cobertura de estoque × melhor preço no histórico).

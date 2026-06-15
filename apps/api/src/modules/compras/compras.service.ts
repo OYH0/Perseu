@@ -129,6 +129,56 @@ export async function revincularItem(
   });
 }
 
+/**
+ * Cria um produto NOVO a partir do item da nota e o VINCULA na hora (#68) — o
+ * conferente nunca sai da tela de Compras. O produto nasce com saldo 0; a entrada
+ * (quantidade) vem na aprovação, pela cascata. Aprende a descrição → produto.
+ */
+export async function criarProdutoEVincular(
+  itemId: string,
+  empresaId: string,
+  dados: {
+    nome: string; tipoEstoque: string; categoria: string; custoUnitario: number;
+    unidadeMedida?: string | null; quantidadeMinima?: number;
+    gtin?: string | null; sku?: string | null; marca?: string | null; precoVenda?: number | null;
+  },
+  quem: { id?: string | null; email?: string | null },
+) {
+  const item = await prisma.itemDocumentoCompra.findUnique({ where: { id: itemId }, include: { documento: true } });
+  if (!item || item.documento.empresaId !== empresaId) throw new CompraError(404, 'Item não encontrado.');
+  if (item.documento.status === 'lancado') throw new CompraError(400, 'Documento já lançado — não é possível alterar.', 'ja_lancado');
+
+  const produto = await prisma.itemEstoque.create({
+    data: {
+      empresaId,
+      tipoEstoque: dados.tipoEstoque,
+      nome: dados.nome.trim(),
+      categoria: dados.categoria.trim() || 'Geral',
+      unidadeMedida: dados.unidadeMedida ?? item.unidade ?? null,
+      gtin: dados.gtin ?? item.gtin ?? null,
+      sku: dados.sku ?? null,
+      marca: dados.marca ?? null,
+      ncm: null,
+      quantidadeAtual: 0,                 // a entrada vem na aprovação (cascata) — sem dupla contagem
+      quantidadeMinima: dados.quantidadeMinima ?? 0,
+      custoUnitario: dados.custoUnitario,
+      precoVenda: dados.precoVenda ?? null,
+      createdById: quem.id ?? null,
+    },
+  });
+
+  // Aprendizado: a próxima nota deste fornecedor com esta descrição reconhece sozinha.
+  await registrarAprendizado(empresaId, item.descricaoNota, produto.id, item.documento.fornecedorCnpj, item.codigoFornecedor);
+
+  const atualizado = await prisma.itemDocumentoCompra.update({
+    where: { id: itemId },
+    data: { produtoId: produto.id, produtoNomeSnapshot: produto.nome, statusVinculo: 'vinculado', confianca: 100 },
+  });
+
+  await publicarProdutosBestEffort([produto.id]); // novo produto vira catálogo no PDV
+  return atualizado;
+}
+
 interface Quem { id?: string | null; email?: string | null }
 
 /**

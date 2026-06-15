@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type Paginated } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
+import { useGrupo } from '../grupo/GrupoContext';
 import { Badge, Button, Card, Input, PageHeader, thStyle, tdStyle } from '../ui/primitives';
 import { Modal } from '../ui/Modal';
 import { Icons } from '../ui/icons';
@@ -16,6 +17,7 @@ interface DocLinha {
 interface ItemDoc {
   id: string; descricaoNota: string; quantidade: string; unidade: string | null;
   valorUnitario: string; valorTotal: string;
+  gtin: string | null; codigoFornecedor: string | null;
   produtoId: string | null; produtoNomeSnapshot: string | null;
   confianca: string | null; statusVinculo: string;
   produto: { id: string; nome: string; custoUnitario: string; quantidadeAtual: string } | null;
@@ -172,6 +174,7 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
 function DetalheDocumento({ documentoId, empresaId, onClose, onMudou }: { documentoId: string; empresaId: string; onClose: () => void; onMudou: () => void }) {
   const qc = useQueryClient();
   const [erro, setErro] = useState<string | null>(null);
+  const [criarPara, setCriarPara] = useState<ItemDoc | null>(null);
 
   const doc = useQuery({
     queryKey: ['compras', 'documento', documentoId],
@@ -244,20 +247,28 @@ function DetalheDocumento({ documentoId, empresaId, onClose, onMudou }: { docume
                       {lancado ? (
                         <span>{it.produtoNomeSnapshot ?? (it.statusVinculo === 'ignorado' ? '— (ignorado)' : '—')}</span>
                       ) : (
-                        <select
-                          value={it.produtoId ?? (it.statusVinculo === 'ignorado' ? '__ignorar__' : '')}
-                          onChange={(e) => {
-                            const v = e.target.value;
-                            if (v === '__ignorar__') vincular.mutate({ itemId: it.id, statusVinculo: 'ignorado' });
-                            else if (v) vincular.mutate({ itemId: it.id, produtoId: v });
-                            else vincular.mutate({ itemId: it.id, statusVinculo: 'pendente' });
-                          }}
-                          style={{ width: '100%', maxWidth: 280, padding: '6px 8px', borderRadius: 6, border: '1px solid var(--bd-1)', background: 'var(--bg-0)', color: 'var(--fg-0)', fontSize: 12.5 }}
-                        >
-                          <option value="">Selecione um produto…</option>
-                          <option value="__ignorar__">— Ignorar este item —</option>
-                          {(produtos.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
-                        </select>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 5, maxWidth: 300 }}>
+                          <select
+                            value={it.produtoId ?? (it.statusVinculo === 'ignorado' ? '__ignorar__' : '')}
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              if (v === '__ignorar__') vincular.mutate({ itemId: it.id, statusVinculo: 'ignorado' });
+                              else if (v) vincular.mutate({ itemId: it.id, produtoId: v });
+                              else vincular.mutate({ itemId: it.id, statusVinculo: 'pendente' });
+                            }}
+                            style={{ width: '100%', padding: '6px 8px', borderRadius: 6, border: '1px solid var(--bd-1)', background: 'var(--bg-0)', color: 'var(--fg-0)', fontSize: 12.5 }}
+                          >
+                            <option value="">Selecione um produto…</option>
+                            <option value="__ignorar__">⊘ Ignorar (não controlar estoque)</option>
+                            {(produtos.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                          </select>
+                          <button
+                            onClick={() => setCriarPara(it)}
+                            style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 5, background: 'transparent', border: 'none', color: 'var(--accent)', fontSize: 11.5, fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                          >
+                            <Icons.plus size={12} /> Criar produto
+                          </button>
+                        </div>
                       )}
                     </td>
                     <td style={{ ...tdStyle, textAlign: 'right' }}>
@@ -308,6 +319,114 @@ function DetalheDocumento({ documentoId, empresaId, onClose, onMudou }: { docume
           )}
         </div>
       )}
+
+      {criarPara && (
+        <CriarProdutoNF
+          item={criarPara}
+          empresaId={empresaId}
+          onClose={() => setCriarPara(null)}
+          onCriado={() => { setCriarPara(null); invalidar(); qc.invalidateQueries({ queryKey: ['compras', 'produtos-opt'] }); }}
+        />
+      )}
     </Modal>
+  );
+}
+
+/* ─── Modal: criar produto da nota (pré-preenchido) sem sair da tela ───────── */
+function CriarProdutoNF({ item, empresaId, onClose, onCriado }: { item: ItemDoc; empresaId: string; onClose: () => void; onCriado: () => void }) {
+  const { grupo } = useGrupo();
+  const tipos = (grupo?.tiposEstoque ?? []).filter((t) => t.ativo);
+  const [nome, setNome] = useState(item.descricaoNota);
+  const [tipoEstoque, setTipoEstoque] = useState(tipos[0]?.slug ?? '');
+  const [categoria, setCategoria] = useState('Geral');
+  const [unidade, setUnidade] = useState(item.unidade ?? 'UN');
+  const [custo, setCusto] = useState(String(Number(item.valorUnitario)));
+  const [minimo, setMinimo] = useState('0');
+  const [marca, setMarca] = useState('');
+  const [erro, setErro] = useState<string | null>(null);
+
+  const criar = useMutation({
+    mutationFn: async () =>
+      (await api.post(`/compras/itens/${item.id}/criar-produto`, {
+        empresaId,
+        nome: nome.trim(),
+        tipoEstoque,
+        categoria: categoria.trim() || 'Geral',
+        custoUnitario: Number(custo.replace(',', '.')) || 0,
+        unidadeMedida: unidade.trim() || null,
+        quantidadeMinima: Number(minimo.replace(',', '.')) || 0,
+        marca: marca.trim() || null,
+        gtin: item.gtin ?? null,
+        sku: item.codigoFornecedor ?? null,
+      })).data,
+    onSuccess: onCriado,
+    onError: (e: unknown) => setErro((e as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Não foi possível criar o produto.'),
+  });
+
+  const submeter = () => {
+    setErro(null);
+    if (nome.trim().length < 2) return setErro('Informe o nome do produto.');
+    if (!tipoEstoque) return setErro('Escolha onde o item será armazenado.');
+    criar.mutate();
+  };
+
+  return (
+    <Modal open onClose={onClose} title="Novo produto" subtitle="Dados já preenchidos pela nota — só confira e salve" width={460}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <Campo label="Nome"><Input value={nome} onChange={(e) => setNome(e.target.value)} style={{ width: '100%' }} /></Campo>
+
+        <Campo label="Onde esse item será armazenado?">
+          {tipos.length === 0 ? (
+            <div style={{ fontSize: 12, color: 'var(--danger)' }}>Nenhum tipo de estoque cadastrado no grupo.</div>
+          ) : (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {tipos.map((t) => (
+                <button
+                  key={t.slug}
+                  onClick={() => setTipoEstoque(t.slug)}
+                  style={{
+                    padding: '7px 12px', borderRadius: 8, fontSize: 12.5, cursor: 'pointer',
+                    border: `1px solid ${tipoEstoque === t.slug ? 'var(--accent)' : 'var(--bd-1)'}`,
+                    background: tipoEstoque === t.slug ? 'var(--accent-soft)' : 'var(--bg-0)',
+                    color: tipoEstoque === t.slug ? 'var(--accent)' : 'var(--fg-1)', fontWeight: tipoEstoque === t.slug ? 600 : 400,
+                  }}
+                >
+                  {t.nome}
+                </button>
+              ))}
+            </div>
+          )}
+        </Campo>
+
+        <div style={{ display: 'flex', gap: 10 }}>
+          <Campo label="Categoria" style={{ flex: 1 }}><Input value={categoria} onChange={(e) => setCategoria(e.target.value)} style={{ width: '100%' }} /></Campo>
+          <Campo label="Unidade" style={{ width: 90 }}><Input value={unidade} onChange={(e) => setUnidade(e.target.value)} style={{ width: '100%' }} /></Campo>
+        </div>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <Campo label="Custo unitário (R$)" style={{ flex: 1 }}><Input inputMode="decimal" value={custo} onChange={(e) => setCusto(e.target.value)} style={{ width: '100%' }} /></Campo>
+          <Campo label="Estoque mínimo" style={{ flex: 1 }}><Input inputMode="decimal" value={minimo} onChange={(e) => setMinimo(e.target.value)} style={{ width: '100%' }} /></Campo>
+        </div>
+        <Campo label="Marca (opcional)"><Input value={marca} onChange={(e) => setMarca(e.target.value)} placeholder="—" style={{ width: '100%' }} /></Campo>
+
+        {item.gtin && <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>Código de barras da nota: <span className="mono">{item.gtin}</span> (será gravado no produto)</div>}
+        {erro && <div style={{ background: 'var(--danger-soft)', color: 'var(--danger)', padding: '8px 10px', borderRadius: 7, fontSize: 12 }}>{erro}</div>}
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <Button onClick={onClose}>Cancelar</Button>
+          <Button variant="primary" icon={<Icons.check size={13} />} disabled={criar.isPending} onClick={submeter}>
+            {criar.isPending ? 'Criando…' : 'Criar e vincular'}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function Campo({ label, children, style }: { label: string; children: React.ReactNode; style?: React.CSSProperties }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 5, ...style }}>
+      <label style={{ fontSize: 11, color: 'var(--fg-3)', fontWeight: 600 }}>{label}</label>
+      {children}
+    </div>
   );
 }

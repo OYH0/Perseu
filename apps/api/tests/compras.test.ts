@@ -180,6 +180,49 @@ describe('#68 Compras como motor', () => {
     expect(doc.itens[0].statusVinculo).toBe('vinculado'); // casou por nome, sem nada de "carnes"
   });
 
+  it('cria produto inline a partir do item da nota e vincula na hora', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const empresaId = await empresaAtiva(token);
+    const app = await getApp();
+    // nota com item que NAO existe no estoque
+    const xml = `<?xml version="1.0"?><nfeProc xmlns="http://x"><NFe><infNFe Id="NFe${'9'.repeat(44)}">
+      <ide><nNF>3030</nNF><serie>1</serie><dhEmi>2026-06-13T10:00:00-03:00</dhEmi></ide>
+      <emit><CNPJ>33333333000133</CNPJ><xNome>Distribuidora Aguas</xNome></emit>
+      <det><prod><cProd>AG1</cProd><cEAN>7891111000111</cEAN><xProd>AGUA MINERAL 500ML</xProd><uCom>UN</uCom><qCom>100</qCom><vUnCom>1.00</vUnCom><vProd>100.00</vProd></prod></det>
+      <total><ICMSTot><vNF>100.00</vNF></ICMSTot></total></infNFe></NFe></nfeProc>`;
+    const doc = (await app.inject({ method: 'POST', url: '/compras/documentos/xml', headers: { authorization: `Bearer ${token}` }, payload: { xml } })).json();
+    const item = doc.itens[0];
+    expect(item.statusVinculo).not.toBe('vinculado'); // sem produto, fica pendente
+
+    // cria o produto inline (pre-preenchido com a nota) e vincula
+    const r = await app.inject({
+      method: 'POST', url: `/compras/itens/${item.id}/criar-produto`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { nome: 'Água Mineral 500ml', tipoEstoque: 'bebidas', categoria: 'Bebidas', custoUnitario: 1.0, unidadeMedida: 'UN' },
+    });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().statusVinculo).toBe('vinculado');
+
+    // o produto nasceu com saldo 0 (a entrada vem na aprovacao)
+    const prod = await getPrisma().itemEstoque.findFirst({ where: { empresaId, nome: 'Água Mineral 500ml' } });
+    expect(prod).not.toBeNull();
+    expect(Number(prod!.quantidadeAtual)).toBe(0);
+    expect(prod!.gtin).toBe('7891111000111'); // herdou o GTIN da nota
+
+    // aprovar -> cascata entra 100 un no produto recem-criado
+    const aprovado = (await app.inject({ method: 'POST', url: `/compras/documentos/${doc.id}/aprovar`, headers: { authorization: `Bearer ${token}` } })).json();
+    expect(aprovado.status).toBe('lancado');
+    const prodDepois = await getPrisma().itemEstoque.findFirst({ where: { id: prod!.id } });
+    expect(Number(prodDepois!.quantidadeAtual)).toBe(100);
+
+    // 2a nota com a MESMA descricao -> reconhece sozinha (aprendizado)
+    const xml2 = xml.replace('3030', '3031').replace('9'.repeat(44), '8'.repeat(44));
+    const doc2 = (await app.inject({ method: 'POST', url: '/compras/documentos/xml', headers: { authorization: `Bearer ${token}` }, payload: { xml: xml2 } })).json();
+    expect(doc2.itens[0].statusVinculo).toBe('vinculado');
+    expect(doc2.itens[0].produtoId).toBe(prod!.id);
+  });
+
   it('historico do fornecedor agrega total, ultima compra e produtos', async () => {
     const seed = await seedSimples();
     const token = await login(seed.master.email, seed.master.senha);

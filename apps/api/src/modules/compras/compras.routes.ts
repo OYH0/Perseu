@@ -9,7 +9,7 @@ import { prisma } from '../../db/prisma.js';
 import { extrairDeXml, ExtracaoError, type ExtracaoDocumento } from './extrator.js';
 import {
   criarDocumento, listarDocumentos, obterDocumento, revincularItem,
-  aprovarDocumento, historicoFornecedor, CompraError,
+  aprovarDocumento, historicoFornecedor, criarProdutoEVincular, CompraError,
 } from './compras.service.js';
 
 /**
@@ -52,6 +52,18 @@ const manualSchema = z.object({
 const revincularSchema = z.object({
   produtoId: z.string().uuid().optional().nullable(),
   statusVinculo: z.enum(['vinculado', 'ignorado', 'novo', 'pendente']).optional(),
+});
+const criarProdutoSchema = z.object({
+  nome: z.string().min(1).max(200),
+  tipoEstoque: z.string().min(1).max(60),
+  categoria: z.string().min(1).max(60),
+  custoUnitario: z.number().min(0),
+  unidadeMedida: z.string().max(10).optional().nullable(),
+  quantidadeMinima: z.number().min(0).optional(),
+  marca: z.string().max(80).optional().nullable(),
+  gtin: z.string().max(14).optional().nullable(),
+  sku: z.string().max(60).optional().nullable(),
+  precoVenda: z.number().min(0).optional().nullable(),
 });
 
 const SEM_EMPRESA = 'Usuário sem empresa ativa.';
@@ -131,6 +143,17 @@ const comprasRoutes: FastifyPluginAsync = async (app) => {
     const { id } = request.params as { id: string };
     const input = revincularSchema.parse(request.body);
     try { return reply.send(await revincularItem(id, empresaId, input)); }
+    catch (e) { return tratar(e, reply); }
+  });
+
+  // POST /compras/itens/:id/criar-produto — cria o produto da nota e vincula na hora.
+  app.post('/itens/:id/criar-produto', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const user = request.user as JwtPayload;
+    const empresaId = resolverEmpresa(user, request);
+    if (!empresaId) return reply.code(400).send({ error: SEM_EMPRESA });
+    const { id } = request.params as { id: string };
+    const input = criarProdutoSchema.parse(request.body);
+    try { return reply.send(await criarProdutoEVincular(id, empresaId, input, { id: user.sub, email: user.email })); }
     catch (e) { return tratar(e, reply); }
   });
 
