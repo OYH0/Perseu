@@ -1,5 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { loginSchema, alterarSenhaSchema, perfilSchema } from '@churrascaria/shared';
+import { loginSchema, alterarSenhaSchema, perfilSchema, validarSenhaForte } from '@churrascaria/shared';
+import { enfileirarEmail } from '../notify/email.queue.js';
+import type { EmailInput } from '../notify/notify.service.js';
 import {
   autenticarUsuario,
   verificarTotp,
@@ -16,6 +18,27 @@ import { registrarAuditoria } from '../audit/audit.service.js';
 
 // Rate limit estrito p/ rotas de credencial (#63). Frouxo em testes (suíte loga muito).
 const LIMITE_CREDENCIAL = { rateLimit: { max: process.env['NODE_ENV'] === 'test' ? 1000 : 5, timeWindow: '1 minute' } };
+
+const HORAS_RESET = 1;
+
+/** Template do e-mail de recuperação de senha (#auditoria Fase 2). */
+function emailResetSenha(para: string, nome: string, link: string): EmailInput {
+  const html = `<!doctype html><html><body style="margin:0;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#18181b">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 0"><tr><td align="center">
+    <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:12px;border:1px solid #e4e4e7">
+      <tr><td style="padding:32px 32px 8px">
+        <h1 style="margin:0;font-size:20px">Recuperação de senha</h1>
+        <p style="margin:16px 0 0;font-size:14px;line-height:1.6;color:#3f3f46">Olá, ${nome}. Recebemos um pedido para redefinir sua senha. O link expira em ${HORAS_RESET} hora. Se não foi você, ignore este e-mail.</p>
+      </td></tr>
+      <tr><td style="padding:24px 32px 32px">
+        <a href="${link}" style="display:inline-block;background:#18181b;color:#fff;text-decoration:none;padding:12px 24px;border-radius:8px;font-size:14px;font-weight:600">Redefinir senha</a>
+        <p style="margin:20px 0 0;font-size:12px;color:#71717a;word-break:break-all">Ou copie o link: ${link}</p>
+      </td></tr>
+    </table>
+  </td></tr></table></body></html>`;
+  const texto = `Recuperação de senha. Redefina em: ${link} (expira em ${HORAS_RESET}h). Se não foi você, ignore.`;
+  return { para, assunto: 'Recuperação de senha', html, texto };
+}
 
 const authRoutes: FastifyPluginAsync = async (app) => {
   // POST /auth/login
@@ -192,6 +215,64 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     await registrarAuditoria({
       req: request, acao: 'update', modulo: 'auth', entidadeId: usuario.id,
       descricao: `Troca de senha inicial concluída (${usuario.email})`,
+      usuarioOverride: { id: usuario.id, email: usuario.email },
+    });
+    return reply.send({ ok: true });
+  });
+
+  // POST /auth/esqueci-senha — solicita recuperação (#auditoria Fase 2).
+  // Resposta SEMPRE 200 (anti-enumeração): não revela se o e-mail existe.
+  app.post('/esqueci-senha', { config: LIMITE_CREDENCIAL }, async (request, reply) => {
+    const { email } = (request.body ?? {}) as { email?: string };
+    const emailNorm = (email ?? '').trim().toLowerCase();
+    if (emailNorm) {
+      const usuario = await prisma.usuario.findUnique({ where: { email: emailNorm } });
+      if (usuario) {
+        const { randomBytes, createHash } = await import('node:crypto');
+        const tokenRaw = randomBytes(32).toString('hex');
+        const tokenHash = createHash('sha256').update(tokenRaw).digest('hex');
+        await prisma.usuario.update({
+          where: { id: usuario.id },
+          data: { resetToken: tokenHash, resetTokenExpires: new Date(Date.now() + HORAS_RESET * 60 * 60 * 1000) },
+        });
+        const link = `${process.env['FRONTEND_URL'] ?? 'http://localhost:5173'}/redefinir-senha?token=${tokenRaw}`;
+        await enfileirarEmail(emailResetSenha(usuario.email, usuario.nome, link));
+        request.log.info(`🔑 reset de senha solicitado para ${usuario.email}`);
+      }
+    }
+    return reply.send({ ok: true, mensagem: 'Se o e-mail existir, enviaremos as instruções de recuperação.' });
+  });
+
+  // POST /auth/redefinir-senha — conclui a recuperação com o token do e-mail.
+  app.post('/redefinir-senha', { config: LIMITE_CREDENCIAL }, async (request, reply) => {
+    const { token, novaSenha } = (request.body ?? {}) as { token?: string; novaSenha?: string };
+    if (!token || !novaSenha) return reply.code(400).send({ error: 'Dados incompletos.' });
+
+    const check = validarSenhaForte(novaSenha);
+    if (!check.valida) return reply.code(400).send({ error: check.erros[0] });
+
+    const { createHash } = await import('node:crypto');
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const usuario = await prisma.usuario.findFirst({
+      where: { resetToken: tokenHash, resetTokenExpires: { gt: new Date() } },
+    });
+    if (!usuario) return reply.code(400).send({ error: 'Link inválido ou expirado. Solicite um novo.' });
+
+    await prisma.usuario.update({
+      where: { id: usuario.id },
+      data: {
+        senhaHash: await hashSenha(novaSenha),
+        resetToken: null,
+        resetTokenExpires: null,
+        forcarTrocaSenha: false,
+        tentativasFalhas: 0,
+        bloqueadoAte: null,
+      },
+    });
+    await prisma.sessao.deleteMany({ where: { usuarioId: usuario.id } }); // mata sessões antigas
+    await registrarAuditoria({
+      req: request, acao: 'update', modulo: 'auth', entidadeId: usuario.id,
+      descricao: `Senha redefinida via recuperação (${usuario.email})`,
       usuarioOverride: { id: usuario.id, email: usuario.email },
     });
     return reply.send({ ok: true });

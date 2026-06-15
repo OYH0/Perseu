@@ -4,7 +4,8 @@ import bcrypt from 'bcryptjs';
 import { conviteSchema, aceitarConviteSchema, validarSenhaForte } from '@churrascaria/shared';
 import { prisma } from '../../db/prisma.js';
 import type { JwtPayload } from '../../middleware/auth.js';
-import { enviarEmail, type EmailInput } from '../notify/notify.service.js';
+import { type EmailInput } from '../notify/notify.service.js';
+import { enfileirarEmail } from '../notify/email.queue.js';
 
 const HORAS_VALIDADE = 48;
 
@@ -68,10 +69,10 @@ const conviteRoutes: FastifyPluginAsync = async (app) => {
 
     const link = `${process.env['FRONTEND_URL'] ?? 'http://localhost:5173'}/aceitar-convite?token=${token}`;
 
-    // #auditoria Fase 2: envia o convite por e-mail (Resend). No-op seguro sem credencial.
+    // #auditoria Fase 2: enfileira o convite por e-mail (fila com retry; Resend no-op sem credencial).
     const empresaNome = empresaConvite?.nome ?? 'sua equipe';
-    const envio = await enviarEmail(emailConvite(input.email.toLowerCase(), empresaNome, input.papel, link, HORAS_VALIDADE));
-    request.log.info(`📩 convite para ${input.email} (${envio.enviado ? 'enviado' : `nao enviado: ${envio.motivo}`}): ${link}`);
+    await enfileirarEmail(emailConvite(input.email.toLowerCase(), empresaNome, input.papel, link, HORAS_VALIDADE));
+    request.log.info(`📩 convite enfileirado para ${input.email}: ${link}`);
 
     return reply.code(201).send({
       id: convite.id,

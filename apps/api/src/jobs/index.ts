@@ -2,6 +2,7 @@ import type { Worker } from 'bullmq';
 import { startAlertasWorker, agendarAlertas, alertasQueue } from './alertas.worker.js';
 import { startInadimplenciaWorker, agendarInadimplencia, inadimplenciaQueue } from './inadimplencia.worker.js';
 import { startRecorrenciasWorker, agendarRecorrencias, recorrenciasQueue } from './recorrencias.worker.js';
+import { startEmailWorker, emailsQueue } from './email.worker.js';
 import { startConsumidorPdv } from '../eventos/consumer.js';
 
 /**
@@ -32,8 +33,9 @@ export async function iniciarJobs(log?: { info: (msg: string) => void; error: (m
     const alertas = startAlertasWorker();
     const inadimplencia = startInadimplenciaWorker();
     const recorrencias = startRecorrenciasWorker();
+    const emails = startEmailWorker(); // e-mails transacionais com retry (#auditoria Fase 2)
     const eventosPdv = startConsumidorPdv(); // consome vendas/caixa do PDV
-    workers = [alertas, inadimplencia, recorrencias, eventosPdv];
+    workers = [alertas, inadimplencia, recorrencias, emails, eventosPdv];
 
     // Agenda os jobs repetidos (idempotente: jobId fixo evita duplicação)
     await agendarAlertas();
@@ -41,9 +43,9 @@ export async function iniciarJobs(log?: { info: (msg: string) => void; error: (m
     await agendarRecorrencias();
 
     status.iniciado = true;
-    status.workers = ['alertas', 'inadimplencia', 'recorrencias', 'eventos-pdv'];
+    status.workers = ['alertas', 'inadimplencia', 'recorrencias', 'emails', 'eventos-pdv'];
     status.iniciadoEm = new Date().toISOString();
-    info('[jobs] workers iniciados: alertas+reposição+notificações (horário; resumo diário 00:30), inadimplencia (00:30), recorrencias (01:00)');
+    info('[jobs] workers iniciados: alertas+reposição+notificações (horário; resumo diário 00:30), inadimplencia (00:30), recorrencias (01:00), e-mail (fila com retry)');
   } catch (e) {
     error(`[jobs] falha ao iniciar workers: ${(e as Error).message}`);
     // Não derruba a API se o Redis estiver indisponível — endpoints seguem funcionando.
@@ -56,6 +58,7 @@ export async function encerrarJobs(): Promise<void> {
     alertasQueue.close(),
     inadimplenciaQueue.close(),
     recorrenciasQueue.close(),
+    emailsQueue.close(),
   ]);
   workers = [];
   status.iniciado = false;
