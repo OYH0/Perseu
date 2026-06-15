@@ -617,6 +617,8 @@ model Cliente {
   // Fidelidade (zerado por padrão; lógica de pontos/cashback é evolução futura).
   pontos      Int      @default(0)
   cashback    Decimal  @default(0) @db.Decimal(12, 2)
+  // Vale-crédito acumulado (devoluções com reembolso em crédito; usável em vendas futuras).
+  saldoCredito Decimal @default(0) @db.Decimal(12, 2)
   nivel       String   @default("bronze") // bronze | prata | ouro
   progressoNivel Int   @default(0) // pontos rumo ao próximo nível (fase 2)
   // Métricas pré-calculadas (atualizadas em venda.realizada/cancelada).

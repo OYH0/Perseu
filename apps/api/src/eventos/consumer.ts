@@ -3,6 +3,7 @@ import { Worker, Queue } from 'bullmq';
 import { FILA_PDV_PARA_CRM, FILA_DLQ, type Evento } from '@churrascaria/contracts';
 import { aplicarVendaRealizada } from './aplicar-venda.js';
 import { aplicarVendaCancelada } from './aplicar-venda-cancelada.js';
+import { aplicarVendaDevolvida } from './aplicar-venda-devolvida.js';
 import { aplicarClienteCriado } from './aplicar-cliente.js';
 
 const connection = {
@@ -24,6 +25,9 @@ export function startConsumidorPdv(): Worker {
           break;
         case 'venda.cancelada':
           await aplicarVendaCancelada(ev);
+          break;
+        case 'venda.devolvida':
+          await aplicarVendaDevolvida(ev);
           break;
         case 'caixa.aberto':
         case 'caixa.fechado':
