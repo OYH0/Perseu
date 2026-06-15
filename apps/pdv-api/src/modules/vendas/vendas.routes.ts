@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { registrarVenda, cancelarVenda, VendaError } from './vendas.service.js';
+import { registrarVenda, cancelarVenda, registrarDevolucao, VendaError } from './vendas.service.js';
 import { prisma } from '../../db/prisma.js';
 import { autorizadoNaEmpresa, verificarAprovacao, pode } from '../../auth/auth.js';
 import { gerarCupomPosVenda, reimprimir } from '../impressao/print.service.js';
@@ -117,6 +117,40 @@ const vendasRoutes: FastifyPluginAsync = async (app) => {
     }
     try {
       return reply.send(await cancelarVenda(id, { operador: op.nome, operadorId: op.sub, motivo: body.data.motivo, aprovadoPor }));
+    } catch (e) {
+      if (e instanceof VendaError) return reply.code(e.statusCode).send({ error: e.message, code: e.code });
+      throw e;
+    }
+  });
+
+  // Devolver venda (parcial/total) — exige permissão pdv.devolver_venda ou token de
+  // supervisor (acao 'devolver_venda'). Sem itens ⇒ devolução total do restante.
+  app.post('/:id/devolver', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const body = z.object({
+      motivo: z.string().min(3, 'Motivo obrigatório'),
+      formaReembolso: z.enum(['dinheiro', 'vale_credito', 'estorno']),
+      itens: z.array(z.object({ itemVendaId: z.string().uuid(), quantidade: z.number().positive() })).optional(),
+      aprovacaoSupervisor: z.string().optional(),
+    }).safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ error: body.error.issues[0]?.message ?? 'Dados inválidos.' });
+
+    const venda = await prisma.venda.findUnique({ where: { id }, select: { empresaId: true } });
+    if (!venda) return reply.code(404).send({ error: 'Venda não encontrada.' });
+    if (!autorizadoNaEmpresa(request, venda.empresaId)) return reply.code(403).send({ error: 'Loja não autorizada.' });
+
+    const op = request.user;
+    let aprovadoPor: { id: string; nome: string } | null = null;
+    if (!pode(request, 'pdv.devolver_venda')) {
+      const ap = body.data.aprovacaoSupervisor ? verificarAprovacao(app, body.data.aprovacaoSupervisor, 'devolver_venda', venda.empresaId) : null;
+      if (!ap) return reply.code(403).send({ error: 'Devolução exige autorização de supervisor.', code: 'supervisor_requerido' });
+      aprovadoPor = { id: ap.supervisorId, nome: ap.supervisorNome };
+    }
+    try {
+      return reply.send(await registrarDevolucao(id, {
+        operador: op.nome, operadorId: op.sub, motivo: body.data.motivo,
+        formaReembolso: body.data.formaReembolso, itens: body.data.itens, aprovadoPor,
+      }));
     } catch (e) {
       if (e instanceof VendaError) return reply.code(e.statusCode).send({ error: e.message, code: e.code });
       throw e;

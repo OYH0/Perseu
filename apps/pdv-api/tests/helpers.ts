@@ -29,6 +29,8 @@ export async function resetDb() {
   await p.eventoOutbox.deleteMany();
   await p.cupom.deleteMany();
   await p.impressora.deleteMany();
+  await p.itemDevolucao.deleteMany();
+  await p.devolucaoVenda.deleteMany();
   await p.itemVenda.deleteMany();
   await p.venda.deleteMany();
   await p.logCaixa.deleteMany();

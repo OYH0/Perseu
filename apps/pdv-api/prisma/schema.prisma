@@ -145,7 +145,7 @@ model Venda {
   total          Decimal  @db.Decimal(12, 2)
   formaPagamento String
   pago           Boolean  @default(true)
-  status         String   @default("concluida") // concluida | cancelada
+  status         String   @default("concluida") // concluida | cancelada | parcialmente_devolvida | devolvida
   // Auditoria de autorização (ex.: desconto acima do limite liberado por supervisor).
   supervisorId   String?
   supervisorNome String?
@@ -159,8 +159,9 @@ model Venda {
   // Offline-first: a venda existe localmente mesmo sem CRM; sincroniza depois.
   sincronizadaEm DateTime?
 
-  itens  ItemVenda[]
-  caixa  Caixa?      @relation(fields: [caixaId], references: [id])
+  itens      ItemVenda[]
+  devolucoes DevolucaoVenda[]
+  caixa      Caixa?      @relation(fields: [caixaId], references: [id])
 
   @@index([empresaId, status])
   @@index([caixaId])
@@ -172,12 +173,55 @@ model ItemVenda {
   produtoId     String
   produtoNome   String
   quantidade    Decimal @db.Decimal(12, 3)
+  // Quantidade já devolvida deste item (devoluções parciais acumulam aqui).
+  quantidadeDevolvida Decimal @db.Decimal(12, 3) @default(0)
   precoUnitario Decimal @db.Decimal(12, 2)
   subtotal      Decimal @db.Decimal(12, 2)
 
   venda Venda @relation(fields: [vendaId], references: [id], onDelete: Cascade)
 
   @@index([vendaId])
+}
+
+// Devolução (parcial/total) de uma venda. A venda nunca é apagada — a devolução é
+// um registro próprio com trilha. Reembolso: dinheiro (sangria no caixa),
+// vale_credito (crédito ao cliente, aplicado no CRM) ou estorno (cartão/pix).
+model DevolucaoVenda {
+  id             String   @id @default(uuid())
+  vendaId        String
+  empresaId      String
+  caixaId        String?
+  clienteId      String?
+  tipo           String   // parcial | total
+  total          Decimal  @db.Decimal(12, 2)
+  formaReembolso String   // dinheiro | vale_credito | estorno
+  motivo         String
+  operador       String
+  operadorId     String?
+  supervisorId   String?
+  supervisorNome String?
+  criadaEm       DateTime @default(now())
+
+  venda Venda           @relation(fields: [vendaId], references: [id], onDelete: Cascade)
+  itens ItemDevolucao[]
+
+  @@index([vendaId])
+  @@index([empresaId, criadaEm])
+}
+
+model ItemDevolucao {
+  id            String  @id @default(uuid())
+  devolucaoId   String
+  itemVendaId   String
+  produtoId     String
+  produtoNome   String
+  quantidade    Decimal @db.Decimal(12, 3)
+  precoUnitario Decimal @db.Decimal(12, 2)
+  subtotal      Decimal @db.Decimal(12, 2)
+
+  devolucao DevolucaoVenda @relation(fields: [devolucaoId], references: [id], onDelete: Cascade)
+
+  @@index([devolucaoId])
 }
 
 // ─── IMPRESSÃO ───────────────────────────────────────────────────────────────

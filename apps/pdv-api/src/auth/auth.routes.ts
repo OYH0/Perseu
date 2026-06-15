@@ -10,7 +10,7 @@ const supervisorSchema = z.object({
   codigo: z.string().min(1),
   pin: z.string().min(1),
   empresaId: z.string().uuid(),
-  acao: z.enum(['desconto', 'cancelar_venda', 'reabrir_caixa', 'fechar_caixa']).default('desconto'),
+  acao: z.enum(['desconto', 'cancelar_venda', 'devolver_venda', 'reabrir_caixa', 'fechar_caixa']).default('desconto'),
 });
 
 const authRoutes: FastifyPluginAsync = async (app) => {

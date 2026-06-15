@@ -17,6 +17,7 @@ export const PERMISSOES = [
   'pdv.fechar_caixa',
   'pdv.aplicar_desconto',      // desconto acima do limite
   'pdv.cancelar_venda',
+  'pdv.devolver_venda',
   'pdv.reabrir_caixa',
   'pdv.diferenca_caixa',       // autorizar diferença grande no fechamento
   'pdv.configurar_impressora',
@@ -38,7 +39,7 @@ export type Papel = (typeof PAPEIS)[number];
 // Permissões PRÓPRIAS de cada papel (sem herança; a herança é montada abaixo).
 const PROPRIAS: Record<Exclude<Papel, 'master'>, Permissao[]> = {
   operador: ['pdv.vender', 'pdv.imprimir', 'pdv.reimprimir', 'pdv.sangria_suprimento', 'pdv.cadastrar_cliente', 'pdv.fechar_caixa'],
-  supervisor: ['pdv.aplicar_desconto', 'pdv.cancelar_venda', 'pdv.reabrir_caixa', 'pdv.diferenca_caixa', 'pdv.configurar_impressora'],
+  supervisor: ['pdv.aplicar_desconto', 'pdv.cancelar_venda', 'pdv.devolver_venda', 'pdv.reabrir_caixa', 'pdv.diferenca_caixa', 'pdv.configurar_impressora'],
   gerente: ['pdv.ver_relatorios', 'crm.produtos.visualizar', 'crm.financeiro.visualizar', 'crm.usuarios.visualizar'],
   administrador: ['crm.produtos.editar', 'crm.financeiro.editar', 'crm.usuarios.editar'],
 };
@@ -66,6 +67,7 @@ export function temPermissao(papel: Papel | string | null | undefined, permissao
 export const ACAO_PERMISSAO: Record<string, Permissao> = {
   desconto: 'pdv.aplicar_desconto',
   cancelar_venda: 'pdv.cancelar_venda',
+  devolver_venda: 'pdv.devolver_venda',
   reabrir_caixa: 'pdv.reabrir_caixa',
   fechar_caixa: 'pdv.diferenca_caixa',
 };

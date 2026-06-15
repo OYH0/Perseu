@@ -5,7 +5,7 @@
  */
 import { prisma } from '../../db/prisma.js';
 import { enfileirar, drenarOutbox } from '../../eventos/outbox.js';
-import type { VendaRealizada } from '@churrascaria/contracts';
+import type { VendaRealizada, VendaDevolvida } from '@churrascaria/contracts';
 
 export class VendaError extends Error {
   constructor(public statusCode: number, message: string, public code?: string) { super(message); }
@@ -154,4 +154,91 @@ export async function cancelarVenda(vendaId: string, input: CancelarVendaInput) 
 
   void drenarOutbox().catch(() => undefined);
   return { vendaId, status: 'cancelada' as const };
+}
+
+export interface DevolucaoInput {
+  operador: string;
+  operadorId?: string | null;
+  motivo: string;
+  formaReembolso: 'dinheiro' | 'vale_credito' | 'estorno';
+  // Itens a devolver; ausente/vazio ⇒ devolve TODO o restante (devolução total).
+  itens?: { itemVendaId: string; quantidade: number }[];
+  aprovadoPor?: { id: string; nome: string } | null;
+}
+
+/**
+ * Devolução parcial/total de uma venda (offline-first). Acumula a quantidade
+ * devolvida por item (impede devolver mais que o vendido), restaura o estoque na
+ * réplica, baixa o caixa se o reembolso for em dinheiro e enfileira venda.devolvida
+ * para o CRM estornar financeiro/estoque e creditar vale. A venda nunca é apagada.
+ */
+export async function registrarDevolucao(vendaId: string, input: DevolucaoInput) {
+  if (!input.motivo || input.motivo.trim().length < 3) throw new VendaError(400, 'Informe o motivo da devolução (mín. 3 caracteres).');
+  if (!['dinheiro', 'vale_credito', 'estorno'].includes(input.formaReembolso)) throw new VendaError(400, 'Forma de reembolso inválida.');
+
+  const venda = await prisma.venda.findUnique({ where: { id: vendaId }, include: { itens: true } });
+  if (!venda) throw new VendaError(404, 'Venda não encontrada.');
+  if (venda.status === 'cancelada') throw new VendaError(409, 'Venda cancelada não pode ser devolvida.');
+  if (venda.status === 'devolvida') throw new VendaError(409, 'Venda já totalmente devolvida.');
+
+  const restante = new Map(venda.itens.map((it) => [it.id, num(it.quantidade) - num(it.quantidadeDevolvida)]));
+
+  let linhas: { item: (typeof venda.itens)[number]; quantidade: number }[];
+  if (input.itens && input.itens.length > 0) {
+    linhas = input.itens.map((req) => {
+      const item = venda.itens.find((it) => it.id === req.itemVendaId);
+      if (!item) throw new VendaError(404, `Item ${req.itemVendaId} não pertence à venda.`);
+      const rest = restante.get(item.id) ?? 0;
+      if (req.quantidade <= 0) throw new VendaError(400, `Quantidade inválida para "${item.produtoNome}".`);
+      if (req.quantidade > rest + 1e-9) throw new VendaError(400, `Devolução de "${item.produtoNome}" excede o disponível (${rest}).`);
+      return { item, quantidade: req.quantidade };
+    });
+  } else {
+    linhas = venda.itens.filter((it) => (restante.get(it.id) ?? 0) > 1e-9).map((it) => ({ item: it, quantidade: restante.get(it.id) ?? 0 }));
+  }
+  if (linhas.length === 0) throw new VendaError(400, 'Nada a devolver nesta venda.');
+
+  const total = r2(linhas.reduce((s, l) => s + l.quantidade * num(l.item.precoUnitario), 0));
+
+  // Total se, após esta devolução, todo item ficar 100% devolvido.
+  const devolvidoApos = new Map(venda.itens.map((it) => [it.id, num(it.quantidadeDevolvida)]));
+  for (const l of linhas) devolvidoApos.set(l.item.id, (devolvidoApos.get(l.item.id) ?? 0) + l.quantidade);
+  const ehTotal = venda.itens.every((it) => (devolvidoApos.get(it.id) ?? 0) >= num(it.quantidade) - 1e-9);
+  const tipo: 'parcial' | 'total' = ehTotal ? 'total' : 'parcial';
+
+  const devolucao = await prisma.$transaction(async (trx) => {
+    const dev = await trx.devolucaoVenda.create({
+      data: {
+        vendaId: venda.id, empresaId: venda.empresaId, caixaId: venda.caixaId, clienteId: venda.clienteId,
+        tipo, total, formaReembolso: input.formaReembolso, motivo: input.motivo.trim(),
+        operador: input.operador, operadorId: input.operadorId ?? null,
+        supervisorId: input.aprovadoPor?.id ?? null, supervisorNome: input.aprovadoPor?.nome ?? null,
+        itens: { create: linhas.map((l) => ({ itemVendaId: l.item.id, produtoId: l.item.produtoId, produtoNome: l.item.produtoNome, quantidade: l.quantidade, precoUnitario: num(l.item.precoUnitario), subtotal: r2(l.quantidade * num(l.item.precoUnitario)) })) },
+      },
+    });
+
+    for (const l of linhas) {
+      await trx.itemVenda.update({ where: { id: l.item.id }, data: { quantidadeDevolvida: { increment: l.quantidade } } });
+      await trx.produtoPdv.updateMany({ where: { id: l.item.produtoId }, data: { estoqueDisponivel: { increment: l.quantidade } } });
+    }
+
+    await trx.venda.update({ where: { id: venda.id }, data: { status: ehTotal ? 'devolvida' : 'parcialmente_devolvida' } });
+
+    // Reembolso em dinheiro sai do caixa (sangria) — só se houver caixa vinculado.
+    if (input.formaReembolso === 'dinheiro' && venda.caixaId) {
+      await trx.movimentoCaixa.create({ data: { caixaId: venda.caixaId, tipo: 'sangria', valor: total, motivo: `Devolução venda ${venda.id.slice(0, 8)}`, operador: input.operador } });
+    }
+
+    const payload: VendaDevolvida = {
+      devolucaoId: dev.id, vendaId: venda.id, empresaId: venda.empresaId,
+      operadorId: input.operadorId ?? null, operadorNome: input.operador, clienteId: venda.clienteId,
+      itens: linhas.map((l) => ({ produtoId: l.item.produtoId, produtoNome: l.item.produtoNome, quantidade: l.quantidade, precoUnitario: num(l.item.precoUnitario) })),
+      total, tipo, formaReembolso: input.formaReembolso, motivo: input.motivo.trim(), ocorridaEm: dev.criadaEm.toISOString(),
+    };
+    await enfileirar(trx, 'venda.devolvida', payload);
+    return dev;
+  });
+
+  void drenarOutbox().catch(() => undefined);
+  return { devolucaoId: devolucao.id, vendaId, tipo, total, formaReembolso: input.formaReembolso };
 }

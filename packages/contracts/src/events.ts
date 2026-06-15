@@ -121,6 +121,24 @@ export type VendaRealizada = z.infer<typeof vendaRealizadaSchema>;
 export const vendaCanceladaSchema = z.object({ vendaId: z.string(), empresaId: z.string(), motivo: z.string().optional() });
 export type VendaCancelada = z.infer<typeof vendaCanceladaSchema>;
 
+// Devolução (parcial/total) de uma venda do PDV. O CRM retorna estoque, estorna
+// financeiro e credita vale (quando for o caso). Idempotência por devolucaoId.
+export const vendaDevolvidaSchema = z.object({
+  devolucaoId: z.string(), // id local da devolução no PDV — idempotência no CRM
+  vendaId: z.string(),
+  empresaId: z.string(),
+  operadorId: z.string().nullish(),
+  operadorNome: z.string().nullish(),
+  clienteId: z.string().nullish(),
+  itens: z.array(vendaItemSchema).min(1), // itens/quantidades efetivamente devolvidos
+  total: z.number(), // valor devolvido (soma dos itens)
+  tipo: z.enum(['parcial', 'total']),
+  formaReembolso: z.enum(['dinheiro', 'vale_credito', 'estorno']),
+  motivo: z.string().nullish(),
+  ocorridaEm: z.string(),
+});
+export type VendaDevolvida = z.infer<typeof vendaDevolvidaSchema>;
+
 // Cliente cadastrado no PDV durante a venda. O CRM (dono) concilia por CPF:
 // se já existe, associa ao existente; senão cria. Depois republica cliente.upsert.
 export const clienteCriadoSchema = z.object({
@@ -147,7 +165,7 @@ export type CaixaEvento = z.infer<typeof caixaEventoSchema>;
 /* ───────────────── Envelope ───────────────── */
 
 export const TIPOS_CRM_PDV = ['produto.upsert', 'produto.removido', 'cliente.upsert', 'empresa.upsert', 'operador.upsert', 'operador.removido'] as const;
-export const TIPOS_PDV_CRM = ['venda.realizada', 'venda.cancelada', 'caixa.aberto', 'caixa.fechado', 'cliente.criado'] as const;
+export const TIPOS_PDV_CRM = ['venda.realizada', 'venda.cancelada', 'venda.devolvida', 'caixa.aberto', 'caixa.fechado', 'cliente.criado'] as const;
 export type TipoEvento = (typeof TIPOS_CRM_PDV)[number] | (typeof TIPOS_PDV_CRM)[number];
 
 export interface Evento<T = unknown> {
@@ -174,6 +192,7 @@ export function validarPayload(tipo: TipoEvento, payload: unknown): unknown {
     case 'operador.removido': return operadorRemovidoSchema.parse(payload);
     case 'venda.realizada': return vendaRealizadaSchema.parse(payload);
     case 'venda.cancelada': return vendaCanceladaSchema.parse(payload);
+    case 'venda.devolvida': return vendaDevolvidaSchema.parse(payload);
     case 'cliente.criado': return clienteCriadoSchema.parse(payload);
     case 'caixa.aberto':
     case 'caixa.fechado': return caixaEventoSchema.parse(payload);
