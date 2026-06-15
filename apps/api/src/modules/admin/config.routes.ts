@@ -8,6 +8,30 @@ import type { JwtPayload } from '../../middleware/auth.js';
 import { UPLOADS_DIR } from '../../plugins/uploads.js';
 import { publicarEmpresaUpsert, empresaUpsertDe } from '../../eventos/publisher.js';
 
+/**
+ * Validação de conteúdo de upload (#auditoria Fase 1): confere os magic bytes
+ * contra o mimetype declarado (spoofável pelo cliente) e bloqueia SVG com
+ * script/handlers de evento (vetor de XSS armazenado).
+ */
+function uploadSeguro(buf: Buffer, mimetype: string): boolean {
+  if (buf.length < 12) return false;
+  switch (mimetype) {
+    case 'image/png':
+      return buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+    case 'image/jpeg':
+      return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+    case 'image/webp':
+      return buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP';
+    case 'image/svg+xml': {
+      const txt = buf.toString('utf8').toLowerCase();
+      if (!txt.includes('<svg')) return false;
+      return !/<script|javascript:|on\w+\s*=|<foreignobject|<!entity|<iframe/.test(txt);
+    }
+    default:
+      return false;
+  }
+}
+
 /* ─── Schemas ──────────────────────────────────────────────────────────── */
 
 const tipoEstoqueSchema = z.object({
@@ -165,6 +189,9 @@ const configRoutes: FastifyPluginAsync = async (app) => {
     const fileName = `grupo-${grupoId}.${ext}`;
     const fullPath = path.join(UPLOADS_DIR, fileName);
     const buf = await file.toBuffer();
+    if (!uploadSeguro(buf, file.mimetype)) {
+      return reply.code(415).send({ error: 'Conteúdo do arquivo não corresponde a uma imagem válida' });
+    }
     await writeFile(fullPath, buf);
 
     // Remove logo anterior se mudou de extensão

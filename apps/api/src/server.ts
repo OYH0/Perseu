@@ -44,7 +44,28 @@ export async function buildServer() {
     trustProxy: true,
   });
 
-  await app.register(helmet, { contentSecurityPolicy: false });
+  // CSP endurecida (#auditoria Fase 1). A API serve JSON + /uploads + Swagger UI (só em dev).
+  // Os SPAs (web/pdv-web/landing) têm CSP própria nos seus hosts; esta protege o conteúdo servido pela API.
+  await app.register(helmet, {
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        baseUri: ["'self'"],
+        objectSrc: ["'none'"],
+        frameAncestors: ["'self'"],
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        fontSrc: ["'self'", 'https:', 'data:'],
+        styleSrc: ["'self'", 'https:', "'unsafe-inline'"],
+        // Swagger UI (dev) injeta scripts inline; em produção o Swagger é desligado → script-src 'self'.
+        scriptSrc: NODE_ENV === 'production' ? ["'self'"] : ["'self'", "'unsafe-inline'"],
+        scriptSrcAttr: ["'none'"],
+        ...(NODE_ENV === 'production' ? { upgradeInsecureRequests: [] } : {}),
+      },
+    },
+    // Permite que o front (outra origem) carregue os logos servidos em /uploads.
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    crossOriginEmbedderPolicy: false,
+  });
   // LANDING_URL (#67): a landing consome /public/* de outra origem em produção.
   const origensProd = [FRONTEND_URL, ...(process.env['LANDING_URL'] ? [process.env['LANDING_URL']] : [])];
   await app.register(cors, {

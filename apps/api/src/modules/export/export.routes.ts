@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { prisma } from '../../db/prisma.js';
-import type { JwtPayload } from '../../middleware/auth.js';
+import { escopoEmpresa, type JwtPayload } from '../../middleware/auth.js';
 import { gerarPdfTabela, brl } from './pdf.helpers.js';
 
 const exportRoutes: FastifyPluginAsync = async (app) => {
@@ -19,7 +19,7 @@ const exportRoutes: FastifyPluginAsync = async (app) => {
     const despesas = await prisma.despesa.findMany({
       where: {
         deletedAt: null,
-        ...(empresaId && { empresaId }),
+        empresaId: escopoEmpresa(user, empresaId),
         ...(status && status !== 'Todas' && { status }),
         ...(categoria && { categoria }),
         ...(busca && busca.length >= 2 && { descricao: { contains: busca, mode: 'insensitive' as const } }),
@@ -73,7 +73,7 @@ const exportRoutes: FastifyPluginAsync = async (app) => {
     const receitas = await prisma.receita.findMany({
       where: {
         deletedAt: null,
-        ...(empresaId && { empresaId }),
+        empresaId: escopoEmpresa(user, empresaId),
         ...(status && status !== 'Todas' && { status }),
         ...(busca && busca.length >= 2 && { descricao: { contains: busca, mode: 'insensitive' as const } }),
       },
@@ -128,7 +128,7 @@ const exportRoutes: FastifyPluginAsync = async (app) => {
     const pedidos = await prisma.pedido.findMany({
       where: {
         deletedAt: null,
-        ...(empresaId && { empresaId }),
+        empresaId: escopoEmpresa(user, empresaId),
         ...(status && status !== 'Todos' && { status }),
       },
       orderBy: { createdAt: 'desc' },

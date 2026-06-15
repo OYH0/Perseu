@@ -29,6 +29,10 @@ const uploadsPlugin: FastifyPluginAsync = async (app) => {
     setHeaders: (res) => {
       // logos são públicos (não vinculam ao auth) — cache curto
       res.setHeader('cache-control', 'public, max-age=60');
+      // Hardening (#auditoria Fase 1): impede MIME sniffing e neutraliza
+      // qualquer SVG/HTML malicioso que chegue à pasta (script não executa).
+      res.setHeader('x-content-type-options', 'nosniff');
+      res.setHeader('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     },
   });
 };

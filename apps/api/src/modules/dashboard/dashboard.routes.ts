@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { prisma } from '../../db/prisma.js';
 import { redis } from '../../db/redis.js';
 import { calcularJuros, estaAtrasado, MESES_ABREV } from '@churrascaria/shared';
-import type { JwtPayload } from '../../middleware/auth.js';
+import { ehDev, type JwtPayload } from '../../middleware/auth.js';
 import { getPeriodoBounds, type PeriodoModo } from '../../lib/periodo.js';
 
 const KPI_TTL = 300;
@@ -13,7 +13,7 @@ const dashboardRoutes: FastifyPluginAsync = async (app) => {
     const { empresaId, periodo = 'mes', inicio: ini, fim: fi } = request.query as { empresaId: string; periodo?: PeriodoModo; inicio?: string; fim?: string };
     const user = request.user as JwtPayload;
 
-    if (user.papel !== 'master' && !user.empresaIds.includes(empresaId)) {
+    if (!ehDev(user) && !user.empresaIds.includes(empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
 
@@ -56,32 +56,45 @@ const dashboardRoutes: FastifyPluginAsync = async (app) => {
     const { empresaId, ano } = request.query as { empresaId: string; ano?: string };
     const user = request.user as JwtPayload;
 
-    if (user.papel !== 'master' && !user.empresaIds.includes(empresaId)) {
+    if (!ehDev(user) && !user.empresaIds.includes(empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
 
     const anoNum = parseInt(ano ?? String(new Date().getFullYear()));
     const mesAtual = new Date().getMonth(); // 0-indexed
 
-    const meses = await Promise.all(
-      Array.from({ length: 12 }, async (_, i) => {
-        const inicio = new Date(anoNum, i, 1);
-        const fim = new Date(anoNum, i + 1, 0, 23, 59, 59);
-        const ehFuturo = i > mesAtual || (i === mesAtual && new Date() < inicio);
+    const cacheKey = `dashboard:grafico:${empresaId}:${anoNum}`;
+    const cached = await redis.get(cacheKey);
+    if (cached) return reply.send(JSON.parse(cached));
 
-        if (ehFuturo) {
-          return { mes: MESES_ABREV[i], mesIndex: i, receitas: null, despesas: null, futuro: true };
-        }
-
-        const [rec, desp] = await Promise.all([
-          somarReceitas(empresaId, inicio, fim),
-          somarDespesas(empresaId, inicio, fim),
-        ]);
-
-        return { mes: MESES_ABREV[i], mesIndex: i, receitas: r2(rec), despesas: r2(desp), futuro: false };
+    // Perf: 2 queries no ano inteiro + agregação em memória (antes: até 24 queries/carga).
+    const inicioAno = new Date(anoNum, 0, 1);
+    const fimAno = new Date(anoNum, 11, 31, 23, 59, 59);
+    const [receitas, despesas] = await Promise.all([
+      prisma.receita.findMany({
+        where: { empresaId, data: { gte: inicioAno, lte: fimAno }, status: { not: 'Cancelada' }, deletedAt: null },
+        select: { data: true, valor: true },
       }),
-    );
+      prisma.despesa.findMany({
+        where: { empresaId, dataVencimento: { gte: inicioAno, lte: fimAno }, status: { not: 'Cancelado' }, deletedAt: null },
+        select: { dataVencimento: true, valor: true },
+      }),
+    ]);
 
+    const recPorMes = Array<number>(12).fill(0);
+    const despPorMes = Array<number>(12).fill(0);
+    for (const r of receitas) { const m = r.data.getMonth(); recPorMes[m] = (recPorMes[m] ?? 0) + Number(r.valor); }
+    for (const d of despesas) { const m = d.dataVencimento.getMonth(); despPorMes[m] = (despPorMes[m] ?? 0) + Number(d.valor); }
+
+    const meses = Array.from({ length: 12 }, (_, i) => {
+      const ehFuturo = i > mesAtual;
+      if (ehFuturo) {
+        return { mes: MESES_ABREV[i], mesIndex: i, receitas: null, despesas: null, futuro: true };
+      }
+      return { mes: MESES_ABREV[i], mesIndex: i, receitas: r2(recPorMes[i] ?? 0), despesas: r2(despPorMes[i] ?? 0), futuro: false };
+    });
+
+    await redis.setex(cacheKey, KPI_TTL, JSON.stringify(meses));
     return reply.send(meses);
   });
 
@@ -89,46 +102,54 @@ const dashboardRoutes: FastifyPluginAsync = async (app) => {
   app.get('/itens-movimentados', { onRequest: [app.authenticate] }, async (request, reply) => {
     const { empresaId } = request.query as { empresaId: string };
     const user = request.user as JwtPayload;
-    if (user.papel !== 'master' && !user.empresaIds.includes(empresaId)) {
+    if (!ehDev(user) && !user.empresaIds.includes(empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
 
+    const cacheKey = `dashboard:itens-mov:${empresaId}`;
+    const cached = await redis.get(cacheKey);
+    if (cached) return reply.send(JSON.parse(cached));
+
     const sete_dias_atras = new Date(Date.now() - 7 * 86_400_000);
 
+    // Perf: 1 groupBy (item × tipo) + 1 findMany de nomes (antes: 1 + 3N queries).
     const movs = await prisma.movimentacaoEstoque.groupBy({
-      by: ['itemId'],
+      by: ['itemId', 'tipo'],
       where: { data: { gte: sete_dias_atras }, item: { empresaId } },
       _count: { _all: true },
       _sum: { quantidade: true },
     });
 
-    // Buscar detalhes e ordenar
-    const comDetalhes = await Promise.all(
-      movs.map(async (m) => {
-        const item = await prisma.itemEstoque.findUnique({ where: { id: m.itemId }, select: { nome: true } });
-        const entradas = await prisma.movimentacaoEstoque.aggregate({
-          where: { itemId: m.itemId, tipo: 'entrada', data: { gte: sete_dias_atras } },
-          _sum: { quantidade: true },
-        });
-        const saidas = await prisma.movimentacaoEstoque.aggregate({
-          where: { itemId: m.itemId, tipo: 'saida', data: { gte: sete_dias_atras } },
-          _sum: { quantidade: true },
-        });
-        return {
-          itemId: m.itemId,
-          nome: item?.nome ?? '',
-          totalMovimentacoes: m._count._all,
-          entradas: Number(entradas._sum.quantidade ?? 0),
-          saidas: Number(saidas._sum.quantidade ?? 0),
-        };
-      }),
-    );
+    const porItem = new Map<string, { total: number; entradas: number; saidas: number }>();
+    for (const m of movs) {
+      const cur = porItem.get(m.itemId) ?? { total: 0, entradas: 0, saidas: 0 };
+      cur.total += m._count._all;
+      const q = Number(m._sum.quantidade ?? 0);
+      if (m.tipo === 'entrada') cur.entradas += q;
+      else if (m.tipo === 'saida') cur.saidas += q;
+      porItem.set(m.itemId, cur);
+    }
 
-    // Ordenar: total desc, empate → saidas desc
-    const top5 = comDetalhes
-      .sort((a, b) => b.totalMovimentacoes - a.totalMovimentacoes || b.saidas - a.saidas)
+    // Ordenar: total desc, empate → saidas desc; top 5
+    const ranking = [...porItem.entries()]
+      .sort((a, b) => b[1].total - a[1].total || b[1].saidas - a[1].saidas)
       .slice(0, 5);
 
+    const nomes = await prisma.itemEstoque.findMany({
+      where: { id: { in: ranking.map(([id]) => id) } },
+      select: { id: true, nome: true },
+    });
+    const nomePorId = new Map(nomes.map((n) => [n.id, n.nome]));
+
+    const top5 = ranking.map(([itemId, v]) => ({
+      itemId,
+      nome: nomePorId.get(itemId) ?? '',
+      totalMovimentacoes: v.total,
+      entradas: v.entradas,
+      saidas: v.saidas,
+    }));
+
+    await redis.setex(cacheKey, KPI_TTL, JSON.stringify(top5));
     return reply.send(top5);
   });
 
@@ -136,7 +157,7 @@ const dashboardRoutes: FastifyPluginAsync = async (app) => {
   app.get('/alertas-recentes', { onRequest: [app.authenticate] }, async (request, reply) => {
     const { empresaId } = request.query as { empresaId: string };
     const user = request.user as JwtPayload;
-    if (user.papel !== 'master' && !user.empresaIds.includes(empresaId)) {
+    if (!ehDev(user) && !user.empresaIds.includes(empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
 

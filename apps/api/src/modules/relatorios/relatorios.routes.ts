@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { calcularMargem, calcularROI, calcularPercentuaisEmpresa, MESES_ABREV } from '@churrascaria/shared';
 import { prisma } from '../../db/prisma.js';
-import type { JwtPayload } from '../../middleware/auth.js';
+import { ehDev, type JwtPayload } from '../../middleware/auth.js';
 import { getPeriodoBounds, type PeriodoModo, type PeriodoBounds } from '../../lib/periodo.js';
 
 async function totalReceitas(empresaIds: string[], inicio: Date, fim: Date): Promise<number> {
@@ -72,12 +72,14 @@ const relatoriosRoutes: FastifyPluginAsync = async (app) => {
 
     let empresaIds: string[];
     if (consolidadoGrupo) {
-      empresaIds = user.papel === 'master'
+      // P0 multiempresa: só o DEV (plataforma) consolida TODOS os grupos.
+      // master/admin ficam restritos às empresas do próprio grupo (user.empresaIds).
+      empresaIds = ehDev(user)
         ? (await prisma.empresa.findMany({ select: { id: true } })).map((e) => e.id)
         : user.empresaIds;
     } else {
       if (!empresaId) return reply.code(400).send({ error: 'empresaId é obrigatório quando grupo=false' });
-      if (user.papel !== 'master' && !user.empresaIds.includes(empresaId)) {
+      if (!ehDev(user) && !user.empresaIds.includes(empresaId)) {
         return reply.code(403).send({ error: 'Acesso não autorizado a esta empresa' });
       }
       empresaIds = [empresaId];

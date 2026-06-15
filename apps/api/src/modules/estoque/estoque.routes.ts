@@ -3,7 +3,7 @@ import { itemEstoqueSchema, movimentacaoSchema, transferenciaSchema, ajusteEstoq
 import { calcularInfoItem, parseDataLocal } from '@churrascaria/shared';
 import { registrarAuditoria } from '../audit/audit.service.js';
 import { prisma } from '../../db/prisma.js';
-import type { JwtPayload } from '../../middleware/auth.js';
+import { escopoEmpresa, type JwtPayload } from '../../middleware/auth.js';
 import { publicarProdutoUpsert, publicarProdutoRemovido, produtoDeItem } from '../../eventos/publisher.js';
 
 const estoqueRoutes: FastifyPluginAsync = async (app) => {
@@ -142,7 +142,8 @@ const estoqueRoutes: FastifyPluginAsync = async (app) => {
     const p = parseInt(page), ps = parseInt(pageSize);
     const where: NonNullable<Parameters<typeof prisma.itemEstoque.findMany>[0]>['where'] = {
       deletedAt: null,
-      ...(empresaId && { empresaId }),
+      // P0 multiempresa: nunca lista todas as empresas quando empresaId vem vazio.
+      empresaId: escopoEmpresa(user, empresaId),
       ...(tipoEstoque && { tipoEstoque }),
       ...(unidadeId && { unidadeId }),
       ...(busca && busca.length >= 2 && { nome: { contains: busca, mode: 'insensitive' as const } }),
@@ -437,7 +438,8 @@ const estoqueRoutes: FastifyPluginAsync = async (app) => {
       where: {
         referenceType: 'ajuste',
         ...(status && { status }),
-        ...(empresaId && { item: { empresaId } }),
+        // P0 multiempresa: escopo obrigatório por empresa do item (mesmo sem empresaId).
+        item: { empresaId: escopoEmpresa(user, empresaId) },
       },
       orderBy: { createdAt: 'desc' },
       take: 100,

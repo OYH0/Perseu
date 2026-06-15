@@ -201,7 +201,10 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
 
 async function invalidarCacheKpis(empresaId: string) {
   const keys = await redis.keys(`kpis:despesas:${empresaId}:*`);
-  if (keys.length > 0) await redis.del(...keys);
+  // #auditoria Fase 1/3: o dashboard (kpis + grafico-financeiro) depende destas somas.
+  const dash = await redis.keys(`dashboard:*:${empresaId}:*`);
+  const todas = [...keys, ...dash];
+  if (todas.length > 0) await redis.del(...todas);
 }
 
 function round2(n: number) {
