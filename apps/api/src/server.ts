@@ -14,6 +14,7 @@ import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
 import despesasRoutes from './modules/financeiro/despesas.routes.js';
 import receitasRoutes from './modules/financeiro/receitas.routes.js';
 import recorrenciasRoutes from './modules/financeiro/recorrencias.routes.js';
+import fluxoRoutes from './modules/financeiro/fluxo.routes.js';
 import estoqueRoutes from './modules/estoque/estoque.routes.js';
 import pedidosRoutes from './modules/pedidos/pedidos.routes.js';
 import operadoresRoutes from './modules/admin/operadores.routes.js';
@@ -143,6 +144,7 @@ export async function buildServer() {
   await app.register(despesasRoutes, { prefix: '/despesas' });
   await app.register(receitasRoutes, { prefix: '/receitas' });
   await app.register(recorrenciasRoutes, { prefix: '/recorrencias' });
+  await app.register(fluxoRoutes, { prefix: '/financeiro' });
   await app.register(estoqueRoutes, { prefix: '/estoque' });
   await app.register(pedidosRoutes, { prefix: '/pedidos' });
   await app.register(alertasRoutes, { prefix: '/alertas' });
