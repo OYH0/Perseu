@@ -14,6 +14,9 @@ import { Recorrencias } from './screens/Recorrencias';
 import { ScreenRH } from './screens/RH';
 import { Dashboard } from './screens/Dashboard';
 import { Despesas } from './screens/Despesas';
+import { ContasPagar } from './screens/ContasPagar';
+import { ContasReceber } from './screens/ContasReceber';
+import { FluxoCaixa } from './screens/FluxoCaixa';
 import { Pedidos } from './screens/Pedidos';
 import { Relatorios } from './screens/Relatorios';
 import { Receitas } from './screens/Receitas';
@@ -100,6 +103,9 @@ function Shell() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/despesas" element={<Despesas />} />
             <Route path="/receitas" element={<Receitas />} />
+            <Route path="/contas-a-pagar" element={<ContasPagar />} />
+            <Route path="/contas-a-receber" element={<ContasReceber />} />
+            <Route path="/fluxo-caixa" element={<FluxoCaixa />} />
             <Route path="/relatorios" element={<Relatorios />} />
             <Route path="/recorrencias" element={<Recorrencias />} />
             <Route path="/inventario" element={<Inventario />} />

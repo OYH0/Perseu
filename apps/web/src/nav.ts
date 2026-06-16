@@ -53,6 +53,9 @@ export function buildNav(input: BuildNavInput = {}): NavGroup[] {
       items: [
         { id: 'despesas', label: 'Despesas', icon: 'trendingDown', path: '/despesas' },
         { id: 'receitas', label: 'Receitas', icon: 'trending', path: '/receitas' },
+        { id: 'contas-pagar', label: 'Contas a Pagar', icon: 'creditCard', path: '/contas-a-pagar' },
+        { id: 'contas-receber', label: 'Contas a Receber', icon: 'dollar', path: '/contas-a-receber' },
+        { id: 'fluxo-caixa', label: 'Fluxo de Caixa', icon: 'activity', path: '/fluxo-caixa' },
         { id: 'recorrencias', label: 'Recorrências', icon: 'calendar', path: '/recorrencias' },
         { id: 'relatorios', label: 'Relatórios', icon: 'chart', path: '/relatorios' },
       ],
