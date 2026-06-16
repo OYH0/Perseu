@@ -44,10 +44,12 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
 
     for (const d of despesas) {
       const valor = Number(d.valor);
-      total += valor;
+      // Pago reflete o valor EFETIVAMENTE pago (com juros/multa/desconto); fallback p/ dados antigos.
+      const efetivo = d.status === 'Pago' && d.valorPago != null ? Number(d.valorPago) : valor;
+      total += efetivo;
 
       if (d.status === 'Pago') {
-        pagas += valor;
+        pagas += efetivo;
       } else if (estaAtrasado(d.dataVencimento.toISOString().slice(0, 10)) && d.status !== 'Pago') {
         atrasadas += valor;
         quantidadeAtrasadas++;
@@ -89,6 +91,8 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
       ...(filtros.status && filtros.status !== 'Todas' && { status: filtros.status }),
       ...(filtros.categoria && { categoria: filtros.categoria }),
       ...(filtros.subcategoria && { subcategoria: filtros.subcategoria }),
+      ...(filtros.centroCusto && { centroCusto: filtros.centroCusto }),
+      ...(filtros.fornecedorId && { fornecedorId: filtros.fornecedorId }),
       ...(filtros.busca && {
         descricao: { contains: filtros.busca, mode: 'insensitive' as const },
       }),
@@ -129,6 +133,25 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
       pageSize: filtros.pageSize,
       totalPages: Math.ceil(total / filtros.pageSize),
     });
+  });
+
+  // GET /despesas/centros-custo?empresaId= — valores distintos p/ popular o filtro
+  app.get('/centros-custo', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const user = request.user as JwtPayload;
+    const { empresaId } = request.query as { empresaId?: string };
+    if (user.papel !== 'master' && empresaId && !user.empresaIds.includes(empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
+    const empresaIds = user.papel === 'master'
+      ? empresaId ? [empresaId] : undefined
+      : empresaId ? [empresaId] : user.empresaIds;
+    const rows = await prisma.despesa.findMany({
+      where: { deletedAt: null, centroCusto: { not: null }, ...(empresaIds && { empresaId: { in: empresaIds } }) },
+      select: { centroCusto: true },
+      distinct: ['centroCusto'],
+      orderBy: { centroCusto: 'asc' },
+    });
+    return reply.send(rows.map((r) => r.centroCusto).filter(Boolean));
   });
 
   // POST /despesas

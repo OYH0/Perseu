@@ -26,9 +26,11 @@ export const despesaSchema = z.object({
 });
 
 export const despesaFiltroSchema = z.object({
-  status: z.enum(['Todas', 'Pago', 'Pendente', 'Atrasado']).optional(),
+  status: z.enum(['Todas', 'Pago', 'Pendente', 'Atrasado', 'Parcelado', 'Cancelado']).optional(),
   categoria: z.string().optional(),
   subcategoria: z.string().optional(),
+  centroCusto: z.string().optional(),
+  fornecedorId: z.string().uuid().optional(),
   empresaId: z.string().uuid().optional(),
   busca: z.string().min(2).optional(),
   // Período (#70): filtra dataVencimento no intervalo [inicio, fim] (ISO).

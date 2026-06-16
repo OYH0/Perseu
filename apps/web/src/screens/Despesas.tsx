@@ -116,6 +116,7 @@ export function Despesas() {
   const { nomes: categoriasGrupo } = useCategorias('despesa');
   const [filtroStatus, setFiltroStatus] = useState<'Todas' | Status>('Todas');
   const [filtroCategoria, setFiltroCategoria] = useState<'Todas' | Categoria>('Todas');
+  const [filtroCentroCusto, setFiltroCentroCusto] = useState<string>('Todos');
   const [busca, setBusca] = useState('');
   const [page, setPage] = useState(1);
   const pageSize = 50;
@@ -140,7 +141,7 @@ export function Despesas() {
   });
 
   const listQuery = useQuery({
-    queryKey: ['despesas', 'list', { empresaId, filtroStatus, filtroCategoria, busca, page, modo: periodo.modo, ini: periodo.inicioISO, fim: periodo.fimISO }],
+    queryKey: ['despesas', 'list', { empresaId, filtroStatus, filtroCategoria, filtroCentroCusto, busca, page, modo: periodo.modo, ini: periodo.inicioISO, fim: periodo.fimISO }],
     queryFn: async () =>
       (
         await api.get<Paginated<DespesaApi>>('/despesas', {
@@ -148,6 +149,7 @@ export function Despesas() {
             empresaId,
             status: filtroStatus !== 'Todas' ? filtroStatus : undefined,
             categoria: filtroCategoria !== 'Todas' ? filtroCategoria : undefined,
+            centroCusto: filtroCentroCusto !== 'Todos' ? filtroCentroCusto : undefined,
             busca: busca.length >= 2 ? busca : undefined,
             inicio: periodo.inicioISO,
             fim: periodo.fimISO,
@@ -177,6 +179,13 @@ export function Despesas() {
     enabled: !!empresaId,
   });
   const fornecedores = fornecedoresQuery.data?.data ?? [];
+
+  const centrosCustoQuery = useQuery({
+    queryKey: ['despesas', 'centros-custo', empresaId],
+    queryFn: async () => (await api.get<string[]>('/despesas/centros-custo', { params: { empresaId } })).data,
+    enabled: !!empresaId,
+  });
+  const centrosCusto = centrosCustoQuery.data ?? [];
 
   const invalidateAll = () => {
     qc.invalidateQueries({ queryKey: ['despesas'] });
@@ -342,6 +351,17 @@ export function Despesas() {
             }}
             style={{ width: 120 }}
           />
+          {centrosCusto.length > 0 && (
+            <Select
+              value={filtroCentroCusto}
+              options={['Todos', ...centrosCusto]}
+              onChange={(v) => {
+                setPage(1);
+                setFiltroCentroCusto(v);
+              }}
+              style={{ width: 150 }}
+            />
+          )}
         </div>
 
         {listQuery.isLoading && <Empty texto="Carregando…" />}
