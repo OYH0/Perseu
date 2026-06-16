@@ -23,6 +23,8 @@ export const despesaSchema = z.object({
   desconto: z.number().nonnegative().default(0),
   // ── Parcelamento (status = Parcelado): nº de parcelas a gerar (cada uma vira uma Despesa) ──
   parcelas: z.number().int().min(2).max(60).optional(),
+  // Previsão de pagamento p/ o fluxo de caixa (≠ vencimento).
+  dataPrevistaPagamento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida').optional().nullable(),
 });
 
 export const despesaFiltroSchema = z.object({

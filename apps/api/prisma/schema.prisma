@@ -339,6 +339,8 @@ model Despesa {
   multa           Decimal  @default(0) @db.Decimal(12, 2)
   desconto        Decimal  @default(0) @db.Decimal(12, 2)
   valorPago       Decimal? @db.Decimal(12, 2) // valor + juros + multa − desconto (no pagamento)
+  // Previsão de pagamento p/ o fluxo de caixa projetado (≠ vencimento, que rege atraso/inadimplência).
+  dataPrevistaPagamento DateTime?
   // ── Parcelamento: cada parcela é uma Despesa própria, ligadas por grupoParcelamento ──
   parcelaNumero     Int?
   parcelaTotal      Int?
@@ -373,6 +375,10 @@ model Receita {
   valor        Decimal  @db.Decimal(12, 2)
   status       String   @default("Pendente")
   observacoes  String?
+  // Previsão de recebimento p/ o fluxo de caixa projetado (≠ vencimento/inadimplência).
+  dataPrevistaRecebimento DateTime?
+  // Data efetiva do recebimento (fluxo de caixa REALIZADO).
+  dataRecebimento         DateTime?
   origemVendaId String? // id da venda no PDV (correlação p/ estorno no cancelamento)
   clienteId    String?
   createdById  String?

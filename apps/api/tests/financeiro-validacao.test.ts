@@ -68,6 +68,23 @@ describe('Financeiro — validação P0+P1 (cenários reais)', () => {
     expect(r.indicadores.totalPago).toBe(5200);
   });
 
+  it('Receita Recebida carimba a data de recebimento (fluxo realizado)', async () => {
+    const { seed, app, headers } = await ctx();
+    const res = await app.inject({ method: 'POST', url: '/receitas', headers, payload: { empresaId: seed.empresa.id, categoria: 'Vendas', descricao: 'Venda X', data: '2026-06-10', valor: 500, status: 'Recebida' } });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().dataRecebimento).toBeTruthy();
+  });
+
+  it('Despesa: previsão de pagamento separada do vencimento; parcela usa o próprio vencimento', async () => {
+    const { seed, app, headers } = await ctx();
+    const u = await app.inject({ method: 'POST', url: '/despesas', headers, payload: { empresaId: seed.empresa.id, categoria: 'Fixas', descricao: 'X', dataVencimento: '2026-06-10', dataPrevistaPagamento: '2026-06-15', valor: 100 } });
+    expect(u.json().dataPrevistaPagamento).toBeTruthy();
+
+    await app.inject({ method: 'POST', url: '/despesas', headers, payload: { empresaId: seed.empresa.id, categoria: 'Variáveis', descricao: 'Parc', dataVencimento: '2026-01-10', valor: 600, status: 'Parcelado', parcelas: 3 } });
+    const parc = await getPrisma().despesa.findFirst({ where: { empresaId: seed.empresa.id, parcelaNumero: 2 } });
+    expect(parc!.dataPrevistaPagamento!.toISOString().slice(0, 7)).toBe('2026-02');
+  });
+
   it('Centro de custo: filtro retorna SÓ as despesas daquele centro', async () => {
     const { seed, app, headers } = await ctx();
     const base = { empresaId: seed.empresa.id, categoria: 'Insumos', dataVencimento: '2026-06-10', valor: 100 };

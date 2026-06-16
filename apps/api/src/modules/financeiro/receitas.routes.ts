@@ -82,8 +82,17 @@ const receitasRoutes: FastifyPluginAsync = async (app) => {
     if (user.papel !== 'master' && !user.empresaIds.includes(input.empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
+    const { data, dataPrevistaRecebimento, dataRecebimento, status, ...resto } = input;
+    const recebida = status === 'Recebida';
     const receita = await prisma.receita.create({
-      data: { ...input, data: parseDataLocal(input.data) },
+      data: {
+        ...resto,
+        status,
+        data: parseDataLocal(data),
+        dataPrevistaRecebimento: dataPrevistaRecebimento ? parseDataLocal(dataPrevistaRecebimento) : null,
+        // Recebida sem data informada → carimba a data efetiva (fluxo realizado).
+        dataRecebimento: recebida ? parseDataLocal(dataRecebimento ?? data) : dataRecebimento ? parseDataLocal(dataRecebimento) : null,
+      },
     });
     await invalidarCache(input.empresaId);
     await registrarAuditoria({
@@ -103,9 +112,20 @@ const receitasRoutes: FastifyPluginAsync = async (app) => {
     if (user.papel !== 'master' && !user.empresaIds.includes(receita.empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
+    const { data: d, dataPrevistaRecebimento: dpr, dataRecebimento: dr, ...resto } = input;
+    const novoStatus = input.status ?? receita.status;
     const updated = await prisma.receita.update({
       where: { id },
-      data: { ...input, ...(input.data && { data: parseDataLocal(input.data) }) },
+      data: {
+        ...resto,
+        ...(d && { data: parseDataLocal(d) }),
+        ...(dpr !== undefined && { dataPrevistaRecebimento: dpr ? parseDataLocal(dpr) : null }),
+        ...(dr !== undefined && { dataRecebimento: dr ? parseDataLocal(dr) : null }),
+        // Ao virar Recebida sem data efetiva informada, carimba (fluxo realizado).
+        ...(novoStatus === 'Recebida' && dr === undefined && receita.dataRecebimento == null && {
+          dataRecebimento: parseDataLocal(d ?? receita.data.toISOString().slice(0, 10)),
+        }),
+      },
     });
     await invalidarCache(receita.empresaId);
     await registrarAuditoria({

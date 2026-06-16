@@ -159,7 +159,7 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
   app.post('/', { onRequest: [app.authenticate], preHandler: [authorizeEmpresa('empresaId')] }, async (request, reply) => {
     const input = despesaSchema.parse(request.body);
     // `parcelas` é só de entrada (gera N linhas); o resto são colunas reais.
-    const { parcelas, dataVencimento, dataPagamento, status, valor, juros, multa, desconto, ...resto } = input;
+    const { parcelas, dataVencimento, dataPagamento, dataPrevistaPagamento, status, valor, juros, multa, desconto, ...resto } = input;
 
     // ── Parcelamento: gera N despesas (cada uma Pendente) ligadas por grupoParcelamento ──
     if (status === 'Parcelado' && parcelas && parcelas >= 2) {
@@ -175,6 +175,8 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
               dataVencimento: parseDataLocal(pa.dataVencimento),
               status: 'Pendente',
               juros, multa, desconto,
+              // Previsão de pagamento da parcela = seu próprio vencimento (plano de quitação).
+              dataPrevistaPagamento: parseDataLocal(pa.dataVencimento),
               parcelaNumero: pa.numero,
               parcelaTotal: pa.total,
               grupoParcelamento: grupo,
@@ -200,6 +202,7 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
         status,
         juros, multa, desconto,
         dataPagamento: pago ? parseDataLocal(dataPagamento ?? dataVencimento) : dataPagamento ? parseDataLocal(dataPagamento) : null,
+        dataPrevistaPagamento: dataPrevistaPagamento ? parseDataLocal(dataPrevistaPagamento) : null,
         valorPago: pago ? calcularValorPago(valor, juros, multa, desconto) : null,
       },
     });
@@ -225,7 +228,7 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
     }
 
     // `parcelas` não é coluna; datas precisam de parse local; valorPago é derivado.
-    const { parcelas: _p, dataVencimento: dv, dataPagamento: dp, ...resto } = input;
+    const { parcelas: _p, dataVencimento: dv, dataPagamento: dp, dataPrevistaPagamento: dpp, ...resto } = input;
     const novoStatus = input.status ?? despesa.status;
     const valor = input.valor ?? Number(despesa.valor);
     const juros = input.juros ?? Number(despesa.juros);
@@ -239,6 +242,7 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
         ...resto,
         ...(dv && { dataVencimento: parseDataLocal(dv) }),
         ...(dp !== undefined && { dataPagamento: dp ? parseDataLocal(dp) : null }),
+        ...(dpp !== undefined && { dataPrevistaPagamento: dpp ? parseDataLocal(dpp) : null }),
         // Ao virar Pago sem data informada, carimba a data de vencimento; ao sair de Pago, limpa o valorPago.
         ...(pago && dp === undefined && despesa.dataPagamento == null && { dataPagamento: parseDataLocal(dv ?? despesa.dataVencimento.toISOString().slice(0, 10)) }),
         valorPago: pago ? calcularValorPago(valor, juros, multa, desconto) : null,

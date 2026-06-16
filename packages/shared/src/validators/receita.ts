@@ -11,6 +11,9 @@ export const receitaSchema = z.object({
   status: z.enum(['Recebida', 'Pendente', 'Inadimplente', 'Cancelada']).default('Pendente'),
   clienteId: z.string().uuid().optional(),
   observacoes: z.string().optional(),
+  // Fluxo de caixa: previsão de recebimento (≠ vencimento) e data efetiva (realizado).
+  dataPrevistaRecebimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida').optional().nullable(),
+  dataRecebimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida').optional().nullable(),
 });
 
 export type ReceitaInput = z.infer<typeof receitaSchema>;
