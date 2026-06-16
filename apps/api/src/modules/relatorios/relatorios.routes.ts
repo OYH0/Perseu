@@ -29,11 +29,12 @@ async function totalRecebido(empresaIds: string[], inicio: Date, fim: Date): Pro
 }
 
 async function totalPago(empresaIds: string[], inicio: Date, fim: Date): Promise<number> {
-  const r = await prisma.despesa.aggregate({
+  // Reflete o valor EFETIVAMENTE pago (com juros/multa/desconto); fallback p/ dados antigos.
+  const pagas = await prisma.despesa.findMany({
     where: { empresaId: { in: empresaIds }, dataVencimento: { gte: inicio, lte: fim }, deletedAt: null, status: 'Pago' },
-    _sum: { valor: true },
+    select: { valor: true, valorPago: true },
   });
-  return Number(r._sum.valor ?? 0);
+  return pagas.reduce((s, d) => s + Number(d.valorPago ?? d.valor), 0);
 }
 
 async function aReceber(empresaIds: string[]): Promise<number> {

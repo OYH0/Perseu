@@ -61,6 +61,13 @@ describe('Financeiro — validação P0+P1 (cenários reais)', () => {
     expect(p2!.status).toBe('Pendente'); // intacta
   });
 
+  it('Relatório consolidado: totalPago reflete o valor pago (com encargos)', async () => {
+    const { seed, app, headers } = await ctx();
+    await app.inject({ method: 'POST', url: '/despesas', headers, payload: { empresaId: seed.empresa.id, categoria: 'Fixas', descricao: 'Água c/ juros', dataVencimento: '2026-06-10', valor: 5000, status: 'Pago', juros: 150, multa: 50 } });
+    const r = (await app.inject({ method: 'GET', url: `/relatorios/consolidado?empresaId=${seed.empresa.id}&periodo=ano`, headers })).json();
+    expect(r.indicadores.totalPago).toBe(5200);
+  });
+
   it('Centro de custo: filtro retorna SÓ as despesas daquele centro', async () => {
     const { seed, app, headers } = await ctx();
     const base = { empresaId: seed.empresa.id, categoria: 'Insumos', dataVencimento: '2026-06-10', valor: 100 };
