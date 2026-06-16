@@ -31,6 +31,15 @@ interface DocDetalhe {
   pedido: { id: string; numero: string; status: string } | null;
 }
 interface ProdutoOpt { id: string; nome: string }
+interface RastroEtapa { etapa: string; ok: boolean; detalhe: string; refId?: string | null }
+interface RastroResp {
+  origem: { numeroNota: string | null; fornecedorNome: string | null; status: string; lancado: boolean };
+  etapas: RastroEtapa[];
+  pedido: { id: string; numero: string; status: string } | null;
+  movimentacoes: { id: string; produto: string; quantidade: number; custoUnitario: number; data: string }[];
+  despesas: { id: string; descricao: string; valor: number; status: string; dataVencimento: string }[];
+  totais: { contasAPagar: number; contasNoFluxo: number; movimentacoes: number };
+}
 
 const STATUS_DOC: Record<string, { tone: 'success' | 'warning' | 'danger' | 'accent' | 'neutral' | 'info'; label: string }> = {
   recebido: { tone: 'neutral', label: 'Recebido' },
@@ -185,6 +194,11 @@ function DetalheDocumento({ documentoId, empresaId, onClose, onMudou }: { docume
     queryFn: async () => (await api.get<Paginated<ProdutoOpt>>('/estoque/itens', { params: { empresaId, pageSize: 500 } })).data.data,
     enabled: !!empresaId,
   });
+  const rastro = useQuery({
+    queryKey: ['compras', 'rastreabilidade', documentoId],
+    queryFn: async () => (await api.get<RastroResp>(`/compras/documentos/${documentoId}/rastreabilidade`, { params: { empresaId } })).data,
+    enabled: doc.data?.status === 'lancado',
+  });
 
   const invalidar = () => { qc.invalidateQueries({ queryKey: ['compras', 'documento', documentoId] }); onMudou(); };
 
@@ -216,11 +230,7 @@ function DetalheDocumento({ documentoId, empresaId, onClose, onMudou }: { docume
         <div style={{ color: 'var(--fg-3)', fontSize: 12.5 }}>Carregando…</div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {lancado && d.pedido && (
-            <div style={{ background: 'var(--success-soft)', color: 'var(--success)', padding: '10px 12px', borderRadius: 8, fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Icons.check size={15} /> Lançado — pedido <b>{d.pedido.numero}</b> (Entregue). Estoque, custo médio e {d.despesas.length} conta(s) a pagar atualizados.
-            </div>
-          )}
+          {lancado && <RastreabilidadeTimeline rastro={rastro.data} />}
 
           {/* Itens */}
           <div style={{ border: '1px solid var(--bd-1)', borderRadius: 8, overflow: 'hidden' }}>
@@ -288,21 +298,6 @@ function DetalheDocumento({ documentoId, empresaId, onClose, onMudou }: { docume
             </div>
           )}
           {erro && <div style={{ background: 'var(--danger-soft)', color: 'var(--danger)', padding: '8px 10px', borderRadius: 7, fontSize: 12 }}>{erro}</div>}
-
-          {/* Parcelas/contas a pagar quando lançado */}
-          {lancado && d.despesas.length > 0 && (
-            <div>
-              <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>Contas a pagar geradas</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {d.despesas.map((dp) => (
-                  <div key={dp.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '6px 10px', background: 'var(--bg-0)', border: '1px solid var(--bd-1)', borderRadius: 6 }}>
-                    <span>{dp.descricao}</span>
-                    <span className="tabular">{brl(dp.valor)} · vence {dt(dp.dataVencimento)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
 
           {!lancado && (
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
@@ -419,6 +414,57 @@ function CriarProdutoNF({ item, empresaId, onClose, onCriado }: { item: ItemDoc;
         </div>
       </div>
     </Modal>
+  );
+}
+
+/* ─── Timeline de rastreabilidade (Documento Único de Origem) ───────────────── */
+function RastreabilidadeTimeline({ rastro }: { rastro?: RastroResp }) {
+  if (!rastro) return <div style={{ color: 'var(--fg-3)', fontSize: 12 }}>Carregando rastreabilidade…</div>;
+  return (
+    <div style={{ border: '1px solid var(--bd-1)', borderRadius: 8, padding: 14, background: 'var(--bg-0)' }}>
+      <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 12 }}>
+        Rastreabilidade — uma origem, tudo nasce dela
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
+        {rastro.etapas.map((e, i) => (
+          <div key={e.etapa} style={{ display: 'flex', gap: 11, alignItems: 'stretch' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <span style={{ width: 22, height: 22, borderRadius: 11, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: e.ok ? 'var(--success)' : 'var(--bg-2)', color: e.ok ? 'var(--bg-0)' : 'var(--fg-3)', flexShrink: 0 }}>
+                {e.ok ? <Icons.check size={13} /> : <Icons.x size={11} />}
+              </span>
+              {i < rastro.etapas.length - 1 && <span style={{ width: 2, flex: 1, minHeight: 16, background: e.ok ? 'var(--success)' : 'var(--bd-1)' }} />}
+            </div>
+            <div style={{ paddingBottom: i < rastro.etapas.length - 1 ? 12 : 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--fg-0)' }}>{e.etapa}</div>
+              <div style={{ fontSize: 12, color: 'var(--fg-2)' }}>{e.detalhe}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {rastro.movimentacoes.length > 0 && (
+        <DerivadosLista titulo="Entradas de estoque geradas" itens={rastro.movimentacoes.map((m) => ({ k: m.id, esq: m.produto, dir: `${m.quantidade} · custo ${brl(m.custoUnitario)}` }))} />
+      )}
+      {rastro.despesas.length > 0 && (
+        <DerivadosLista titulo="Contas a pagar geradas" itens={rastro.despesas.map((dp) => ({ k: dp.id, esq: dp.descricao, dir: `${brl(dp.valor)} · ${dp.status} · vence ${dt(dp.dataVencimento)}` }))} />
+      )}
+    </div>
+  );
+}
+
+function DerivadosLista({ titulo, itens }: { titulo: string; itens: { k: string; esq: string; dir: string }[] }) {
+  return (
+    <div style={{ marginTop: 12 }}>
+      <div style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 5 }}>{titulo}</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        {itens.map((it) => (
+          <div key={it.k} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12, padding: '6px 10px', background: 'var(--bg-1)', border: '1px solid var(--bd-1)', borderRadius: 6 }}>
+            <span style={{ color: 'var(--fg-1)' }}>{it.esq}</span>
+            <span className="tabular" style={{ color: 'var(--fg-2)', whiteSpace: 'nowrap' }}>{it.dir}</span>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
