@@ -3,7 +3,7 @@ import { pedidoSchema, pedidoItensSchema, cancelarPedidoSchema, parseDataLocal }
 import type { StatusPedido } from '@churrascaria/shared';
 import { prisma } from '../../db/prisma.js';
 import type { JwtPayload } from '../../middleware/auth.js';
-import { escopoEmpresa } from '../../middleware/auth.js';
+import { escopoEmpresa, ehDev } from '../../middleware/auth.js';
 import { proximoNumeroPedido, mudarStatus, editarItensPedido, cancelarPedido, PedidoError } from './pedidos.service.js';
 import { registrarAuditoria } from '../audit/audit.service.js';
 
@@ -241,6 +241,47 @@ const pedidosRoutes: FastifyPluginAsync = async (app) => {
       orderBy: { createdAt: 'desc' },
     });
     return reply.send(historico);
+  });
+
+  // GET /pedidos/:id/rastreabilidade — Documento Único de Origem da VENDA:
+  // Venda(PDV) → Pedido → Estoque (baixa) → Receita → Recebimento → Fluxo.
+  app.get('/:id/rastreabilidade', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const user = request.user as JwtPayload;
+    const pedido = await prisma.pedido.findUnique({ where: { id } });
+    if (!pedido || pedido.deletedAt) return reply.code(404).send({ error: 'Pedido não encontrado' });
+    if (!ehDev(user) && !user.empresaIds.includes(pedido.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+
+    const movimentacoes = await prisma.movimentacaoEstoque.findMany({
+      where: { pedidoId: pedido.id, motivo: 'venda' },
+      orderBy: { data: 'asc' },
+      select: { id: true, quantidade: true, custoUnitario: true, data: true, item: { select: { nome: true } } },
+    });
+    const receitas = pedido.origemVendaId
+      ? await prisma.receita.findMany({
+          where: { origemVendaId: pedido.origemVendaId, empresaId: pedido.empresaId, deletedAt: null },
+          select: { id: true, descricao: true, valor: true, status: true, data: true, dataRecebimento: true, dataPrevistaRecebimento: true },
+        })
+      : [];
+
+    const ehVendaPdv = !!pedido.origemVendaId;
+    const noFluxo = receitas.filter((r) => r.dataRecebimento != null || r.dataPrevistaRecebimento != null).length;
+
+    const etapas = [
+      { etapa: ehVendaPdv ? 'Venda (PDV)' : 'Origem', ok: true, detalhe: ehVendaPdv ? `Venda #${pedido.origemVendaId!.slice(0, 8)}` : `Pedido ${pedido.numero}` },
+      { etapa: 'Pedido', ok: true, detalhe: `${pedido.numero} (${pedido.status})` },
+      { etapa: 'Estoque', ok: movimentacoes.length > 0, detalhe: `${movimentacoes.length} baixa(s) de estoque` },
+      { etapa: 'Financeiro', ok: receitas.length > 0, detalhe: `${receitas.length} receita(s)` },
+      { etapa: 'Fluxo de Caixa', ok: noFluxo > 0, detalhe: noFluxo > 0 ? `${noFluxo} no fluxo` : 'Sem data no fluxo' },
+    ];
+
+    return reply.send({
+      origem: { tipo: ehVendaPdv ? 'VendaPDV' : 'Pedido', pedidoId: pedido.id, numero: pedido.numero, origemVendaId: pedido.origemVendaId, status: pedido.status, valorTotal: Number(pedido.valorTotal) },
+      etapas,
+      movimentacoes: movimentacoes.map((m) => ({ id: m.id, produto: m.item?.nome ?? '', quantidade: Number(m.quantidade), custoUnitario: Number(m.custoUnitario), data: m.data })),
+      receitas: receitas.map((r) => ({ ...r, valor: Number(r.valor) })),
+      totais: { receitas: receitas.reduce((s, r) => s + Number(r.valor), 0), noFluxo },
+    });
   });
 
   // DELETE /pedidos/:id

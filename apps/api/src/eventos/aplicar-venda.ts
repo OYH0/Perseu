@@ -82,6 +82,8 @@ export async function aplicarVendaRealizada(ev: Evento): Promise<void> {
         categoria: 'Vendas',
         valor: v.total,
         status: v.pago ? 'Recebida' : 'Pendente',
+        // Venda paga = recebimento efetivo na data da venda → entra no Fluxo de Caixa realizado.
+        dataRecebimento: v.pago ? new Date(v.ocorridaEm) : null,
         origemVendaId: v.vendaId,
         clienteId,
         observacoes: `PDV · ${v.formaPagamento} · venda #${v.vendaId.slice(0, 8)}`,
