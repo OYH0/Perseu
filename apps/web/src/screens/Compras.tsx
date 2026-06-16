@@ -329,7 +329,7 @@ function DetalheDocumento({ documentoId, empresaId, onClose, onMudou }: { docume
 
 /* ─── Modal: criar produto da nota (pré-preenchido) sem sair da tela ───────── */
 function CriarProdutoNF({ item, empresaId, onClose, onCriado }: { item: ItemDoc; empresaId: string; onClose: () => void; onCriado: () => void }) {
-  const { grupo } = useGrupo();
+  const { grupo, refetch } = useGrupo();
   const tipos = (grupo?.tiposEstoque ?? []).filter((t) => t.ativo);
   const [nome, setNome] = useState(item.descricaoNota);
   const [tipoEstoque, setTipoEstoque] = useState(tipos[0]?.slug ?? '');
@@ -339,6 +339,18 @@ function CriarProdutoNF({ item, empresaId, onClose, onCriado }: { item: ItemDoc;
   const [minimo, setMinimo] = useState('0');
   const [marca, setMarca] = useState('');
   const [erro, setErro] = useState<string | null>(null);
+  const [criandoTipo, setCriandoTipo] = useState(false);
+  const [novoTipoNome, setNovoTipoNome] = useState('');
+
+  // Cria um Tipo de Estoque NOVO sem sair do wizard (multi-segmento: Vestuário, Eletrônicos…).
+  const criarTipo = useMutation({
+    mutationFn: async (nomeTipo: string) => {
+      const slug = nomeTipo.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+      return (await api.post('/admin/tipos-estoque', { nome: nomeTipo.trim(), slug })).data as { slug: string };
+    },
+    onSuccess: (t) => { refetch(); setTipoEstoque(t.slug); setCriandoTipo(false); setNovoTipoNome(''); setErro(null); },
+    onError: (e: unknown) => setErro((e as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Não foi possível criar o tipo de estoque.'),
+  });
 
   const criar = useMutation({
     mutationFn: async () =>
@@ -371,26 +383,38 @@ function CriarProdutoNF({ item, empresaId, onClose, onCriado }: { item: ItemDoc;
         <Campo label="Nome"><Input value={nome} onChange={(e) => setNome(e.target.value)} style={{ width: '100%' }} /></Campo>
 
         <Campo label="Onde esse item será armazenado?">
-          {tipos.length === 0 ? (
-            <div style={{ fontSize: 12, color: 'var(--danger)' }}>Nenhum tipo de estoque cadastrado no grupo.</div>
-          ) : (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {tipos.map((t) => (
-                <button
-                  key={t.slug}
-                  onClick={() => setTipoEstoque(t.slug)}
-                  style={{
-                    padding: '7px 12px', borderRadius: 8, fontSize: 12.5, cursor: 'pointer',
-                    border: `1px solid ${tipoEstoque === t.slug ? 'var(--accent)' : 'var(--bd-1)'}`,
-                    background: tipoEstoque === t.slug ? 'var(--accent-soft)' : 'var(--bg-0)',
-                    color: tipoEstoque === t.slug ? 'var(--accent)' : 'var(--fg-1)', fontWeight: tipoEstoque === t.slug ? 600 : 400,
-                  }}
-                >
-                  {t.nome}
-                </button>
-              ))}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+            {tipos.map((t) => (
+              <button
+                key={t.slug}
+                onClick={() => setTipoEstoque(t.slug)}
+                style={{
+                  padding: '7px 12px', borderRadius: 8, fontSize: 12.5, cursor: 'pointer',
+                  border: `1px solid ${tipoEstoque === t.slug ? 'var(--accent)' : 'var(--bd-1)'}`,
+                  background: tipoEstoque === t.slug ? 'var(--accent-soft)' : 'var(--bg-0)',
+                  color: tipoEstoque === t.slug ? 'var(--accent)' : 'var(--fg-1)', fontWeight: tipoEstoque === t.slug ? 600 : 400,
+                }}
+              >
+                {t.nome}
+              </button>
+            ))}
+            {!criandoTipo && (
+              <button
+                onClick={() => { setCriandoTipo(true); setErro(null); }}
+                style={{ padding: '7px 12px', borderRadius: 8, fontSize: 12.5, cursor: 'pointer', border: '1px dashed var(--accent)', background: 'transparent', color: 'var(--accent)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}
+              >
+                <Icons.plus size={12} /> Novo tipo
+              </button>
+            )}
+          </div>
+          {criandoTipo && (
+            <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+              <Input value={novoTipoNome} onChange={(e) => setNovoTipoNome(e.target.value)} placeholder="Nome do tipo (ex.: Vestuário, Eletrônicos)" style={{ flex: 1 }} />
+              <Button variant="primary" size="sm" disabled={criarTipo.isPending || novoTipoNome.trim().length < 2} onClick={() => criarTipo.mutate(novoTipoNome)}>{criarTipo.isPending ? 'Criando…' : 'Criar'}</Button>
+              <Button size="sm" onClick={() => { setCriandoTipo(false); setNovoTipoNome(''); }}>Cancelar</Button>
             </div>
           )}
+          {tipos.length === 0 && !criandoTipo && <div style={{ fontSize: 11.5, color: 'var(--fg-3)', marginTop: 4 }}>Nenhum tipo ainda — clique em “+ Novo tipo”.</div>}
         </Campo>
 
         <div style={{ display: 'flex', gap: 10 }}>
