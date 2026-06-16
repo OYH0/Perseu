@@ -7,10 +7,22 @@ export const despesaSchema = z.object({
   // categoria/subcategoria são white-label (definidas por grupo na personalização)
   categoria: z.string().min(1).max(60),
   subcategoria: z.string().max(60).optional().nullable(),
+  // Centro de custo (texto livre white-label): câmara fria, marca, evento, etc.
+  centroCusto: z.string().max(80).optional().nullable(),
+  fornecedorId: z.string().uuid().optional().nullable(),
   valor: z.number({ invalid_type_error: 'Valor deve ser um número positivo' }).positive('Valor deve ser um número positivo'),
-  status: z.enum(['Pendente', 'Pago', 'Atrasado', 'Cancelado']).default('Pendente'),
+  status: z.enum(['Pendente', 'Pago', 'Parcelado', 'Atrasado', 'Cancelado']).default('Pendente'),
   numeronf: z.string().optional(),
   observacoes: z.string().optional(),
+  // ── Pagamento (status = Pago) ──
+  dataPagamento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida').optional().nullable(),
+  formaPagamento: z.enum(['PIX', 'Dinheiro', 'Cartão débito', 'Cartão crédito', 'Boleto', 'Transferência']).optional().nullable(),
+  contaBanco: z.string().max(80).optional().nullable(),
+  juros: z.number().nonnegative().default(0),
+  multa: z.number().nonnegative().default(0),
+  desconto: z.number().nonnegative().default(0),
+  // ── Parcelamento (status = Parcelado): nº de parcelas a gerar (cada uma vira uma Despesa) ──
+  parcelas: z.number().int().min(2).max(60).optional(),
 });
 
 export const despesaFiltroSchema = z.object({

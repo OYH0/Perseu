@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
+import { randomUUID } from 'node:crypto';
 import { despesaSchema, despesaFiltroSchema } from '@churrascaria/shared';
-import { calcularJuros, calcularDiasAtraso, estaAtrasado, parseDataLocal } from '@churrascaria/shared';
+import { calcularJuros, calcularDiasAtraso, estaAtrasado, parseDataLocal, calcularValorPago, gerarParcelas } from '@churrascaria/shared';
 import { registrarAuditoria } from '../audit/audit.service.js';
 import { prisma } from '../../db/prisma.js';
 import { redis } from '../../db/redis.js';
@@ -134,11 +135,49 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
   // authorizeEmpresa lê o empresaId do BODY → precisa rodar em preHandler (body já parseado).
   app.post('/', { onRequest: [app.authenticate], preHandler: [authorizeEmpresa('empresaId')] }, async (request, reply) => {
     const input = despesaSchema.parse(request.body);
+    // `parcelas` é só de entrada (gera N linhas); o resto são colunas reais.
+    const { parcelas, dataVencimento, dataPagamento, status, valor, juros, multa, desconto, ...resto } = input;
+
+    // ── Parcelamento: gera N despesas (cada uma Pendente) ligadas por grupoParcelamento ──
+    if (status === 'Parcelado' && parcelas && parcelas >= 2) {
+      const grupo = randomUUID();
+      const linhas = gerarParcelas(valor, parcelas, dataVencimento);
+      const created = await prisma.$transaction(
+        linhas.map((pa) =>
+          prisma.despesa.create({
+            data: {
+              ...resto,
+              descricao: `${resto.descricao} (${pa.numero}/${pa.total})`,
+              valor: pa.valor,
+              dataVencimento: parseDataLocal(pa.dataVencimento),
+              status: 'Pendente',
+              juros, multa, desconto,
+              parcelaNumero: pa.numero,
+              parcelaTotal: pa.total,
+              grupoParcelamento: grupo,
+            },
+          }),
+        ),
+      );
+      await invalidarCacheKpis(input.empresaId);
+      await registrarAuditoria({
+        req: request, acao: 'create', modulo: 'despesa', entidadeId: created[0]?.id,
+        empresaId: input.empresaId, descricao: `Criou ${parcelas} parcelas de "${resto.descricao}"`, depois: { grupoParcelamento: grupo, parcelas: created.length },
+      });
+      return reply.code(201).send({ parcelado: true, grupoParcelamento: grupo, parcelas: created.length, despesas: created });
+    }
+
+    // ── Despesa única ──
+    const pago = status === 'Pago';
     const despesa = await prisma.despesa.create({
       data: {
-        ...input,
-        valor: input.valor,
-        dataVencimento: parseDataLocal(input.dataVencimento),
+        ...resto,
+        valor,
+        dataVencimento: parseDataLocal(dataVencimento),
+        status,
+        juros, multa, desconto,
+        dataPagamento: pago ? parseDataLocal(dataPagamento ?? dataVencimento) : dataPagamento ? parseDataLocal(dataPagamento) : null,
+        valorPago: pago ? calcularValorPago(valor, juros, multa, desconto) : null,
       },
     });
     await invalidarCacheKpis(input.empresaId);
@@ -162,11 +201,24 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
 
+    // `parcelas` não é coluna; datas precisam de parse local; valorPago é derivado.
+    const { parcelas: _p, dataVencimento: dv, dataPagamento: dp, ...resto } = input;
+    const novoStatus = input.status ?? despesa.status;
+    const valor = input.valor ?? Number(despesa.valor);
+    const juros = input.juros ?? Number(despesa.juros);
+    const multa = input.multa ?? Number(despesa.multa);
+    const desconto = input.desconto ?? Number(despesa.desconto);
+    const pago = novoStatus === 'Pago';
+
     const updated = await prisma.despesa.update({
       where: { id },
       data: {
-        ...input,
-        ...(input.dataVencimento && { dataVencimento: parseDataLocal(input.dataVencimento) }),
+        ...resto,
+        ...(dv && { dataVencimento: parseDataLocal(dv) }),
+        ...(dp !== undefined && { dataPagamento: dp ? parseDataLocal(dp) : null }),
+        // Ao virar Pago sem data informada, carimba a data de vencimento; ao sair de Pago, limpa o valorPago.
+        ...(pago && dp === undefined && despesa.dataPagamento == null && { dataPagamento: parseDataLocal(dv ?? despesa.dataVencimento.toISOString().slice(0, 10)) }),
+        valorPago: pago ? calcularValorPago(valor, juros, multa, desconto) : null,
       },
     });
     await invalidarCacheKpis(despesa.empresaId);

@@ -329,6 +329,20 @@ model Despesa {
   status          String   @default("Pendente")
   observacoes     String?
   fornecedorId   String?
+  // Centro de custo (white-label, texto livre): câmara fria, marca, evento, etc.
+  centroCusto     String?
+  // ── Pagamento (preenchidos quando status = Pago) ──
+  dataPagamento   DateTime?
+  formaPagamento  String?   // PIX | Dinheiro | Cartão débito | Cartão crédito | Boleto | Transferência
+  contaBanco      String?
+  juros           Decimal  @default(0) @db.Decimal(12, 2)
+  multa           Decimal  @default(0) @db.Decimal(12, 2)
+  desconto        Decimal  @default(0) @db.Decimal(12, 2)
+  valorPago       Decimal? @db.Decimal(12, 2) // valor + juros + multa − desconto (no pagamento)
+  // ── Parcelamento: cada parcela é uma Despesa própria, ligadas por grupoParcelamento ──
+  parcelaNumero     Int?
+  parcelaTotal      Int?
+  grupoParcelamento String?
   createdById     String?
   updatedById     String?
   deletedAt       DateTime?
@@ -346,6 +360,7 @@ model Despesa {
   @@index([empresaId, status])
   @@index([empresaId, dataVencimento])
   @@index([documentoCompraId])
+  @@index([grupoParcelamento])
 }
 
 model Receita {

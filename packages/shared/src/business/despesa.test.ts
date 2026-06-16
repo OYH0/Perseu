@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatarBannerAtrasadas } from './despesa';
+import { formatarBannerAtrasadas, calcularValorPago, gerarParcelas } from './despesa';
 
 describe('formatarBannerAtrasadas — spec 4.2', () => {
   it('5 fornecedores → lista 3 primeiros + "e mais 2"', () => {
@@ -42,5 +42,40 @@ describe('formatarBannerAtrasadas — spec 4.2', () => {
   it('formata o valor em BRL e devolve no objeto', () => {
     const banner = formatarBannerAtrasadas(['Le Creuset'], 1, 4951.17);
     expect(banner.valorFormatado).toBe('R$ 4.951,17');
+  });
+});
+
+describe('calcularValorPago — original + juros + multa − desconto', () => {
+  it('exemplo da spec: 5000 + 150 + 50 − 0 = 5200', () => {
+    expect(calcularValorPago(5000, 150, 50, 0)).toBe(5200);
+  });
+  it('aplica desconto', () => {
+    expect(calcularValorPago(1000, 0, 0, 100)).toBe(900);
+  });
+  it('sem encargos = valor original', () => {
+    expect(calcularValorPago(800)).toBe(800);
+  });
+  it('nunca negativo (desconto maior que tudo)', () => {
+    expect(calcularValorPago(100, 0, 0, 999)).toBe(0);
+  });
+});
+
+describe('gerarParcelas — vencimento mensal e soma exata', () => {
+  it('12000 em 6x = 6 parcelas de 2000, vencendo mês a mês', () => {
+    const ps = gerarParcelas(12000, 6, '2026-01-10');
+    expect(ps).toHaveLength(6);
+    expect(ps.map((p) => p.valor)).toEqual([2000, 2000, 2000, 2000, 2000, 2000]);
+    expect(ps[0]!.dataVencimento).toBe('2026-01-10');
+    expect(ps[1]!.dataVencimento).toBe('2026-02-10');
+    expect(ps[5]!.dataVencimento).toBe('2026-06-10');
+    expect(ps[0]!.numero).toBe(1);
+    expect(ps[0]!.total).toBe(6);
+  });
+  it('resíduo de arredondamento vai na última parcela; soma = total', () => {
+    const ps = gerarParcelas(100, 3, '2026-01-31');
+    const soma = ps.reduce((s, p) => s + p.valor, 0);
+    expect(Math.round(soma * 100) / 100).toBe(100);
+    expect(ps[0]!.valor).toBe(33.33);
+    expect(ps[2]!.valor).toBe(33.34);
   });
 });

@@ -155,3 +155,74 @@ describe('Despesas — KPIs + juros (§4.1)', () => {
     expect(res.statusCode).toBe(400);
   });
 });
+
+describe('Despesas — financeiro avançado (P0+P1)', () => {
+  beforeAll(async () => { await getApp(); });
+  afterAll(async () => { await closeAll(); });
+  beforeEach(async () => { await resetDb(); });
+
+  it('status Parcelado gera N despesas Pendentes numeradas, mesmo grupo e soma exata', async () => {
+    const seed = await seedSimples();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    const res = await app.inject({
+      method: 'POST', url: '/despesas', headers: { authorization: `Bearer ${token}` },
+      payload: { empresaId: seed.empresa.id, descricao: 'Equipamento', categoria: 'Variáveis', dataVencimento: '2026-06-10', valor: 12000, status: 'Parcelado', parcelas: 6 },
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().parcelado).toBe(true);
+    expect(res.json().parcelas).toBe(6);
+
+    const todas = await getPrisma().despesa.findMany({ where: { empresaId: seed.empresa.id }, orderBy: { parcelaNumero: 'asc' } });
+    expect(todas).toHaveLength(6);
+    expect(todas.every((d) => d.status === 'Pendente')).toBe(true);
+    expect(todas[0]!.descricao).toContain('(1/6)');
+    expect(todas[0]!.parcelaTotal).toBe(6);
+    expect(todas.every((d) => d.grupoParcelamento && d.grupoParcelamento === todas[0]!.grupoParcelamento)).toBe(true);
+    const soma = todas.reduce((s, d) => s + Number(d.valor), 0);
+    expect(Math.round(soma * 100) / 100).toBe(12000);
+  });
+
+  it('status Pago calcula valorPago = valor + juros + multa − desconto e carimba pagamento', async () => {
+    const seed = await seedSimples();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    const res = await app.inject({
+      method: 'POST', url: '/despesas', headers: { authorization: `Bearer ${token}` },
+      payload: { empresaId: seed.empresa.id, descricao: 'Conta de energia', categoria: 'Fixas', subcategoria: 'Energia', dataVencimento: '2026-06-01', valor: 5000, status: 'Pago', juros: 150, multa: 50, desconto: 0, formaPagamento: 'PIX', contaBanco: 'Banco X', dataPagamento: '2026-06-05' },
+    });
+    expect(res.statusCode).toBe(201);
+    const d = res.json();
+    expect(Number(d.valorPago)).toBe(5200);
+    expect(d.formaPagamento).toBe('PIX');
+    expect(d.dataPagamento).toBeTruthy();
+  });
+
+  it('vincula fornecedor, centro de custo e subcategoria', async () => {
+    const seed = await seedSimples();
+    const p = getPrisma();
+    const forn = await p.fornecedor.create({ data: { empresaId: seed.empresa.id, nome: 'Açougue X', categoria: 'Carnes' } });
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    const res = await app.inject({
+      method: 'POST', url: '/despesas', headers: { authorization: `Bearer ${token}` },
+      payload: { empresaId: seed.empresa.id, descricao: 'Compra de carne', categoria: 'Insumos', subcategoria: 'Carnes', centroCusto: 'Câmara Fria', fornecedorId: forn.id, dataVencimento: '2026-06-01', valor: 8000 },
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().fornecedorId).toBe(forn.id);
+    expect(res.json().centroCusto).toBe('Câmara Fria');
+    expect(res.json().subcategoria).toBe('Carnes');
+  });
+
+  it('editar uma despesa Pendente para Pago recalcula o valorPago', async () => {
+    const seed = await seedSimples();
+    const p = getPrisma();
+    const d = await p.despesa.create({ data: { empresaId: seed.empresa.id, descricao: 'X', categoria: 'Fixas', dataVencimento: new Date('2026-06-01'), valor: 1000, status: 'Pendente' } });
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    const res = await app.inject({ method: 'PUT', url: `/despesas/${d.id}`, headers: { authorization: `Bearer ${token}` }, payload: { status: 'Pago', multa: 100 } });
+    expect(res.statusCode).toBe(200);
+    expect(Number(res.json().valorPago)).toBe(1100);
+    expect(res.json().dataPagamento).toBeTruthy();
+  });
+});
