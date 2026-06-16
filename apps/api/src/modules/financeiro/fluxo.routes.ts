@@ -28,11 +28,16 @@ const fluxoRoutes: FastifyPluginAsync = async (app) => {
     catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
     const { inicio, fim } = bounds;
 
-    const [recReal, recPrev, despReal, despPrev] = await Promise.all([
-      prisma.receita.findMany({ where: { empresaId, deletedAt: null, status: 'Recebida', dataRecebimento: { gte: inicio, lte: fim } }, select: { valor: true, dataRecebimento: true } }),
-      prisma.receita.findMany({ where: { empresaId, deletedAt: null, status: { in: ['Pendente', 'Inadimplente'] }, dataPrevistaRecebimento: { gte: inicio, lte: fim } }, select: { valor: true, dataPrevistaRecebimento: true } }),
-      prisma.despesa.findMany({ where: { empresaId, deletedAt: null, status: 'Pago', dataPagamento: { gte: inicio, lte: fim } }, select: { valor: true, valorPago: true, dataPagamento: true } }),
-      prisma.despesa.findMany({ where: { empresaId, deletedAt: null, status: { notIn: ['Pago', 'Cancelado'] }, dataPrevistaPagamento: { gte: inicio, lte: fim } }, select: { valor: true, dataPrevistaPagamento: true } }),
+    const [recLedger, recSimples, recProj, despLedger, despSimples, despProj] = await Promise.all([
+      // REALIZADO via ledger (cada recebimento/pagamento na sua data)
+      prisma.recebimentoReceita.findMany({ where: { data: { gte: inicio, lte: fim }, receita: { empresaId, deletedAt: null } }, select: { valor: true, data: true } }),
+      // REALIZADO simples (Recebida sem ledger — caminho de quitação direta)
+      prisma.receita.findMany({ where: { empresaId, deletedAt: null, status: 'Recebida', dataRecebimento: { gte: inicio, lte: fim }, recebimentos: { none: {} } }, select: { valor: true, dataRecebimento: true } }),
+      // PROJETADO (saldo em aberto na data prevista)
+      prisma.receita.findMany({ where: { empresaId, deletedAt: null, status: { in: ['Pendente', 'Parcial', 'Inadimplente'] }, dataPrevistaRecebimento: { gte: inicio, lte: fim } }, select: { valor: true, dataPrevistaRecebimento: true, recebimentos: { select: { valor: true } } } }),
+      prisma.pagamentoDespesa.findMany({ where: { data: { gte: inicio, lte: fim }, despesa: { empresaId, deletedAt: null } }, select: { valor: true, juros: true, multa: true, desconto: true, data: true } }),
+      prisma.despesa.findMany({ where: { empresaId, deletedAt: null, status: 'Pago', dataPagamento: { gte: inicio, lte: fim }, pagamentos: { none: {} } }, select: { valor: true, valorPago: true, dataPagamento: true } }),
+      prisma.despesa.findMany({ where: { empresaId, deletedAt: null, status: { in: ['Pendente', 'Parcial', 'Atrasado'] }, dataPrevistaPagamento: { gte: inicio, lte: fim } }, select: { valor: true, dataPrevistaPagamento: true, pagamentos: { select: { valor: true } } } }),
     ]);
 
     const dias = new Map<string, { entradas: number; saidas: number }>();
@@ -44,10 +49,12 @@ const fluxoRoutes: FastifyPluginAsync = async (app) => {
     };
 
     let entradasRealizadas = 0, entradasPrevistas = 0, saidasRealizadas = 0, saidasPrevistas = 0;
-    for (const r of recReal) { const v = Number(r.valor); entradasRealizadas += v; add(r.dataRecebimento!, 'entradas', v); }
-    for (const r of recPrev) { const v = Number(r.valor); entradasPrevistas += v; add(r.dataPrevistaRecebimento!, 'entradas', v); }
-    for (const d of despReal) { const v = d.valorPago != null ? Number(d.valorPago) : Number(d.valor); saidasRealizadas += v; add(d.dataPagamento!, 'saidas', v); }
-    for (const d of despPrev) { const v = Number(d.valor); saidasPrevistas += v; add(d.dataPrevistaPagamento!, 'saidas', v); }
+    for (const x of recLedger) { const v = Number(x.valor); entradasRealizadas += v; add(x.data, 'entradas', v); }
+    for (const r of recSimples) { const v = Number(r.valor); entradasRealizadas += v; add(r.dataRecebimento!, 'entradas', v); }
+    for (const r of recProj) { const pago = r.recebimentos.reduce((s, x) => s + Number(x.valor), 0); const v = Math.max(0, Number(r.valor) - pago); if (v > 0) { entradasPrevistas += v; add(r.dataPrevistaRecebimento!, 'entradas', v); } }
+    for (const p of despLedger) { const v = Number(p.valor) + Number(p.juros) + Number(p.multa) - Number(p.desconto); saidasRealizadas += v; add(p.data, 'saidas', v); }
+    for (const d of despSimples) { const v = d.valorPago != null ? Number(d.valorPago) : Number(d.valor); saidasRealizadas += v; add(d.dataPagamento!, 'saidas', v); }
+    for (const d of despProj) { const pago = d.pagamentos.reduce((s, x) => s + Number(x.valor), 0); const v = Math.max(0, Number(d.valor) - pago); if (v > 0) { saidasPrevistas += v; add(d.dataPrevistaPagamento!, 'saidas', v); } }
 
     const saldoIni = Number(saldoInicial ?? '0') || 0;
     let acumulado = saldoIni;

@@ -1,7 +1,8 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { randomUUID } from 'node:crypto';
-import { despesaSchema, despesaFiltroSchema } from '@churrascaria/shared';
-import { calcularJuros, calcularDiasAtraso, estaAtrasado, parseDataLocal, calcularValorPago, gerarParcelas } from '@churrascaria/shared';
+import { despesaSchema, despesaFiltroSchema, pagamentoDespesaSchema } from '@churrascaria/shared';
+import { calcularJuros, calcularDiasAtraso, estaAtrasado, parseDataLocal, calcularValorPago, gerarParcelas, statusPorPagamento, saldoPendente } from '@churrascaria/shared';
+import type { Prisma } from '@prisma/client';
 import { registrarAuditoria } from '../audit/audit.service.js';
 import { prisma } from '../../db/prisma.js';
 import { redis } from '../../db/redis.js';
@@ -111,16 +112,21 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
         orderBy: { [filtros.orderBy ?? 'dataVencimento']: filtros.orderDir },
         skip: (filtros.page - 1) * filtros.pageSize,
         take: filtros.pageSize,
+        include: { pagamentos: { select: { valor: true } } },
       }),
     ]);
 
     const hoje = new Date();
     const despesasComJuros = data.map((d) => {
+      const { pagamentos, ...rest } = d;
       const valor = Number(d.valor);
+      const totalPagoPrincipal = round2(pagamentos.reduce((s, p) => s + Number(p.valor), 0));
       const diasAtraso = calcularDiasAtraso(d.dataVencimento.toISOString().slice(0, 10), hoje);
       return {
-        ...d,
+        ...rest,
         valor,
+        totalPagoPrincipal,
+        saldoPendente: saldoPendente(valor, totalPagoPrincipal),
         jurosCalculados: diasAtraso > 0 ? round2(calcularJuros(valor, d.dataVencimento.toISOString().slice(0, 10), hoje)) : 0,
         diasAtraso,
       };
@@ -256,6 +262,56 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
     return reply.send(updated);
   });
 
+  // POST /despesas/:id/pagamentos — registra pagamento PARCIAL ou total (ledger).
+  app.post('/:id/pagamentos', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const input = pagamentoDespesaSchema.parse(request.body);
+    const user = request.user as JwtPayload;
+    const despesa = await prisma.despesa.findUnique({ where: { id }, include: { pagamentos: { select: { valor: true } } } });
+    if (!despesa || despesa.deletedAt) return reply.code(404).send({ error: 'Despesa não encontrada' });
+    if (user.papel !== 'master' && !user.empresaIds.includes(despesa.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (despesa.status === 'Cancelado') return reply.code(409).send({ error: 'Despesa cancelada não recebe pagamentos.' });
+
+    const principalPago = despesa.pagamentos.reduce((s, p) => s + Number(p.valor), 0);
+    const saldo = saldoPendente(Number(despesa.valor), principalPago);
+    if (input.valor > saldo + 0.0049) {
+      return reply.code(400).send({ error: `Valor (${input.valor}) excede o saldo pendente (${saldo}).`, code: 'excede_saldo' });
+    }
+
+    const updated = await prisma.$transaction(async (trx) => {
+      await trx.pagamentoDespesa.create({
+        data: {
+          despesaId: id, valor: input.valor, juros: input.juros, multa: input.multa, desconto: input.desconto,
+          data: parseDataLocal(input.data), formaPagamento: input.formaPagamento ?? null, contaBanco: input.contaBanco ?? null,
+          observacao: input.observacao ?? null, createdById: user.sub,
+        },
+      });
+      return recomputarDespesa(trx, id);
+    });
+    await invalidarCacheKpis(despesa.empresaId);
+    await registrarAuditoria({
+      req: request, acao: 'update', modulo: 'despesa', entidadeId: id,
+      empresaId: despesa.empresaId, descricao: `Pagamento de ${input.valor} em "${despesa.descricao}"`, depois: updated,
+    });
+    return reply.code(201).send({ despesa: updated, saldoPendente: saldoPendente(Number(despesa.valor), principalPago + input.valor) });
+  });
+
+  // GET /despesas/:id/pagamentos — histórico do ledger + saldo.
+  app.get('/:id/pagamentos', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const user = request.user as JwtPayload;
+    const despesa = await prisma.despesa.findUnique({ where: { id }, include: { pagamentos: { orderBy: { data: 'asc' } } } });
+    if (!despesa || despesa.deletedAt) return reply.code(404).send({ error: 'Despesa não encontrada' });
+    if (user.papel !== 'master' && !user.empresaIds.includes(despesa.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    const principalPago = despesa.pagamentos.reduce((s, p) => s + Number(p.valor), 0);
+    return reply.send({
+      pagamentos: despesa.pagamentos,
+      totalPagoPrincipal: round2(principalPago),
+      saldoPendente: saldoPendente(Number(despesa.valor), principalPago),
+      status: despesa.status,
+    });
+  });
+
   // DELETE /despesas/:id
   app.delete('/:id', { onRequest: [app.authenticate] }, async (request, reply) => {
     const { id } = request.params as { id: string };
@@ -277,6 +333,24 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
     return reply.send({ ok: true });
   });
 };
+
+/** Recalcula status/valorPago/dataPagamento de uma despesa a partir do ledger de pagamentos. */
+async function recomputarDespesa(trx: Prisma.TransactionClient, despesaId: string) {
+  const desp = await trx.despesa.findUnique({ where: { id: despesaId }, include: { pagamentos: true } });
+  if (!desp) return null;
+  const principal = desp.pagamentos.reduce((s, p) => s + Number(p.valor), 0);
+  const caixa = desp.pagamentos.reduce((s, p) => s + Number(p.valor) + Number(p.juros) + Number(p.multa) - Number(p.desconto), 0);
+  const status = desp.pagamentos.length === 0 ? 'Pendente' : statusPorPagamento(Number(desp.valor), principal);
+  const ultima = desp.pagamentos.reduce<Date | null>((acc, p) => (acc == null || p.data > acc ? p.data : acc), null);
+  return trx.despesa.update({
+    where: { id: despesaId },
+    data: {
+      status,
+      valorPago: desp.pagamentos.length ? round2(caixa) : null,
+      dataPagamento: status === 'Pago' ? ultima : null,
+    },
+  });
+}
 
 async function invalidarCacheKpis(empresaId: string) {
   const keys = await redis.keys(`kpis:despesas:${empresaId}:*`);

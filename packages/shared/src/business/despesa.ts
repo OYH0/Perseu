@@ -22,6 +22,21 @@ export function calcularValorPago(valor: number, juros = 0, multa = 0, desconto 
   return Math.max(0, r2(valor + juros + multa - desconto));
 }
 
+/**
+ * Situação de uma conta a partir do principal já pago/recebido (pagamentos parciais).
+ * Pendente (nada) → Parcial (parte) → Pago (>= valor original). Tolerância p/ centavos.
+ */
+export function statusPorPagamento(valorOriginal: number, totalPrincipalPago: number): 'Pendente' | 'Parcial' | 'Pago' {
+  if (totalPrincipalPago <= 0.0049) return 'Pendente';
+  if (totalPrincipalPago + 0.0049 >= valorOriginal) return 'Pago';
+  return 'Parcial';
+}
+
+/** Saldo ainda em aberto (nunca negativo). */
+export function saldoPendente(valorOriginal: number, totalPrincipalPago: number): number {
+  return Math.max(0, r2(valorOriginal - totalPrincipalPago));
+}
+
 export interface ParcelaGerada {
   numero: number;
   total: number;

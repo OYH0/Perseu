@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatarBannerAtrasadas, calcularValorPago, gerarParcelas } from './despesa';
+import { formatarBannerAtrasadas, calcularValorPago, gerarParcelas, statusPorPagamento, saldoPendente } from './despesa';
 
 describe('formatarBannerAtrasadas — spec 4.2', () => {
   it('5 fornecedores → lista 3 primeiros + "e mais 2"', () => {
@@ -77,5 +77,18 @@ describe('gerarParcelas — vencimento mensal e soma exata', () => {
     expect(Math.round(soma * 100) / 100).toBe(100);
     expect(ps[0]!.valor).toBe(33.33);
     expect(ps[2]!.valor).toBe(33.34);
+  });
+});
+
+describe('statusPorPagamento / saldoPendente — pagamentos parciais', () => {
+  it('nada pago → Pendente; parte → Parcial; tudo → Pago', () => {
+    expect(statusPorPagamento(1000, 0)).toBe('Pendente');
+    expect(statusPorPagamento(1000, 400)).toBe('Parcial');
+    expect(statusPorPagamento(1000, 1000)).toBe('Pago');
+    expect(statusPorPagamento(1000, 1000.004)).toBe('Pago'); // tolerância de centavos
+  });
+  it('saldo = valor − pago, nunca negativo', () => {
+    expect(saldoPendente(1000, 400)).toBe(600);
+    expect(saldoPendente(1000, 1200)).toBe(0);
   });
 });

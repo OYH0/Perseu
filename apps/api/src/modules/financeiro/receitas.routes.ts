@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { receitaSchema, parseDataLocal } from '@churrascaria/shared';
+import { receitaSchema, recebimentoReceitaSchema, parseDataLocal, saldoPendente } from '@churrascaria/shared';
+import type { Prisma } from '@prisma/client';
 import { registrarAuditoria } from '../audit/audit.service.js';
 import { prisma } from '../../db/prisma.js';
 import { redis } from '../../db/redis.js';
@@ -68,11 +69,18 @@ const receitasRoutes: FastifyPluginAsync = async (app) => {
         orderBy: { data: 'desc' },
         skip: (p - 1) * ps,
         take: ps,
-        include: { cliente: { select: { id: true, nome: true } } },
+        include: { cliente: { select: { id: true, nome: true } }, recebimentos: { select: { valor: true } } },
       }),
     ]);
 
-    return reply.send({ data, total, page: p, pageSize: ps, totalPages: Math.ceil(total / ps) });
+    const comSaldo = data.map((r) => {
+      const { recebimentos, ...rest } = r;
+      const valor = Number(r.valor);
+      const totalRecebidoPrincipal = r2(recebimentos.reduce((s, x) => s + Number(x.valor), 0));
+      return { ...rest, totalRecebidoPrincipal, saldoPendente: saldoPendente(valor, totalRecebidoPrincipal) };
+    });
+
+    return reply.send({ data: comSaldo, total, page: p, pageSize: ps, totalPages: Math.ceil(total / ps) });
   });
 
   // POST /receitas
@@ -135,6 +143,52 @@ const receitasRoutes: FastifyPluginAsync = async (app) => {
     return reply.send(updated);
   });
 
+  // POST /receitas/:id/recebimentos — registra recebimento PARCIAL ou total (ledger).
+  app.post('/:id/recebimentos', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const input = recebimentoReceitaSchema.parse(request.body);
+    const user = request.user as JwtPayload;
+    const receita = await prisma.receita.findUnique({ where: { id }, include: { recebimentos: { select: { valor: true } } } });
+    if (!receita || receita.deletedAt) return reply.code(404).send({ error: 'Receita não encontrada' });
+    if (user.papel !== 'master' && !user.empresaIds.includes(receita.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (receita.status === 'Cancelada') return reply.code(409).send({ error: 'Receita cancelada não recebe recebimentos.' });
+
+    const principalRecebido = receita.recebimentos.reduce((s, x) => s + Number(x.valor), 0);
+    const saldo = saldoPendente(Number(receita.valor), principalRecebido);
+    if (input.valor > saldo + 0.0049) {
+      return reply.code(400).send({ error: `Valor (${input.valor}) excede o saldo a receber (${saldo}).`, code: 'excede_saldo' });
+    }
+
+    const updated = await prisma.$transaction(async (trx) => {
+      await trx.recebimentoReceita.create({
+        data: { receitaId: id, valor: input.valor, data: parseDataLocal(input.data), formaPagamento: input.formaPagamento ?? null, observacao: input.observacao ?? null, createdById: user.sub },
+      });
+      return recomputarReceita(trx, id);
+    });
+    await invalidarCache(receita.empresaId);
+    await registrarAuditoria({
+      req: request, acao: 'update', modulo: 'receita', entidadeId: id,
+      empresaId: receita.empresaId, descricao: `Recebimento de ${input.valor} em "${receita.descricao}"`, depois: updated,
+    });
+    return reply.code(201).send({ receita: updated, saldoPendente: saldoPendente(Number(receita.valor), principalRecebido + input.valor) });
+  });
+
+  // GET /receitas/:id/recebimentos — histórico do ledger + saldo.
+  app.get('/:id/recebimentos', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const user = request.user as JwtPayload;
+    const receita = await prisma.receita.findUnique({ where: { id }, include: { recebimentos: { orderBy: { data: 'asc' } } } });
+    if (!receita || receita.deletedAt) return reply.code(404).send({ error: 'Receita não encontrada' });
+    if (user.papel !== 'master' && !user.empresaIds.includes(receita.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    const principalRecebido = receita.recebimentos.reduce((s, x) => s + Number(x.valor), 0);
+    return reply.send({
+      recebimentos: receita.recebimentos,
+      totalRecebidoPrincipal: r2(principalRecebido),
+      saldoPendente: saldoPendente(Number(receita.valor), principalRecebido),
+      status: receita.status,
+    });
+  });
+
   // DELETE /receitas/:id
   app.delete('/:id', { onRequest: [app.authenticate] }, async (request, reply) => {
     const { id } = request.params as { id: string };
@@ -151,6 +205,20 @@ const receitasRoutes: FastifyPluginAsync = async (app) => {
     return reply.send({ ok: true });
   });
 };
+
+/** Recalcula status/dataRecebimento de uma receita a partir do ledger de recebimentos. */
+async function recomputarReceita(trx: Prisma.TransactionClient, receitaId: string) {
+  const rec = await trx.receita.findUnique({ where: { id: receitaId }, include: { recebimentos: true } });
+  if (!rec) return null;
+  const recebido = rec.recebimentos.reduce((s, x) => s + Number(x.valor), 0);
+  const eps = 0.0049;
+  const status = recebido <= eps ? 'Pendente' : recebido + eps >= Number(rec.valor) ? 'Recebida' : 'Parcial';
+  const ultima = rec.recebimentos.reduce<Date | null>((acc, x) => (acc == null || x.data > acc ? x.data : acc), null);
+  return trx.receita.update({
+    where: { id: receitaId },
+    data: { status, dataRecebimento: status === 'Recebida' ? ultima : null },
+  });
+}
 
 async function invalidarCache(empresaId: string) {
   const keys = await redis.keys(`kpis:receitas:${empresaId}:*`);

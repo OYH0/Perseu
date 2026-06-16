@@ -358,11 +358,35 @@ model Despesa {
   fornecedor Fornecedor? @relation(fields: [fornecedorId], references: [id])
   createdBy  Usuario?    @relation("DespesaCriadaPor", fields: [createdById], references: [id])
   documentoCompra DocumentoCompra? @relation(fields: [documentoCompraId], references: [id])
+  pagamentos PagamentoDespesa[]
 
   @@index([empresaId, status])
   @@index([empresaId, dataVencimento])
   @@index([documentoCompraId])
   @@index([grupoParcelamento])
+}
+
+// Ledger de pagamentos de uma despesa (pagamentos PARCIAIS ou total). Fonte de
+// verdade do quanto/quando foi pago: status e valorPago da Despesa derivam daqui.
+model PagamentoDespesa {
+  id             String   @id @default(uuid())
+  despesaId      String
+  valor          Decimal  @db.Decimal(12, 2) // principal abatido neste pagamento
+  juros          Decimal  @default(0) @db.Decimal(12, 2)
+  multa          Decimal  @default(0) @db.Decimal(12, 2)
+  desconto       Decimal  @default(0) @db.Decimal(12, 2)
+  data           DateTime // data efetiva (fluxo de caixa realizado)
+  formaPagamento String?
+  contaBanco     String?
+  comprovanteUrl String?  // anexo de comprovante (upload)
+  observacao     String?
+  createdById    String?
+  createdAt      DateTime @default(now())
+
+  despesa Despesa @relation(fields: [despesaId], references: [id], onDelete: Cascade)
+
+  @@index([despesaId])
+  @@index([data])
 }
 
 model Receita {
@@ -390,9 +414,28 @@ model Receita {
   empresa   Empresa  @relation(fields: [empresaId], references: [id])
   cliente   Cliente? @relation(fields: [clienteId], references: [id])
   createdBy Usuario? @relation("ReceitaCriadaPor", fields: [createdById], references: [id])
+  recebimentos RecebimentoReceita[]
 
   @@index([empresaId, status])
   @@index([empresaId, data])
+}
+
+// Ledger de recebimentos de uma receita (recebimentos PARCIAIS ou total). Fonte
+// de verdade do quanto/quando foi recebido; status/valorRecebido derivam daqui.
+model RecebimentoReceita {
+  id             String   @id @default(uuid())
+  receitaId      String
+  valor          Decimal  @db.Decimal(12, 2)
+  data           DateTime // data efetiva (fluxo de caixa realizado)
+  formaPagamento String?
+  observacao     String?
+  createdById    String?
+  createdAt      DateTime @default(now())
+
+  receita Receita @relation(fields: [receitaId], references: [id], onDelete: Cascade)
+
+  @@index([receitaId])
+  @@index([data])
 }
 
 // ─── ESTOQUE ─────────────────────────────────────────────────────────────────

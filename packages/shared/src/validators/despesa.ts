@@ -11,7 +11,7 @@ export const despesaSchema = z.object({
   centroCusto: z.string().max(80).optional().nullable(),
   fornecedorId: z.string().uuid().optional().nullable(),
   valor: z.number({ invalid_type_error: 'Valor deve ser um número positivo' }).positive('Valor deve ser um número positivo'),
-  status: z.enum(['Pendente', 'Pago', 'Parcelado', 'Atrasado', 'Cancelado']).default('Pendente'),
+  status: z.enum(['Pendente', 'Pago', 'Parcial', 'Parcelado', 'Atrasado', 'Cancelado']).default('Pendente'),
   numeronf: z.string().optional(),
   observacoes: z.string().optional(),
   // ── Pagamento (status = Pago) ──
@@ -27,8 +27,21 @@ export const despesaSchema = z.object({
   dataPrevistaPagamento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida').optional().nullable(),
 });
 
+/** Um pagamento (parcial ou total) registrado no ledger de uma despesa. */
+export const pagamentoDespesaSchema = z.object({
+  valor: z.number({ invalid_type_error: 'Valor deve ser positivo' }).positive('Valor deve ser positivo'),
+  data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida'),
+  juros: z.number().nonnegative().default(0),
+  multa: z.number().nonnegative().default(0),
+  desconto: z.number().nonnegative().default(0),
+  formaPagamento: z.enum(['PIX', 'Dinheiro', 'Cartão débito', 'Cartão crédito', 'Boleto', 'Transferência']).optional().nullable(),
+  contaBanco: z.string().max(80).optional().nullable(),
+  observacao: z.string().max(300).optional().nullable(),
+});
+export type PagamentoDespesaInput = z.infer<typeof pagamentoDespesaSchema>;
+
 export const despesaFiltroSchema = z.object({
-  status: z.enum(['Todas', 'Pago', 'Pendente', 'Atrasado', 'Parcelado', 'Cancelado']).optional(),
+  status: z.enum(['Todas', 'Pago', 'Pendente', 'Parcial', 'Atrasado', 'Parcelado', 'Cancelado']).optional(),
   categoria: z.string().optional(),
   subcategoria: z.string().optional(),
   centroCusto: z.string().optional(),
