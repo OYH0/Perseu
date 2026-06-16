@@ -11,7 +11,7 @@ import {
 } from '@churrascaria/shared';
 import { api, downloadPdf, type Paginated } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
-import { DespesaForm, type DespesaFormValues } from './despesas/DespesaForm';
+import { DespesaForm, type DespesaFormValues, type DespesaStatus } from './despesas/DespesaForm';
 import { useCategorias } from '../grupo/useCategorias';
 import { usePeriodo, periodoParams } from '../periodo/PeriodoContext';
 import { PeriodFilter } from '../ui/PeriodFilter';
@@ -41,12 +41,51 @@ interface DespesaApi {
   empresaId: string;
   categoria: Categoria;
   subcategoria: string | null;
+  centroCusto: string | null;
+  fornecedorId: string | null;
   numeronf: string | null;
   valor: number;
+  valorPago: number | null;
   status: Status;
+  formaPagamento: string | null;
+  contaBanco: string | null;
+  dataPagamento: string | null;
+  juros: number;
+  multa: number;
+  desconto: number;
   jurosCalculados: number;
   diasAtraso: number;
   observacoes?: string | null;
+}
+
+const numStr = (s?: string) => Number((s ?? '').toString().replace(',', '.')) || 0;
+
+/** Converte os valores do formulário no corpo da API (campos condicionais por status). */
+function toPayload(v: DespesaFormValues): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    dataVencimento: v.dataVencimento,
+    descricao: v.descricao,
+    categoria: v.categoria,
+    subcategoria: v.subcategoria || undefined,
+    centroCusto: v.centroCusto || undefined,
+    fornecedorId: v.fornecedorId || undefined,
+    valor: Number(v.valor),
+    status: v.status,
+    numeronf: v.numeronf || undefined,
+    observacoes: v.observacoes || undefined,
+  };
+  if (v.status === 'Pago') {
+    body.dataPagamento = v.dataPagamento || v.dataVencimento;
+    body.formaPagamento = v.formaPagamento || undefined;
+    body.contaBanco = v.contaBanco || undefined;
+    body.juros = numStr(v.juros);
+    body.multa = numStr(v.multa);
+    body.desconto = numStr(v.desconto);
+  }
+  if (v.status === 'Parcelado' && v.parcelas) {
+    body.parcelas = parseInt(v.parcelas) || undefined;
+  }
+  return body;
 }
 
 interface DespesasKpis {
@@ -131,44 +170,35 @@ export function Despesas() {
     enabled: !!empresaId,
   });
 
+  const fornecedoresQuery = useQuery({
+    queryKey: ['fornecedores', 'select', empresaId],
+    queryFn: async () =>
+      (await api.get<Paginated<{ id: string; nome: string }>>('/fornecedores', { params: { empresaId, pageSize: 100 } })).data,
+    enabled: !!empresaId,
+  });
+  const fornecedores = fornecedoresQuery.data?.data ?? [];
+
   const invalidateAll = () => {
     qc.invalidateQueries({ queryKey: ['despesas'] });
   };
 
   const criarMutation = useMutation({
     mutationFn: async (v: DespesaFormValues) =>
-      (
-        await api.post('/despesas', {
-          empresaId,
-          dataVencimento: v.dataVencimento,
-          descricao: v.descricao,
-          categoria: v.categoria,
-          subcategoria: v.subcategoria || undefined,
-          valor: Number(v.valor),
-          numeronf: v.numeronf || undefined,
-          observacoes: v.observacoes || undefined,
-        })
-      ).data,
-    onSuccess: () => {
+      (await api.post('/despesas', { empresaId, ...toPayload(v) })).data,
+    onSuccess: (data) => {
       setNovaAberta(false);
       invalidateAll();
-      setFeedback('Despesa criada com sucesso');
+      setFeedback(
+        data && typeof data === 'object' && 'parcelado' in data
+          ? `${(data as { parcelas: number }).parcelas} parcelas criadas com sucesso`
+          : 'Despesa criada com sucesso',
+      );
     },
   });
 
   const editarMutation = useMutation({
     mutationFn: async ({ id, v }: { id: string; v: DespesaFormValues }) =>
-      (
-        await api.put(`/despesas/${id}`, {
-          dataVencimento: v.dataVencimento,
-          descricao: v.descricao,
-          categoria: v.categoria,
-          subcategoria: v.subcategoria || undefined,
-          valor: Number(v.valor),
-          numeronf: v.numeronf || undefined,
-          observacoes: v.observacoes || undefined,
-        })
-      ).data,
+      (await api.put(`/despesas/${id}`, toPayload(v))).data,
     onSuccess: () => {
       setEditar(null);
       invalidateAll();
@@ -357,6 +387,9 @@ export function Despesas() {
                       {d.subcategoria && (
                         <span style={{ fontSize: 11, color: 'var(--fg-3)', marginLeft: 6 }}>› {d.subcategoria}</span>
                       )}
+                      {d.centroCusto && (
+                        <span style={{ fontSize: 11, color: 'var(--fg-3)', marginLeft: 6 }}>· {d.centroCusto}</span>
+                      )}
                     </td>
                     <td style={tdStyle}>
                       <span className="mono" style={{ color: 'var(--fg-3)' }}>
@@ -458,6 +491,7 @@ export function Despesas() {
       >
         <DespesaForm
           initial={prefill ?? undefined}
+          fornecedores={fornecedores}
           onCancel={() => setNovaAberta(false)}
           submitting={criarMutation.isPending}
           onSubmit={(v) => criarMutation.mutateAsync(v).catch((e) => alert((e as Error).message))}
@@ -473,14 +507,25 @@ export function Despesas() {
       >
         {editar && (
           <DespesaForm
+            modoEdicao
+            fornecedores={fornecedores}
             initial={{
               dataVencimento: editar.dataVencimento.slice(0, 10),
               descricao: editar.descricao,
               categoria: editar.categoria,
               subcategoria: editar.subcategoria ?? '',
+              centroCusto: editar.centroCusto ?? '',
+              fornecedorId: editar.fornecedorId ?? '',
               valor: String(editar.valor),
+              status: editar.status as DespesaStatus,
               numeronf: editar.numeronf ?? '',
               observacoes: editar.observacoes ?? '',
+              dataPagamento: editar.dataPagamento ? editar.dataPagamento.slice(0, 10) : '',
+              formaPagamento: editar.formaPagamento ?? 'PIX',
+              contaBanco: editar.contaBanco ?? '',
+              juros: editar.juros ? String(editar.juros) : '',
+              multa: editar.multa ? String(editar.multa) : '',
+              desconto: editar.desconto ? String(editar.desconto) : '',
             }}
             onCancel={() => setEditar(null)}
             submitting={editarMutation.isPending}
