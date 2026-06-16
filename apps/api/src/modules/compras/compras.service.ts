@@ -97,6 +97,54 @@ export async function obterDocumento(id: string, empresaId: string) {
   return doc;
 }
 
+/**
+ * RASTREABILIDADE (Documento Único de Origem) — mostra o que o documento GEROU:
+ * Compra (pedido) · Estoque (movimentações) · Financeiro (contas a pagar) · Fluxo.
+ * Genérico/multi-segmento: não conhece o segmento do produto.
+ */
+export async function rastreabilidadeDocumento(id: string, empresaId: string) {
+  const doc = await prisma.documentoCompra.findFirst({
+    where: { id, empresaId },
+    include: {
+      pedido: { select: { id: true, numero: true, status: true, valorTotal: true } },
+      despesas: { select: { id: true, descricao: true, valor: true, status: true, dataVencimento: true, dataPrevistaPagamento: true, valorPago: true } },
+    },
+  });
+  if (!doc) throw new CompraError(404, 'Documento não encontrado.');
+
+  const movimentacoes = doc.pedidoId
+    ? await prisma.movimentacaoEstoque.findMany({
+        where: { pedidoId: doc.pedidoId, motivo: 'entrada_nf' },
+        orderBy: { data: 'asc' },
+        select: { id: true, quantidade: true, custoUnitario: true, data: true, item: { select: { nome: true } } },
+      })
+    : [];
+
+  const totalContas = doc.despesas.reduce((s, d) => s + Number(d.valor), 0);
+  const noFluxo = doc.despesas.filter((d) => d.dataPrevistaPagamento != null || d.status === 'Pago').length;
+
+  const etapas = [
+    { etapa: 'Documento', ok: true, detalhe: doc.numeroNota ? `NF ${doc.numeroNota}` : `Doc ${doc.id.slice(0, 8)}` },
+    { etapa: 'Compra', ok: !!doc.pedido, detalhe: doc.pedido ? `Pedido ${doc.pedido.numero} (${doc.pedido.status})` : 'Ainda não lançado', refId: doc.pedido?.id ?? null },
+    { etapa: 'Estoque', ok: movimentacoes.length > 0, detalhe: `${movimentacoes.length} entrada(s) de estoque` },
+    { etapa: 'Financeiro', ok: doc.despesas.length > 0, detalhe: `${doc.despesas.length} conta(s) a pagar` },
+    { etapa: 'Fluxo de Caixa', ok: noFluxo > 0, detalhe: noFluxo > 0 ? `${noFluxo} conta(s) na projeção` : 'Sem previsão no fluxo' },
+  ];
+
+  return {
+    origem: {
+      tipo: 'DocumentoCompra', id: doc.id, numeroNota: doc.numeroNota, fornecedorNome: doc.fornecedorNome,
+      dataEmissao: doc.dataEmissao, valorTotal: doc.valorTotal != null ? Number(doc.valorTotal) : null,
+      status: doc.status, lancado: doc.status === 'lancado',
+    },
+    etapas,
+    pedido: doc.pedido,
+    movimentacoes: movimentacoes.map((m) => ({ id: m.id, produto: m.item?.nome ?? '', quantidade: Number(m.quantidade), custoUnitario: Number(m.custoUnitario), data: m.data })),
+    despesas: doc.despesas.map((d) => ({ ...d, valor: Number(d.valor), valorPago: d.valorPago != null ? Number(d.valorPago) : null })),
+    totais: { contasAPagar: totalContas, contasNoFluxo: noFluxo, movimentacoes: movimentacoes.length },
+  };
+}
+
 /** Vincula/ignora/marca-como-novo um item do documento (decisão do conferente). */
 export async function revincularItem(
   itemId: string,
@@ -281,10 +329,13 @@ export async function aprovarDocumento(
       let n = 0;
       for (const p of parcelas) {
         n++;
+        const venc = p.vencimento ? new Date(`${p.vencimento}T12:00:00`) : dataDoc;
         await trx.despesa.create({
           data: {
             empresaId, fornecedorId, documentoCompraId: doc.id,
-            dataVencimento: p.vencimento ? new Date(`${p.vencimento}T12:00:00`) : dataDoc,
+            dataVencimento: venc,
+            // Previsão de pagamento = vencimento da duplicata → entra no Fluxo de Caixa projetado.
+            dataPrevistaPagamento: venc,
             descricao: `NF ${doc.numeroNota ?? '—'} ${fornecedorNomeLabel} — parcela ${p.numero || n}/${parcelas.length}`,
             categoria: CATEGORIA_DESPESA_COMPRA, numeronf: doc.numeroNota,
             valor: Number(p.valor ?? 0), status: 'Pendente', createdById: quem.id ?? null,
@@ -296,6 +347,8 @@ export async function aprovarDocumento(
         data: {
           empresaId, fornecedorId, documentoCompraId: doc.id,
           dataVencimento: dataDoc,
+          // Previsão de pagamento = vencimento → entra no Fluxo de Caixa projetado.
+          dataPrevistaPagamento: dataDoc,
           descricao: `NF ${doc.numeroNota ?? '—'} ${fornecedorNomeLabel}`,
           categoria: CATEGORIA_DESPESA_COMPRA, numeronf: doc.numeroNota,
           valor: valorTotal, status: 'Pendente', createdById: quem.id ?? null,

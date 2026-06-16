@@ -9,7 +9,7 @@ import { prisma } from '../../db/prisma.js';
 import { extrairDeXml, ExtracaoError, type ExtracaoDocumento } from './extrator.js';
 import {
   criarDocumento, listarDocumentos, obterDocumento, revincularItem,
-  aprovarDocumento, historicoFornecedor, criarProdutoEVincular, CompraError,
+  aprovarDocumento, historicoFornecedor, criarProdutoEVincular, rastreabilidadeDocumento, CompraError,
 } from './compras.service.js';
 
 /**
@@ -83,6 +83,15 @@ const comprasRoutes: FastifyPluginAsync = async (app) => {
     if (!empresaId) return reply.code(400).send({ error: SEM_EMPRESA });
     const { id } = request.params as { id: string };
     try { return reply.send(await obterDocumento(id, empresaId)); }
+    catch (e) { return tratar(e, reply); }
+  });
+
+  // GET /compras/documentos/:id/rastreabilidade — Documento Único de Origem (o que ele gerou).
+  app.get('/documentos/:id/rastreabilidade', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const empresaId = resolverEmpresa(request.user as JwtPayload, request);
+    if (!empresaId) return reply.code(400).send({ error: SEM_EMPRESA });
+    const { id } = request.params as { id: string };
+    try { return reply.send(await rastreabilidadeDocumento(id, empresaId)); }
     catch (e) { return tratar(e, reply); }
   });
 
