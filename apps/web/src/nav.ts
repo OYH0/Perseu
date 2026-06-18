@@ -51,6 +51,7 @@ export function buildNav(input: BuildNavInput = {}): NavGroup[] {
       id: 'financeiro',
       label: 'Financeiro',
       items: [
+        { id: 'dashboard-exec', label: 'Dashboard Executivo', icon: 'barChart', path: '/financeiro/executivo' },
         { id: 'despesas', label: 'Despesas', icon: 'trendingDown', path: '/despesas' },
         { id: 'receitas', label: 'Receitas', icon: 'trending', path: '/receitas' },
         { id: 'contas-pagar', label: 'Contas a Pagar', icon: 'creditCard', path: '/contas-a-pagar' },

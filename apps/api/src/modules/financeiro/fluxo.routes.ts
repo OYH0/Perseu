@@ -13,6 +13,67 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
  * sem data de previsão simplesmente não entram na projeção.
  */
 const fluxoRoutes: FastifyPluginAsync = async (app) => {
+  // GET /financeiro/dashboard-executivo?empresaId= — risco + top clientes/fornecedores/
+  // categorias/centros + agenda financeira. Saúde+gráfico vêm de /fluxo-caixa.
+  app.get('/dashboard-executivo', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { empresaId } = request.query as { empresaId?: string };
+    const user = request.user as JwtPayload;
+    if (!empresaId) return reply.code(400).send({ error: 'empresaId é obrigatório' });
+    if (!ehDev(user) && !user.empresaIds.includes(empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+
+    const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    const base = { empresaId, deletedAt: null } as const;
+
+    const [
+      vencidasPagar, vencidasReceber,
+      porFornecedor, porCliente, porCategoria, porCentro,
+      proxDespesas, proxReceitas,
+    ] = await Promise.all([
+      prisma.despesa.findMany({ where: { ...base, status: { notIn: ['Pago', 'Cancelado'] }, dataVencimento: { lt: hoje } }, select: { valor: true } }),
+      prisma.receita.findMany({ where: { ...base, status: { in: ['Pendente', 'Parcial', 'Inadimplente'] }, data: { lt: hoje } }, select: { valor: true } }),
+      prisma.despesa.groupBy({ by: ['fornecedorId'], where: { ...base, status: { not: 'Cancelado' }, fornecedorId: { not: null } }, _sum: { valor: true } }),
+      prisma.receita.groupBy({ by: ['clienteId'], where: { ...base, status: { not: 'Cancelada' }, clienteId: { not: null }, valor: { gt: 0 } }, _sum: { valor: true } }),
+      prisma.despesa.groupBy({ by: ['categoria'], where: { ...base, status: { not: 'Cancelado' } }, _sum: { valor: true } }),
+      prisma.despesa.groupBy({ by: ['centroCusto'], where: { ...base, status: { not: 'Cancelado' }, centroCusto: { not: null } }, _sum: { valor: true } }),
+      prisma.despesa.findMany({ where: { ...base, status: { notIn: ['Pago', 'Cancelado'] }, dataPrevistaPagamento: { gte: hoje } }, orderBy: { dataPrevistaPagamento: 'asc' }, take: 12, select: { descricao: true, valor: true, dataPrevistaPagamento: true, fornecedor: { select: { nome: true } } } }),
+      prisma.receita.findMany({ where: { ...base, status: { in: ['Pendente', 'Parcial', 'Inadimplente'] }, dataPrevistaRecebimento: { gte: hoje } }, orderBy: { dataPrevistaRecebimento: 'asc' }, take: 12, select: { descricao: true, valor: true, dataPrevistaRecebimento: true, cliente: { select: { nome: true } } } }),
+    ]);
+
+    // Nomes p/ os tops por id (fornecedor/cliente).
+    const fornIds = porFornecedor.map((g) => g.fornecedorId!).filter(Boolean);
+    const cliIds = porCliente.map((g) => g.clienteId!).filter(Boolean);
+    const [forns, clis] = await Promise.all([
+      prisma.fornecedor.findMany({ where: { id: { in: fornIds } }, select: { id: true, nome: true } }),
+      prisma.cliente.findMany({ where: { id: { in: cliIds } }, select: { id: true, nome: true } }),
+    ]);
+    const fornNome = new Map(forns.map((f) => [f.id, f.nome]));
+    const cliNome = new Map(clis.map((c) => [c.id, c.nome]));
+
+    const topBy = <T>(rows: T[], val: (t: T) => number, label: (t: T) => string, n = 10) =>
+      rows.map((t) => ({ label: label(t), total: r2(val(t)) })).filter((x) => x.total > 0).sort((a, b) => b.total - a.total).slice(0, n);
+
+    const diasAte = (d: Date) => Math.round((new Date(d).setHours(0, 0, 0, 0) - hoje.getTime()) / 86_400_000);
+    const agenda = [
+      ...proxDespesas.map((d) => ({ tipo: 'pagar' as const, descricao: d.descricao, parte: d.fornecedor?.nome ?? null, valor: Number(d.valor), data: d.dataPrevistaPagamento!, dias: diasAte(d.dataPrevistaPagamento!) })),
+      ...proxReceitas.map((r) => ({ tipo: 'receber' as const, descricao: r.descricao, parte: r.cliente?.nome ?? null, valor: Number(r.valor), data: r.dataPrevistaRecebimento!, dias: diasAte(r.dataPrevistaRecebimento!) })),
+    ].sort((a, b) => +new Date(a.data) - +new Date(b.data)).slice(0, 8);
+
+    return reply.send({
+      risco: {
+        contasVencidas: vencidasPagar.length,
+        valorVencido: r2(vencidasPagar.reduce((s, d) => s + Number(d.valor), 0)),
+        recebimentosVencidos: vencidasReceber.length,
+        valorAReceberVencido: r2(vencidasReceber.reduce((s, r) => s + Number(r.valor), 0)),
+      },
+      topClientes: topBy(porCliente, (g) => Number(g._sum.valor ?? 0), (g) => cliNome.get(g.clienteId!) ?? '—'),
+      topFornecedores: topBy(porFornecedor, (g) => Number(g._sum.valor ?? 0), (g) => fornNome.get(g.fornecedorId!) ?? '—'),
+      topCategorias: topBy(porCategoria, (g) => Number(g._sum.valor ?? 0), (g) => g.categoria),
+      topCentrosCusto: topBy(porCentro, (g) => Number(g._sum.valor ?? 0), (g) => g.centroCusto ?? '—'),
+      agenda,
+    });
+  });
+
+
   // GET /financeiro/fluxo-caixa?empresaId=&periodo=&inicio=&fim=&saldoInicial=
   app.get('/fluxo-caixa', { onRequest: [app.authenticate] }, async (request, reply) => {
     const { empresaId, periodo = 'mes', inicio: ini, fim: fi, saldoInicial } =
