@@ -7,6 +7,14 @@ import { formatarMoeda, formatarPaginacao } from '@churrascaria/shared';
 import { api, downloadPdf, type Paginated } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
 import { PedidoForm, type PedidoFormValues } from './pedidos/PedidoForm';
+import { RastreabilidadeTimeline } from './rastreabilidade/Timeline';
+
+interface RastroVenda {
+  origem: { tipo: string; numero: string; origemVendaId: string | null; status: string };
+  etapas: { etapa: string; ok: boolean; detalhe: string }[];
+  movimentacoes: { id: string; produto: string; quantidade: number; custoUnitario: number; data: string }[];
+  receitas: { id: string; descricao: string; valor: number; status: string }[];
+}
 
 type StatusPedido =
   | 'Rascunho'
@@ -154,6 +162,12 @@ export function Pedidos() {
     queryKey: ['pedido', detalhe?.id, 'historico'],
     queryFn: async () => (await api.get<HistoricoEvento[]>(`/pedidos/${detalhe!.id}/historico`)).data,
     enabled: !!detalhe,
+  });
+
+  const rastroQuery = useQuery({
+    queryKey: ['pedido', detalhe?.id, 'rastreabilidade'],
+    queryFn: async () => (await api.get<RastroVenda>(`/pedidos/${detalhe!.id}/rastreabilidade`, { params: { empresaId } })).data,
+    enabled: !!detalhe && detalhe.tipo === 'Venda',
   });
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ['pedidos'] });
@@ -456,6 +470,16 @@ export function Pedidos() {
       >
         {detalheQuery.data && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 12.5 }}>
+            {detalhe?.tipo === 'Venda' && (
+              <RastreabilidadeTimeline
+                titulo="Rastreabilidade da venda — uma origem, tudo nasce dela"
+                etapas={rastroQuery.data?.etapas}
+                derivados={rastroQuery.data ? [
+                  { titulo: 'Baixas de estoque', itens: rastroQuery.data.movimentacoes.map((m) => ({ k: m.id, esq: m.produto, dir: `${m.quantidade} un` })) },
+                  { titulo: 'Receitas geradas', itens: rastroQuery.data.receitas.map((r) => ({ k: r.id, esq: r.descricao, dir: `${formatarMoeda(r.valor)} · ${r.status}` })) },
+                ] : []}
+              />
+            )}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <KV label="Tipo" value={detalheQuery.data.tipo} />
               <KV label="Data" value={detalheQuery.data.data.slice(0, 10).split('-').reverse().join('/')} />
