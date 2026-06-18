@@ -12,6 +12,8 @@ export interface JwtPayload {
   tfa?: boolean;            // 2FA ativo no momento do login (#63)
   grupoId?: string | null;  // grupo do usuário (master/admin/staff)
   empresaIds: string[];
+  // RBAC por módulo (granular): { [empresaId]: { [modulo]: acoes[] } }. Vazio p/ master/dev (bypass).
+  permissoes?: Record<string, Record<string, string[]>>;
   jti?: string;
 }
 
@@ -74,6 +76,47 @@ export function escopoEmpresa(
     return user.empresaIds.includes(empresaId) ? empresaId : { in: ['__sem_acesso__'] };
   }
   return { in: user.empresaIds.length > 0 ? user.empresaIds : ['__sem_acesso__'] };
+}
+
+/**
+ * RBAC granular por MÓDULO (#auditoria-permissoes). DEV e master têm acesso total.
+ * Demais: precisam da ação no módulo (ou '*') nas permissões da empresa-alvo; sem
+ * empresa específica, basta ter a permissão em QUALQUER empresa do usuário.
+ */
+export function temPermissaoModulo(user: JwtPayload, empresaId: string | undefined, modulo: string, acao: string): boolean {
+  if (ehDev(user) || user.papel === 'master') return true;
+  const perms = user.permissoes ?? {};
+  const liberaEm = (mp: Record<string, string[]> | undefined): boolean => {
+    if (!mp) return false;
+    const glob = mp['*'];
+    if (glob && (glob.includes('*') || glob.includes(acao))) return true;
+    const ac = mp[modulo];
+    return !!ac && (ac.includes('*') || ac.includes(acao));
+  };
+  if (empresaId) return liberaEm(perms[empresaId]);
+  return Object.values(perms).some(liberaEm);
+}
+
+const ACAO_POR_METODO: Record<string, string> = { GET: 'visualizar', HEAD: 'visualizar', POST: 'criar', PUT: 'editar', PATCH: 'editar', DELETE: 'excluir' };
+
+/**
+ * preHandler que exige permissão no módulo. A ação vem do método HTTP (GET→visualizar,
+ * POST→criar, PUT/PATCH→editar, DELETE→excluir) salvo override. Resolve a empresa do
+ * query/body. Rode APÓS o authenticate (precisa de request.user).
+ */
+export function requireModulo(modulo: Modulo | string, acaoFixa?: Acao | string) {
+  return async (request: FastifyRequest, reply: FastifyReply) => {
+    const user = request.user as JwtPayload | undefined;
+    if (!user) { await reply.code(401).send({ error: 'Não autenticado' }); return; }
+    if (ehDev(user) || user.papel === 'master') return;
+    const acao = acaoFixa ?? ACAO_POR_METODO[request.method] ?? 'visualizar';
+    const q = request.query as Record<string, string> | undefined;
+    const b = request.body as Record<string, unknown> | null | undefined;
+    const empresaId = q?.['empresaId'] ?? (b && typeof b['empresaId'] === 'string' ? (b['empresaId'] as string) : undefined);
+    if (!temPermissaoModulo(user, empresaId, modulo, acao)) {
+      await reply.code(403).send({ error: `Sem permissão no módulo "${modulo}" (${acao}).`, code: 'sem_permissao_modulo' });
+    }
+  };
 }
 
 export function authorizeEmpresa(empresaIdParam: string = 'empresaId') {

@@ -70,15 +70,34 @@ describe('Auditoria de permissões', () => {
     expect([403, 404]).toContain(res.statusCode); // bloqueado p/ não-DEV
   });
 
-  /* ── GAP documentado: não há permissão por MÓDULO no backend ── */
-  it('GAP: STAFF acessa o módulo Financeiro da própria empresa (módulo NÃO é restrito hoje)', async () => {
+  /* ── RBAC por MÓDULO (gap fechado): staff só-estoque não acessa financeiro ── */
+  it('STAFF (só estoque) NÃO acessa o módulo Financeiro (403 sem_permissao_modulo)', async () => {
+    const seed = await seedSimples(); // staff = permissões só de estoque (visualizar/criar)
+    const app = await getApp();
+    const staffTk = await login(seed.staff.email, seed.staff.senha);
+    const res = await app.inject({ method: 'GET', url: `/despesas?empresaId=${seed.empresa.id}`, headers: { authorization: `Bearer ${staffTk}` } });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().code).toBe('sem_permissao_modulo');
+    void seedDev;
+  });
+
+  it('STAFF (só estoque) ACESSA o módulo Estoque da sua empresa', async () => {
     const seed = await seedSimples();
     const app = await getApp();
     const staffTk = await login(seed.staff.email, seed.staff.senha);
-    // Hoje isto retorna 200: o backend não restringe por módulo (apenas por empresa + papel).
-    // Quando houver RBAC por módulo, este teste deve mudar para 403 p/ um usuário "só estoque".
-    const res = await app.inject({ method: 'GET', url: `/despesas?empresaId=${seed.empresa.id}`, headers: { authorization: `Bearer ${staffTk}` } });
+    const res = await app.inject({ method: 'GET', url: `/estoque/itens?empresaId=${seed.empresa.id}`, headers: { authorization: `Bearer ${staffTk}` } });
     expect(res.statusCode).toBe(200);
-    void seedDev;
+  });
+
+  it('MASTER e ADMIN (permissões *) acessam todos os módulos', async () => {
+    const seed = await seedSimples();
+    const app = await getApp();
+    for (const u of [seed.master, seed.admin]) {
+      const tk = await login(u.email, u.senha);
+      const fin = await app.inject({ method: 'GET', url: `/despesas?empresaId=${seed.empresa.id}`, headers: { authorization: `Bearer ${tk}` } });
+      const est = await app.inject({ method: 'GET', url: `/estoque/itens?empresaId=${seed.empresa.id}`, headers: { authorization: `Bearer ${tk}` } });
+      expect(fin.statusCode).toBe(200);
+      expect(est.statusCode).toBe(200);
+    }
   });
 });

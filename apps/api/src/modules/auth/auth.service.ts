@@ -90,18 +90,36 @@ export async function invalidarSessao(token: string) {
 
 const ORDEM_PAPEL: Record<string, number> = { staff: 0, admin: 1, master: 2 };
 
-export async function buildTokenPayload(usuario: { id: string; email: string; papelSistema?: string | null; twoFactorEnabled?: boolean; empresas: { papel: string; empresaId: string }[] }) {
+/** Normaliza UsuarioEmpresa.permissoes (Json [{modulo,acoes}]) → { modulo: acoes[] }. */
+function mapaPermissoes(perm: unknown): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  if (Array.isArray(perm)) {
+    for (const p of perm as { modulo?: string; acoes?: string[] }[]) {
+      if (p && typeof p.modulo === 'string') out[p.modulo] = Array.isArray(p.acoes) ? p.acoes : [];
+    }
+  }
+  return out;
+}
+
+export async function buildTokenPayload(usuario: { id: string; email: string; papelSistema?: string | null; twoFactorEnabled?: boolean; empresas: { papel: string; empresaId: string; permissoes?: unknown }[] }) {
   const tfa = usuario.twoFactorEnabled === true; // claim: 2FA ativo (gate de plataforma, #63)
   // Usuário de PLATAFORMA (dev/suporte/auditoria): existe FORA dos grupos.
   // empresaIds sempre vazio — mesmo que alguém vincule empresas por engano, o token ignora.
   if (usuario.papelSistema) {
-    return { sub: usuario.id, email: usuario.email, papel: 'master' as const, papelSistema: usuario.papelSistema, tfa, empresaIds: [] as string[], grupoId: null };
+    return { sub: usuario.id, email: usuario.email, papel: 'master' as const, papelSistema: usuario.papelSistema, tfa, empresaIds: [] as string[], grupoId: null, permissoes: {} as Record<string, Record<string, string[]>> };
   }
 
   // Papel = o mais alto entre as empresas do usuário (master > admin > staff).
   let papel: 'master' | 'admin' | 'staff' = 'staff';
   for (const e of usuario.empresas) {
     if ((ORDEM_PAPEL[e.papel] ?? 0) > ORDEM_PAPEL[papel]!) papel = e.papel as 'master' | 'admin' | 'staff';
+  }
+
+  // Permissões por módulo, por empresa (RBAC granular). Master bypassa (acesso total
+  // ao grupo) → mapa vazio mantém o token enxuto; o guard libera master por papel.
+  const permissoes: Record<string, Record<string, string[]>> = {};
+  if (papel !== 'master') {
+    for (const e of usuario.empresas) permissoes[e.empresaId] = mapaPermissoes(e.permissoes);
   }
 
   // Descobre os grupos do usuário a partir das empresas atribuídas.
@@ -117,7 +135,7 @@ export async function buildTokenPayload(usuario: { id: string; email: string; pa
     empresaIds = doGrupo.map((e) => e.id);
   }
 
-  return { sub: usuario.id, email: usuario.email, papel, papelSistema: null, tfa, empresaIds, grupoId: grupoIds[0] ?? null };
+  return { sub: usuario.id, email: usuario.email, papel, papelSistema: null, tfa, empresaIds, grupoId: grupoIds[0] ?? null, permissoes };
 }
 
 /* ── Backup codes do 2FA (#63) — gerados na ativação, consumidos no uso ───── */

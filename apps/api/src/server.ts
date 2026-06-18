@@ -33,6 +33,14 @@ import configRoutes from './modules/admin/config.routes.js';
 import empresasRoutes from './modules/empresas/empresas.routes.js';
 import publicRoutes from './modules/public/public.routes.js';
 import comprasRoutes from './modules/compras/compras.routes.js';
+import { requireModulo } from './middleware/auth.js';
+import type { FastifyPluginAsync } from 'fastify';
+
+/** Envolve um grupo de rotas com a guarda de RBAC por módulo (#auditoria-permissoes). */
+const comModulo = (rotas: FastifyPluginAsync, modulo: string): FastifyPluginAsync => async (inst) => {
+  inst.addHook('preHandler', requireModulo(modulo));
+  await inst.register(rotas);
+};
 
 const PORT = parseInt(process.env['PORT'] ?? '3001');
 const HOST = process.env['HOST'] ?? '0.0.0.0';
@@ -140,20 +148,20 @@ export async function buildServer() {
   });
 
   await app.register(authRoutes, { prefix: '/auth' });
-  await app.register(dashboardRoutes, { prefix: '/dashboard' });
-  await app.register(despesasRoutes, { prefix: '/despesas' });
-  await app.register(receitasRoutes, { prefix: '/receitas' });
-  await app.register(recorrenciasRoutes, { prefix: '/recorrencias' });
-  await app.register(fluxoRoutes, { prefix: '/financeiro' });
-  await app.register(estoqueRoutes, { prefix: '/estoque' });
-  await app.register(pedidosRoutes, { prefix: '/pedidos' });
-  await app.register(alertasRoutes, { prefix: '/alertas' });
-  await app.register(clientesRoutes, { prefix: '/clientes' });
-  await app.register(fornecedoresRoutes, { prefix: '/fornecedores' });
-  await app.register(leadsRoutes, { prefix: '/leads' });
-  await app.register(oportunidadesRoutes, { prefix: '/oportunidades' });
-  await app.register(rhRoutes, { prefix: '/rh' });
-  await app.register(relatoriosRoutes, { prefix: '/relatorios' });
+  await app.register(comModulo(dashboardRoutes, 'financeiro'), { prefix: '/dashboard' });
+  await app.register(comModulo(despesasRoutes, 'financeiro'), { prefix: '/despesas' });
+  await app.register(comModulo(receitasRoutes, 'financeiro'), { prefix: '/receitas' });
+  await app.register(comModulo(recorrenciasRoutes, 'financeiro'), { prefix: '/recorrencias' });
+  await app.register(comModulo(fluxoRoutes, 'financeiro'), { prefix: '/financeiro' });
+  await app.register(comModulo(estoqueRoutes, 'estoque'), { prefix: '/estoque' });
+  await app.register(comModulo(pedidosRoutes, 'pedidos'), { prefix: '/pedidos' });
+  await app.register(comModulo(alertasRoutes, 'alertas'), { prefix: '/alertas' });
+  await app.register(comModulo(clientesRoutes, 'crm'), { prefix: '/clientes' });
+  await app.register(comModulo(fornecedoresRoutes, 'crm'), { prefix: '/fornecedores' });
+  await app.register(comModulo(leadsRoutes, 'crm'), { prefix: '/leads' });
+  await app.register(comModulo(oportunidadesRoutes, 'crm'), { prefix: '/oportunidades' });
+  await app.register(comModulo(rhRoutes, 'rh'), { prefix: '/rh' });
+  await app.register(comModulo(relatoriosRoutes, 'financeiro'), { prefix: '/relatorios' });
   await app.register(conviteRoutes, { prefix: '/convites' });
   await app.register(exportRoutes, { prefix: '/export' });
   await app.register(settingsRoutes, { prefix: '/settings' });
@@ -162,7 +170,7 @@ export async function buildServer() {
   await app.register(operadoresRoutes, { prefix: '/admin' });
   await app.register(empresasRoutes, { prefix: '/empresas' });
   await app.register(publicRoutes, { prefix: '/public' });
-  await app.register(comprasRoutes, { prefix: '/compras' });
+  await app.register(comModulo(comprasRoutes, 'estoque'), { prefix: '/compras' });
 
   return app;
 }

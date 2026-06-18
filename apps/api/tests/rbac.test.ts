@@ -109,6 +109,12 @@ describe('RBAC + isolamento multi-tenant (§1.1, §1.2, §19.1)', () => {
   it('staff NÃO recebe salario na listagem de RH (§17.2 / §21.3)', async () => {
     const seed = await seedSimples();
     const p = getPrisma();
+    // RBAC por módulo: para LISTAR RH o staff precisa do módulo 'rh' (visualizar).
+    // O mascaramento de salário continua sendo a regra fina por PAPEL (staff não vê).
+    await p.usuarioEmpresa.updateMany({
+      where: { usuarioId: seed.staff.id, empresaId: seed.empresa.id },
+      data: { permissoes: [{ modulo: 'estoque', acoes: ['visualizar', 'criar'] }, { modulo: 'rh', acoes: ['visualizar'] }] },
+    });
     await p.funcionario.create({
       data: {
         empresaId: seed.empresa.id,
