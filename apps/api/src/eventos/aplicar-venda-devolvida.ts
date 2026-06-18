@@ -58,6 +58,8 @@ export async function aplicarVendaDevolvida(ev: Evento): Promise<void> {
         categoria: 'Devolução',
         valor: -d.total,
         status: 'Recebida',
+        // Estorno efetivo na data da devolução → reduz o Fluxo de Caixa realizado.
+        dataRecebimento: new Date(d.ocorridaEm),
         origemVendaId: d.vendaId,
         clienteId: d.clienteId ?? null,
         observacoes: `Devolução ${d.tipo} · reembolso ${d.formaReembolso}${d.motivo ? ` · ${d.motivo}` : ''}`,
