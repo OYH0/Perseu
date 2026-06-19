@@ -10,10 +10,19 @@ export interface NavItem {
   badge?: { tone: 'danger' | 'warning' | 'accent' | 'info' | 'success'; text: string };
 }
 
+export interface NavSubgroup {
+  id: string;
+  label: string;
+  items: NavItem[];
+}
+
 export interface NavGroup {
   id: string;
   label?: string;
   items: NavItem[];
+  // Subseções por intenção (ex.: Financeiro → Operação / Cadastros / Análises).
+  // Quando presente, a Sidebar renderiza sub-cabeçalhos; `items` fica vazio.
+  subgroups?: NavSubgroup[];
 }
 
 const TODOS_OS_MODULOS_DEFAULT = ['estoque', 'pedidos', 'financeiro', 'crm', 'rh', 'alertas'] as const;
@@ -45,22 +54,41 @@ export function buildNav(input: BuildNavInput = {}): NavGroup[] {
     items: [{ id: 'dashboard', label: 'Visão Geral', icon: 'home', path: '/' }],
   });
 
-  // ── FINANCEIRO ──
+  // ── FINANCEIRO — agrupado por intenção: Operação / Cadastros / Análises ──
   if (ativos.has('financeiro')) {
     groups.push({
       id: 'financeiro',
       label: 'Financeiro',
-      items: [
-        { id: 'dashboard-exec', label: 'Dashboard Executivo', icon: 'barChart', path: '/financeiro/executivo' },
-        { id: 'despesas', label: 'Despesas', icon: 'trendingDown', path: '/despesas' },
-        { id: 'receitas', label: 'Receitas', icon: 'trending', path: '/receitas' },
-        { id: 'contas-pagar', label: 'Contas a Pagar', icon: 'creditCard', path: '/contas-a-pagar' },
-        { id: 'contas-receber', label: 'Contas a Receber', icon: 'dollar', path: '/contas-a-receber' },
-        { id: 'fluxo-caixa', label: 'Fluxo de Caixa', icon: 'activity', path: '/fluxo-caixa' },
-        { id: 'conciliacao', label: 'Conciliação', icon: 'check', path: '/conciliacao' },
-        { id: 'recorrencias', label: 'Recorrências', icon: 'calendar', path: '/recorrencias' },
-        { id: 'relatorios', label: 'Relatórios', icon: 'chart', path: '/relatorios' },
-        { id: 'dre', label: 'DRE', icon: 'book', path: '/dre' },
+      items: [],
+      subgroups: [
+        {
+          id: 'fin-operacao',
+          label: 'Operação', // o que se faz no dia a dia
+          items: [
+            { id: 'contas-pagar', label: 'Contas a Pagar', icon: 'creditCard', path: '/contas-a-pagar' },
+            { id: 'contas-receber', label: 'Contas a Receber', icon: 'dollar', path: '/contas-a-receber' },
+            { id: 'fluxo-caixa', label: 'Fluxo de Caixa', icon: 'activity', path: '/fluxo-caixa' },
+            { id: 'conciliacao', label: 'Conciliação', icon: 'check', path: '/conciliacao' },
+          ],
+        },
+        {
+          id: 'fin-cadastros',
+          label: 'Cadastros', // base de lançamentos
+          items: [
+            { id: 'despesas', label: 'Despesas', icon: 'trendingDown', path: '/despesas' },
+            { id: 'receitas', label: 'Receitas', icon: 'trending', path: '/receitas' },
+            { id: 'recorrencias', label: 'Recorrências', icon: 'calendar', path: '/recorrencias' },
+          ],
+        },
+        {
+          id: 'fin-analises',
+          label: 'Análises', // onde se decide
+          items: [
+            { id: 'dashboard-exec', label: 'Dashboard Executivo', icon: 'barChart', path: '/financeiro/executivo' },
+            { id: 'dre', label: 'DRE', icon: 'book', path: '/dre' },
+            { id: 'relatorios', label: 'Relatórios', icon: 'chart', path: '/relatorios' },
+          ],
+        },
       ],
     });
   }
@@ -154,6 +182,11 @@ export function resolveCrumbs(
   for (const g of groups) {
     const found = g.items.find((i) => i.path === pathname);
     if (found) return { group: g.label ?? 'Home', label: found.label };
+    // procura também nas subseções (ex.: Financeiro → Operação/Cadastros/Análises)
+    for (const sg of g.subgroups ?? []) {
+      const it = sg.items.find((i) => i.path === pathname);
+      if (it) return { group: g.label ?? sg.label, label: it.label };
+    }
   }
   // tenta match prefixado /estoque/:slug
   if (pathname.startsWith('/estoque/')) {

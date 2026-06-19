@@ -96,7 +96,7 @@ export function Sidebar({ collapsed, onToggle, userName }: SidebarProps) {
   const empresaAtiva = empresaSelecionada?.nome ?? '';
 
   const [openGroups, setOpenGroups] = useState(
-    () => new Set(['home', 'pdv', 'financeiro', 'estoque', 'crm', 'sistema']),
+    () => new Set(['home', 'pdv', 'financeiro', 'estoque', 'crm', 'sistema', 'fin-operacao', 'fin-cadastros', 'fin-analises']),
   );
 
   const toggleGroup = (id: string) => {
@@ -280,11 +280,59 @@ export function Sidebar({ collapsed, onToggle, userName }: SidebarProps) {
                 <div style={{ height: 1, background: 'var(--bd-1)', margin: '12px 8px 8px' }} />
               )}
               {(isOpen || collapsed) && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                  {g.items.map((it) => (
-                    <SidebarItem key={it.id} item={it} collapsed={collapsed} />
-                  ))}
-                </div>
+                g.subgroups && g.subgroups.length > 0 ? (
+                  collapsed ? (
+                    // sidebar recolhida: itens das subseções em lista plana (só ícones)
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                      {g.subgroups.flatMap((sg) => sg.items).map((it) => (
+                        <SidebarItem key={it.id} item={it} collapsed={collapsed} />
+                      ))}
+                    </div>
+                  ) : (
+                    g.subgroups.map((sg) => {
+                      const sgOpen = openGroups.has(sg.id);
+                      return (
+                        <div key={sg.id} style={{ marginBottom: 3 }}>
+                          <button
+                            onClick={() => toggleGroup(sg.id)}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              width: '100%',
+                              padding: '3px 10px 3px 12px',
+                              background: 'transparent',
+                              border: 'none',
+                              color: 'var(--fg-3)',
+                              fontSize: 10,
+                              fontWeight: 500,
+                              letterSpacing: '0.03em',
+                            }}
+                          >
+                            <span>{sg.label}</span>
+                            <Icons.chevDown
+                              size={10}
+                              style={{ transform: sgOpen ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform 0.15s', opacity: 0.7 }}
+                            />
+                          </button>
+                          {sgOpen && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                              {sg.items.map((it) => (
+                                <SidebarItem key={it.id} item={it} collapsed={collapsed} />
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                    {g.items.map((it) => (
+                      <SidebarItem key={it.id} item={it} collapsed={collapsed} />
+                    ))}
+                  </div>
+                )
               )}
             </div>
           );
