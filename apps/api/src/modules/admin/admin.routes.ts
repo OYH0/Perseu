@@ -291,6 +291,39 @@ const adminRoutes: FastifyPluginAsync = async (app) => {
     );
   });
 
+  // PUT /admin/usuarios/:id/permissoes — atualiza as permissões por módulo de um
+  // usuário numa empresa (RBAC granular). Admin/master; respeita o escopo do ator.
+  app.put('/usuarios/:id/permissoes', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const user = request.user as JwtPayload;
+    if (user.papel === 'staff') return reply.code(403).send({ error: 'Acesso não autorizado' });
+    const { id } = request.params as { id: string };
+    const schema = z.object({
+      empresaId: z.string().uuid(),
+      permissoes: z.array(z.object({
+        modulo: z.string().min(1).max(40),
+        acoes: z.array(z.enum(['visualizar', 'criar', 'editar', 'excluir', 'exportar'])).max(5),
+      })).max(20),
+    });
+    const { empresaId, permissoes } = schema.parse(request.body);
+
+    if (user.papel !== 'master' && !user.empresaIds.includes(empresaId)) {
+      return reply.code(403).send({ error: 'Empresa fora do seu escopo' });
+    }
+    const ue = await prisma.usuarioEmpresa.findUnique({ where: { usuarioId_empresaId: { usuarioId: id, empresaId } } });
+    if (!ue) return reply.code(404).send({ error: 'Vínculo usuário-empresa não encontrado' });
+    if (ue.papel === 'master') return reply.code(400).send({ error: 'Master tem acesso total — não há permissões a restringir.', code: 'master_total' });
+
+    const updated = await prisma.usuarioEmpresa.update({
+      where: { usuarioId_empresaId: { usuarioId: id, empresaId } },
+      data: { permissoes },
+    });
+    await registrarAuditoria({
+      req: request, acao: 'update', modulo: 'usuario', entidadeId: id, empresaId,
+      descricao: `Atualizou permissões de acesso (${empresaId.slice(0, 8)})`, antes: ue.permissoes, depois: { permissoes },
+    });
+    return reply.send({ ok: true, permissoes: updated.permissoes });
+  });
+
   // GET /admin/estrutura — estrutura do grupo (empresas, unidades, módulos, totais)
   app.get('/estrutura', { onRequest: [app.authenticate] }, async (request, reply) => {
     const user = request.user as JwtPayload;

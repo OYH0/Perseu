@@ -89,6 +89,35 @@ describe('Auditoria de permissões', () => {
     expect(res.statusCode).toBe(200);
   });
 
+  it('Admin altera permissões de um usuário e o RBAC reflete (estoque → financeiro)', async () => {
+    const seed = await seedSimples();
+    const app = await getApp();
+    const adminTk = await login(seed.admin.email, seed.admin.senha);
+
+    // staff começa só com estoque → bloqueado no financeiro
+    let staffTk = await login(seed.staff.email, seed.staff.senha);
+    expect((await app.inject({ method: 'GET', url: `/despesas?empresaId=${seed.empresa.id}`, headers: { authorization: `Bearer ${staffTk}` } })).statusCode).toBe(403);
+
+    // admin troca as permissões para financeiro-only
+    const upd = await app.inject({ method: 'PUT', url: `/admin/usuarios/${seed.staff.id}/permissoes`, headers: { authorization: `Bearer ${adminTk}` }, payload: { empresaId: seed.empresa.id, permissoes: [{ modulo: 'financeiro', acoes: ['visualizar'] }] } });
+    expect(upd.statusCode).toBe(200);
+
+    // re-login (token novo) → agora acessa financeiro, bloqueado no estoque
+    staffTk = await login(seed.staff.email, seed.staff.senha);
+    expect((await app.inject({ method: 'GET', url: `/despesas?empresaId=${seed.empresa.id}`, headers: { authorization: `Bearer ${staffTk}` } })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: `/estoque/itens?empresaId=${seed.empresa.id}`, headers: { authorization: `Bearer ${staffTk}` } })).statusCode).toBe(403);
+  });
+
+  it('Editar permissões: staff bloqueado; admin fora do escopo 403; alvo master 400', async () => {
+    const seed = await seedSimples();
+    const app = await getApp();
+    const staffTk = await login(seed.staff.email, seed.staff.senha);
+    const adminTk = await login(seed.admin.email, seed.admin.senha);
+    expect((await app.inject({ method: 'PUT', url: `/admin/usuarios/${seed.staff.id}/permissoes`, headers: { authorization: `Bearer ${staffTk}` }, payload: { empresaId: seed.empresa.id, permissoes: [] } })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'PUT', url: `/admin/usuarios/${seed.staff.id}/permissoes`, headers: { authorization: `Bearer ${adminTk}` }, payload: { empresaId: seed.empresaB.id, permissoes: [] } })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'PUT', url: `/admin/usuarios/${seed.master.id}/permissoes`, headers: { authorization: `Bearer ${adminTk}` }, payload: { empresaId: seed.empresa.id, permissoes: [] } })).statusCode).toBe(400);
+  });
+
   it('MASTER e ADMIN (permissões *) acessam todos os módulos', async () => {
     const seed = await seedSimples();
     const app = await getApp();

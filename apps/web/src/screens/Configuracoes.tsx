@@ -294,20 +294,150 @@ function SecaoEmpresas() {
   );
 }
 
-/* ─── USUÁRIOS E PERMISSÕES (master) ─── */
+/* ─── USUÁRIOS E PERMISSÕES (master) — matriz de RBAC por módulo ─── */
+interface UsuarioAdmin {
+  id: string; nome: string; email: string;
+  empresas: { id: string; nome: string; papel: string; permissoes: { modulo: string; acoes: string[] }[] | null }[];
+}
+const MODULOS_RBAC: { id: string; label: string }[] = [
+  { id: 'financeiro', label: 'Financeiro' },
+  { id: 'estoque', label: 'Estoque / Compras' },
+  { id: 'pedidos', label: 'Pedidos' },
+  { id: 'crm', label: 'CRM (clientes, fornecedores, leads)' },
+  { id: 'rh', label: 'RH' },
+  { id: 'alertas', label: 'Alertas' },
+];
+const ACOES_RBAC = ['visualizar', 'criar', 'editar', 'excluir'] as const;
+
 function SecaoUsuarios() {
   const navigate = useNavigate();
+  const qc = useQueryClient();
+  const usuariosQ = useQuery({ queryKey: ['admin', 'usuarios'], queryFn: async () => (await api.get<UsuarioAdmin[]>('/admin/usuarios')).data });
+  const usuarios = usuariosQ.data ?? [];
+
+  const [selUser, setSelUser] = useState('');
+  const [selEmp, setSelEmp] = useState('');
+  const [matriz, setMatriz] = useState<Record<string, Set<string>>>({});
+  const [feedback, setFeedback] = useState<{ tipo: 'sucesso' | 'erro'; msg: string } | null>(null);
+
+  const userObj = usuarios.find((u) => u.id === selUser);
+  const vinculo = userObj?.empresas.find((e) => e.id === selEmp);
+  const ehMasterVinculo = vinculo?.papel === 'master';
+
+  // Carrega a matriz a partir do vínculo selecionado.
+  useEffect(() => {
+    if (!vinculo) { setMatriz({}); return; }
+    const m: Record<string, Set<string>> = {};
+    for (const p of vinculo.permissoes ?? []) {
+      const acoes = Array.isArray(p.acoes) && p.acoes.includes('*') ? [...ACOES_RBAC] : p.acoes;
+      m[p.modulo === '*' ? '__all__' : p.modulo] = new Set(acoes);
+    }
+    // permissão global '*' → marca tudo
+    if (m['__all__']) { for (const mod of MODULOS_RBAC) m[mod.id] = new Set(ACOES_RBAC); delete m['__all__']; }
+    setMatriz(m);
+    setFeedback(null);
+  }, [selUser, selEmp, usuariosQ.dataUpdatedAt]);
+
+  const toggle = (mod: string, acao: string) =>
+    setMatriz((prev) => {
+      const next = { ...prev };
+      const s = new Set(next[mod] ?? []);
+      if (s.has(acao)) s.delete(acao); else { s.add(acao); if (acao !== 'visualizar') s.add('visualizar'); }
+      next[mod] = s;
+      return next;
+    });
+
+  const salvar = useMutation({
+    mutationFn: async () => {
+      const permissoes = Object.entries(matriz).filter(([, s]) => s.size > 0).map(([modulo, s]) => ({ modulo, acoes: [...s] }));
+      return (await api.put(`/admin/usuarios/${selUser}/permissoes`, { empresaId: selEmp, permissoes })).data;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin', 'usuarios'] }); setFeedback({ tipo: 'sucesso', msg: 'Permissões salvas. O usuário aplica no próximo login.' }); },
+    onError: (e) => setFeedback({ tipo: 'erro', msg: (e as { response?: { data?: { error?: string } } }).response?.data?.error ?? 'Erro ao salvar' }),
+  });
+
   return (
-    <Card padding={0}>
-      <CardHeader title="Usuários e Permissões" subtitle="Equipe do grupo, papéis e convites" />
-      <div style={{ padding: 16, fontSize: 12.5, color: 'var(--fg-2)', lineHeight: 1.6 }}>
-        Gerencie os usuários do grupo, papéis (master/admin/staff) por empresa e convites na
-        <b> Administração do Grupo</b>. Operadores de PDV (código/PIN) ficam no mesmo lugar.
-      </div>
-      <div style={{ padding: '12px 16px', borderTop: '1px solid var(--bd-1)', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-        <Button onClick={() => navigate('/master')} variant="primary">Abrir Administração do Grupo</Button>
-      </div>
-    </Card>
+    <>
+      <Card padding={0}>
+        <CardHeader title="Permissões por módulo" subtitle="Defina o que cada usuário acessa, por empresa (o backend é a fonte da verdade)" />
+        <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            <Field label="Usuário">
+              <Select
+                value={userObj?.nome ?? ''}
+                options={usuarios.map((u) => u.nome)}
+                onChange={(nome) => { const u = usuarios.find((x) => x.nome === nome); setSelUser(u?.id ?? ''); setSelEmp(u?.empresas[0]?.id ?? ''); }}
+                style={{ width: 240 }}
+              />
+            </Field>
+            {userObj && (
+              <Field label="Empresa">
+                <Select
+                  value={vinculo?.nome ?? ''}
+                  options={userObj.empresas.map((e) => e.nome)}
+                  onChange={(nome) => setSelEmp(userObj.empresas.find((e) => e.nome === nome)?.id ?? '')}
+                  style={{ width: 220 }}
+                />
+              </Field>
+            )}
+          </div>
+
+          {!userObj && <div style={{ fontSize: 12.5, color: 'var(--fg-3)' }}>Selecione um usuário para editar as permissões.</div>}
+          {ehMasterVinculo && <div style={{ fontSize: 12.5, color: 'var(--warning)' }}>Este vínculo é <b>Master</b> — acesso total ao grupo, sem restrição de módulo.</div>}
+
+          {userObj && vinculo && !ehMasterVinculo && (
+            <div style={{ border: '1px solid var(--bd-1)', borderRadius: 8, overflow: 'hidden' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                <thead>
+                  <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
+                    <th style={{ textAlign: 'left', padding: '9px 12px', fontSize: 11, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Módulo</th>
+                    {ACOES_RBAC.map((a) => <th key={a} style={{ padding: '9px 8px', fontSize: 11, color: 'var(--fg-3)', textTransform: 'capitalize', width: 80 }}>{a === 'visualizar' ? 'Ver' : a}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {MODULOS_RBAC.map((mod, i) => (
+                    <tr key={mod.id} style={{ borderBottom: i < MODULOS_RBAC.length - 1 ? '1px solid var(--bd-1)' : 'none' }}>
+                      <td style={{ padding: '8px 12px', color: 'var(--fg-1)' }}>{mod.label}</td>
+                      {ACOES_RBAC.map((a) => {
+                        const on = matriz[mod.id]?.has(a) ?? false;
+                        return (
+                          <td key={a} style={{ padding: '8px', textAlign: 'center' }}>
+                            <button
+                              onClick={() => toggle(mod.id, a)}
+                              aria-checked={on}
+                              role="checkbox"
+                              style={{ width: 20, height: 20, borderRadius: 5, cursor: 'pointer', border: `1px solid ${on ? 'var(--accent)' : 'var(--bd-2)'}`, background: on ? 'var(--accent)' : 'transparent', color: on ? 'var(--accent-fg, #fff)' : 'transparent', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                            >
+                              {on && <Icons.check size={12} />}
+                            </button>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {userObj && vinculo && !ehMasterVinculo && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Button variant="primary" onClick={() => salvar.mutate()} disabled={salvar.isPending}>{salvar.isPending ? 'Salvando…' : 'Salvar permissões'}</Button>
+              {feedback && <FeedbackPill {...feedback} />}
+              <span style={{ fontSize: 11, color: 'var(--fg-3)', marginLeft: 'auto' }}>Marcar criar/editar/excluir inclui “ver” automaticamente.</span>
+            </div>
+          )}
+        </div>
+      </Card>
+
+      <Card padding={0}>
+        <CardHeader title="Equipe, papéis e convites" subtitle="Criar usuários, papel por empresa e operadores de PDV" />
+        <div style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span style={{ flex: 1, fontSize: 12, color: 'var(--fg-3)' }}>Convites, papéis (master/admin/staff) e operadores de PDV ficam na Administração do Grupo.</span>
+          <Button onClick={() => navigate('/master')}>Administração do Grupo</Button>
+        </div>
+      </Card>
+    </>
   );
 }
 
