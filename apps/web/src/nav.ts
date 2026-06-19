@@ -59,6 +59,7 @@ export function buildNav(input: BuildNavInput = {}): NavGroup[] {
         { id: 'fluxo-caixa', label: 'Fluxo de Caixa', icon: 'activity', path: '/fluxo-caixa' },
         { id: 'recorrencias', label: 'Recorrências', icon: 'calendar', path: '/recorrencias' },
         { id: 'relatorios', label: 'Relatórios', icon: 'chart', path: '/relatorios' },
+        { id: 'dre', label: 'DRE', icon: 'book', path: '/dre' },
       ],
     });
   }

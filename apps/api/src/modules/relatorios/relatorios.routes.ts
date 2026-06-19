@@ -1,8 +1,37 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { calcularMargem, calcularROI, calcularPercentuaisEmpresa, MESES_ABREV } from '@churrascaria/shared';
+import {
+  calcularMargem, calcularROI, calcularPercentuaisEmpresa, MESES_ABREV,
+  classificarDespesaDRE, montarDRE, type GrupoDespesaDRE,
+} from '@churrascaria/shared';
 import { prisma } from '../../db/prisma.js';
 import { ehDev, type JwtPayload } from '../../middleware/auth.js';
 import { getPeriodoBounds, type PeriodoModo, type PeriodoBounds } from '../../lib/periodo.js';
+
+/**
+ * Resolve as empresas-alvo de um relatório respeitando escopo multiempresa.
+ * grupo=true → consolidado do grupo (DEV vê todos; master/admin só o próprio grupo).
+ * Lança { statusCode, error } para o handler converter em resposta.
+ */
+async function resolverEmpresas(
+  user: JwtPayload,
+  q: { empresaId?: string; grupo?: string },
+): Promise<string[]> {
+  const consolidadoGrupo = q.grupo === 'true';
+  if (consolidadoGrupo && user.papel === 'staff') {
+    throw { statusCode: 403, error: 'Apenas Admin/Master podem ver relatório consolidado do grupo' };
+  }
+  if (consolidadoGrupo) {
+    // P0 multiempresa: só o DEV consolida TODOS os grupos; master/admin só o próprio.
+    return ehDev(user)
+      ? (await prisma.empresa.findMany({ select: { id: true } })).map((e) => e.id)
+      : user.empresaIds;
+  }
+  if (!q.empresaId) throw { statusCode: 400, error: 'empresaId é obrigatório quando grupo=false' };
+  if (!ehDev(user) && !user.empresaIds.includes(q.empresaId)) {
+    throw { statusCode: 403, error: 'Acesso não autorizado a esta empresa' };
+  }
+  return [q.empresaId];
+}
 
 async function totalReceitas(empresaIds: string[], inicio: Date, fim: Date): Promise<number> {
   const r = await prisma.receita.aggregate({
@@ -201,6 +230,127 @@ const relatoriosRoutes: FastifyPluginAsync = async (app) => {
       evolucaoMensal: evolucao,
     });
   });
+
+  // GET /relatorios/dre?empresaId=&periodo=&inicio=&fim=&grupo=true
+  // DRE gerencial (regime de competência): Receita Bruta → Resultado Líquido.
+  // CMV = custo médio das SAÍDAS de estoque (movimentação de venda), não "Compras".
+  app.get('/dre', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const user = request.user as JwtPayload;
+    const q = request.query as {
+      empresaId?: string; periodo?: PeriodoModo; inicio?: string; fim?: string; grupo?: string;
+    };
+
+    let empresaIds: string[];
+    try {
+      empresaIds = await resolverEmpresas(user, q);
+    } catch (err) {
+      const e = err as { statusCode?: number; error?: string };
+      return reply.code(e.statusCode ?? 400).send({ error: e.error ?? 'Requisição inválida' });
+    }
+
+    let bounds: PeriodoBounds;
+    try {
+      bounds = getPeriodoBounds(q.periodo ?? 'mes', q.inicio, q.fim);
+    } catch (err) {
+      const e = err as { statusCode?: number; message?: string };
+      return reply.code(e.statusCode ?? 400).send({ error: e.message ?? 'Período inválido' });
+    }
+    const { inicio, fim } = bounds;
+    const escopo = { empresaId: { in: empresaIds }, deletedAt: null } as const;
+
+    // ── Receitas (por categoria) — bruta = valor>0; devoluções = valor<0 (contra-receita) ──
+    const receitasRaw = await prisma.receita.groupBy({
+      by: ['categoria'],
+      where: { ...escopo, data: { gte: inicio, lte: fim }, status: { not: 'Cancelada' } },
+      _sum: { valor: true },
+    });
+    const receitasDetalhe: { categoria: string; valor: number }[] = [];
+    const devolucoesDetalhe: { categoria: string; valor: number }[] = [];
+    let receitaBruta = 0;
+    let devolucoes = 0;
+    for (const r of receitasRaw) {
+      const v = Number(r._sum.valor ?? 0);
+      if (v >= 0) {
+        receitaBruta += v;
+        if (v > 0) receitasDetalhe.push({ categoria: r.categoria, valor: round2(v) });
+      } else {
+        devolucoes += -v;
+        devolucoesDetalhe.push({ categoria: r.categoria, valor: round2(-v) });
+      }
+    }
+
+    // ── Despesas — classificadas por grupo do DRE (compra é excluída: custo vem do CMV) ──
+    const despesas = await prisma.despesa.findMany({
+      where: { ...escopo, dataVencimento: { gte: inicio, lte: fim }, status: { not: 'Cancelado' } },
+      select: { categoria: true, subcategoria: true, valor: true, documentoCompraId: true },
+    });
+    const porGrupo: Record<GrupoDespesaDRE, Map<string, number>> = {
+      compra: new Map(), imposto: new Map(), financeira: new Map(), operacional: new Map(),
+    };
+    const totalGrupo: Record<GrupoDespesaDRE, number> = { compra: 0, imposto: 0, financeira: 0, operacional: 0 };
+    for (const d of despesas) {
+      const g = classificarDespesaDRE(d.categoria, d.subcategoria, d.documentoCompraId != null);
+      const v = Number(d.valor);
+      totalGrupo[g] += v;
+      porGrupo[g].set(d.categoria, (porGrupo[g].get(d.categoria) ?? 0) + v);
+    }
+    const detalheDe = (g: GrupoDespesaDRE) =>
+      [...porGrupo[g].entries()].map(([categoria, valor]) => ({ categoria, valor: round2(valor) })).sort((a, b) => b.valor - a.valor);
+
+    // ── CMV = custo médio das saídas de venda − custo das entradas por devolução ──
+    const movs = await prisma.movimentacaoEstoque.findMany({
+      where: {
+        item: { empresaId: { in: empresaIds } },
+        status: 'aprovada',
+        data: { gte: inicio, lte: fim },
+        OR: [
+          { tipo: 'saida', motivo: 'venda' },
+          { tipo: 'entrada', motivo: 'devolucao' },
+        ],
+      },
+      select: { tipo: true, quantidade: true, custoUnitario: true },
+    });
+    let saidasVenda = 0;
+    let entradasDevolucao = 0;
+    for (const m of movs) {
+      const custo = Number(m.quantidade) * Number(m.custoUnitario ?? 0);
+      if (m.tipo === 'saida') saidasVenda += custo;
+      else entradasDevolucao += custo;
+    }
+    const cmv = saidasVenda - entradasDevolucao;
+
+    const dre = montarDRE({
+      receitaBruta,
+      devolucoes,
+      impostos: totalGrupo.imposto,
+      cmv,
+      despesasOperacionais: totalGrupo.operacional,
+      despesasFinanceiras: totalGrupo.financeira,
+    });
+
+    return reply.send({
+      periodo: { tipo: q.periodo ?? 'mes', inicio: inicio.toISOString(), fim: fim.toISOString() },
+      regime: 'competencia',
+      ...dre,
+      detalhes: {
+        receitas: receitasDetalhe.sort((a, b) => b.valor - a.valor),
+        devolucoes: devolucoesDetalhe.sort((a, b) => b.valor - a.valor),
+        impostos: detalheDe('imposto'),
+        despesasOperacionais: detalheDe('operacional'),
+        despesasFinanceiras: detalheDe('financeira'),
+        cmv: { saidasVenda: round2(saidasVenda), entradasDevolucao: round2(entradasDevolucao), liquido: round2(cmv) },
+        comprasExcluidas: {
+          valor: round2(totalGrupo.compra),
+          categorias: detalheDe('compra'),
+          nota: 'Compras de mercadoria não entram como despesa: o custo é reconhecido via CMV quando o item sai do estoque (venda).',
+        },
+      },
+    });
+  });
 };
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
 
 export default relatoriosRoutes;
