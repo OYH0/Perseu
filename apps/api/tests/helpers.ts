@@ -45,6 +45,10 @@ export async function resetDb() {
   await p.vinculoProdutoFornecedor.deleteMany();
   await p.itemDocumentoCompra.deleteMany();
   await p.documentoCompra.deleteMany();
+  // Conciliação bancária (transação → extrato/conta/empresa):
+  await p.transacaoBancaria.deleteMany();
+  await p.extratoBancario.deleteMany();
+  await p.contaBancaria.deleteMany();
   await p.recorrenciaFinanceira.deleteMany();
   await p.leadHistorico.deleteMany();
   await p.oportunidade.deleteMany();

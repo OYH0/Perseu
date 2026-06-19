@@ -18,6 +18,7 @@ import { DashboardExecutivo } from './screens/DashboardExecutivo';
 import { ContasPagar } from './screens/ContasPagar';
 import { ContasReceber } from './screens/ContasReceber';
 import { FluxoCaixa } from './screens/FluxoCaixa';
+import { Conciliacao } from './screens/Conciliacao';
 import { Pedidos } from './screens/Pedidos';
 import { Relatorios } from './screens/Relatorios';
 import { DRE } from './screens/DRE';
@@ -109,6 +110,7 @@ function Shell() {
             <Route path="/contas-a-pagar" element={<ContasPagar />} />
             <Route path="/contas-a-receber" element={<ContasReceber />} />
             <Route path="/fluxo-caixa" element={<FluxoCaixa />} />
+            <Route path="/conciliacao" element={<Conciliacao />} />
             <Route path="/relatorios" element={<Relatorios />} />
             <Route path="/dre" element={<DRE />} />
             <Route path="/recorrencias" element={<Recorrencias />} />

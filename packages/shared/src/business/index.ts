@@ -10,3 +10,4 @@ export * from './nfe-xml';
 export * from './produto-match';
 export * from './recorrencia';
 export * from './dre';
+export * from './conciliacao';

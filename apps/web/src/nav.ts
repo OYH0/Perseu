@@ -57,6 +57,7 @@ export function buildNav(input: BuildNavInput = {}): NavGroup[] {
         { id: 'contas-pagar', label: 'Contas a Pagar', icon: 'creditCard', path: '/contas-a-pagar' },
         { id: 'contas-receber', label: 'Contas a Receber', icon: 'dollar', path: '/contas-a-receber' },
         { id: 'fluxo-caixa', label: 'Fluxo de Caixa', icon: 'activity', path: '/fluxo-caixa' },
+        { id: 'conciliacao', label: 'Conciliação', icon: 'check', path: '/conciliacao' },
         { id: 'recorrencias', label: 'Recorrências', icon: 'calendar', path: '/recorrencias' },
         { id: 'relatorios', label: 'Relatórios', icon: 'chart', path: '/relatorios' },
         { id: 'dre', label: 'DRE', icon: 'book', path: '/dre' },

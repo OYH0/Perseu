@@ -176,6 +176,9 @@ model Empresa {
   recorrencias     RecorrenciaFinanceira[]
   config           EmpresaConfig?
   documentosCompra DocumentoCompra[]
+  contasBancarias  ContaBancaria[]
+  extratosBancarios ExtratoBancario[]
+  transacoesBancarias TransacaoBancaria[]
 }
 
 // Overrides por empresa: módulos visíveis, accent, slogan etc.
@@ -436,6 +439,85 @@ model RecebimentoReceita {
 
   @@index([receitaId])
   @@index([data])
+}
+
+// ─── CONCILIAÇÃO BANCÁRIA ────────────────────────────────────────────────────
+
+// Conta bancária da empresa. No import OFX é auto-vinculada/criada por bankId+acctId.
+model ContaBancaria {
+  id           String   @id @default(uuid())
+  empresaId    String
+  nome         String   // apelido: "Itaú PJ", "Conta Caixa"
+  banco        String?
+  agencia      String?
+  numero       String?
+  bankId       String?  // OFX BANKID (auto-vínculo na importação)
+  acctId       String?  // OFX ACCTID
+  saldoInicial Decimal? @db.Decimal(14, 2)
+  ativo        Boolean  @default(true)
+  createdById  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  empresa    Empresa             @relation(fields: [empresaId], references: [id])
+  extratos   ExtratoBancario[]
+  transacoes TransacaoBancaria[]
+
+  @@index([empresaId, ativo])
+}
+
+// Um lote de importação de extrato (arquivo OFX/CSV). hashArquivo evita reimportar.
+model ExtratoBancario {
+  id              String    @id @default(uuid())
+  empresaId       String
+  contaBancariaId String
+  origem          String    // 'ofx' | 'csv'
+  nomeArquivo     String?
+  hashArquivo     String    // idempotência: mesmo arquivo não entra 2x na mesma conta
+  periodoInicio   DateTime?
+  periodoFim      DateTime?
+  totalCreditos   Decimal   @default(0) @db.Decimal(14, 2)
+  totalDebitos    Decimal   @default(0) @db.Decimal(14, 2)
+  qtdTransacoes   Int       @default(0)
+  importadoPorId  String?
+  createdAt       DateTime  @default(now())
+
+  empresa    Empresa             @relation(fields: [empresaId], references: [id])
+  conta      ContaBancaria       @relation(fields: [contaBancariaId], references: [id], onDelete: Cascade)
+  transacoes TransacaoBancaria[]
+
+  @@unique([contaBancariaId, hashArquivo])
+  @@index([empresaId])
+}
+
+// Linha do extrato. valor assinado (+ crédito, − débito). dedupeKey = FITID (OFX)
+// ou hash(data|valor|descricao) (CSV) → não duplica entre importações da mesma conta.
+model TransacaoBancaria {
+  id              String    @id @default(uuid())
+  empresaId       String
+  contaBancariaId String
+  extratoId       String
+  data            DateTime
+  valor           Decimal   @db.Decimal(14, 2)
+  tipo            String    // 'credito' | 'debito'
+  descricao       String
+  documento       String?
+  dedupeKey       String
+  status          String    @default("pendente") // pendente | conciliada | ignorada
+  // Vínculo da conciliação (1 transação ↔ 1 lançamento financeiro)
+  vinculoTipo     String?   // 'despesa' | 'receita' | 'pagamento' | 'recebimento'
+  vinculoId       String?
+  conciliadoPorId String?
+  conciliadoEm    DateTime?
+  createdAt       DateTime  @default(now())
+
+  empresa Empresa         @relation(fields: [empresaId], references: [id])
+  conta   ContaBancaria   @relation(fields: [contaBancariaId], references: [id], onDelete: Cascade)
+  extrato ExtratoBancario @relation(fields: [extratoId], references: [id], onDelete: Cascade)
+
+  @@unique([contaBancariaId, dedupeKey])
+  @@index([empresaId, status])
+  @@index([extratoId])
 }
 
 // ─── ESTOQUE ─────────────────────────────────────────────────────────────────

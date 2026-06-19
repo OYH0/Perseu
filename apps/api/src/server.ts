@@ -15,6 +15,7 @@ import despesasRoutes from './modules/financeiro/despesas.routes.js';
 import receitasRoutes from './modules/financeiro/receitas.routes.js';
 import recorrenciasRoutes from './modules/financeiro/recorrencias.routes.js';
 import fluxoRoutes from './modules/financeiro/fluxo.routes.js';
+import conciliacaoRoutes from './modules/financeiro/conciliacao.routes.js';
 import estoqueRoutes from './modules/estoque/estoque.routes.js';
 import pedidosRoutes from './modules/pedidos/pedidos.routes.js';
 import operadoresRoutes from './modules/admin/operadores.routes.js';
@@ -153,6 +154,7 @@ export async function buildServer() {
   await app.register(comModulo(receitasRoutes, 'financeiro'), { prefix: '/receitas' });
   await app.register(comModulo(recorrenciasRoutes, 'financeiro'), { prefix: '/recorrencias' });
   await app.register(comModulo(fluxoRoutes, 'financeiro'), { prefix: '/financeiro' });
+  await app.register(comModulo(conciliacaoRoutes, 'financeiro'), { prefix: '/financeiro/conciliacao' });
   await app.register(comModulo(estoqueRoutes, 'estoque'), { prefix: '/estoque' });
   await app.register(comModulo(pedidosRoutes, 'pedidos'), { prefix: '/pedidos' });
   await app.register(comModulo(alertasRoutes, 'alertas'), { prefix: '/alertas' });
