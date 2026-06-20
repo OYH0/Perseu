@@ -23,6 +23,8 @@ interface AuthState {
   signIn: (email: string, senha: string, totpCode?: string) => Promise<{ requires2FA?: boolean }>;
   signOut: () => Promise<void>;
   setEmpresa: (id: string) => void;
+  /** RBAC no front: o usuário pode ver (visualizar) o módulo na empresa ativa? */
+  podeModulo: (modulo: string) => boolean;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -33,6 +35,21 @@ const USUARIO_KEY = 'usuario';
 const EMPRESA_KEY = 'empresa_selecionada';
 
 let isRefreshing = false;
+
+// permissões por empresa → módulo → ações, lidas do JWT (fonte: backend).
+type MapaPermissoes = Record<string, Record<string, string[]>>;
+
+/** Decodifica o payload do JWT (sem validar assinatura — só p/ ler claims no front). */
+function lerPermissoesJwt(token: string | null): MapaPermissoes {
+  if (!token) return {};
+  try {
+    const base = token.split('.')[1]?.replace(/-/g, '+').replace(/_/g, '/') ?? '';
+    const payload = JSON.parse(atob(base)) as { permissoes?: MapaPermissoes };
+    return payload.permissoes ?? {};
+  } catch {
+    return {};
+  }
+}
 
 function persistir(usuario: Usuario | null, access?: string, refresh?: string) {
   if (usuario) localStorage.setItem(USUARIO_KEY, JSON.stringify(usuario));
@@ -45,6 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [empresaSelecionada, setEmpresaSel] = useState<EmpresaResumo | null>(null);
   const [carregando, setCarregando] = useState(true);
+  const [permissoes, setPermissoes] = useState<MapaPermissoes>(() => lerPermissoesJwt(localStorage.getItem(ACCESS_KEY)));
 
   useEffect(() => {
     const raw = localStorage.getItem(USUARIO_KEY);
@@ -52,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const u = JSON.parse(raw) as Usuario;
         setUsuario(u);
+        setPermissoes(lerPermissoesJwt(localStorage.getItem(ACCESS_KEY)));
         const empresaId = localStorage.getItem(EMPRESA_KEY);
         const empresa = u.empresas.find((e) => e.id === empresaId) ?? u.empresas[0] ?? null;
         setEmpresaSel(empresa);
@@ -104,6 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const u: Usuario = data.usuario;
     persistir(u, data.accessToken, data.refreshToken);
     setUsuario(u);
+    setPermissoes(lerPermissoesJwt(data.accessToken));
     const padrao = u.empresas[0] ?? null;
     setEmpresaSel(padrao);
     if (padrao) localStorage.setItem(EMPRESA_KEY, padrao.id);
@@ -123,6 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(EMPRESA_KEY);
     setUsuario(null);
     setEmpresaSel(null);
+    setPermissoes({});
   };
 
   const setEmpresa = (id: string) => {
@@ -131,9 +152,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (e) localStorage.setItem(EMPRESA_KEY, e.id);
   };
 
+  /** master/DEV veem tudo; demais dependem da ação "visualizar" no módulo da empresa ativa. */
+  const podeModulo = (modulo: string): boolean => {
+    if (usuario?.papelSistema === 'dev') return true;
+    if (empresaSelecionada?.papel === 'master') return true;
+    const emp = empresaSelecionada?.id;
+    if (!emp) return true; // sem empresa ativa: não filtra
+    const perms = permissoes[emp];
+    if (!perms) return true; // sem mapa (defensivo): backend continua sendo a fonte da verdade
+    const liberado = (acoes?: string[]) => !!acoes && (acoes.includes('*') || acoes.includes('visualizar'));
+    return liberado(perms['*']) || liberado(perms[modulo]);
+  };
+
   return (
     <AuthContext.Provider
-      value={{ usuario, empresaSelecionada, carregando, signIn, signOut, setEmpresa }}
+      value={{ usuario, empresaSelecionada, carregando, signIn, signOut, setEmpresa, podeModulo }}
     >
       {children}
     </AuthContext.Provider>

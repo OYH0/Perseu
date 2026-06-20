@@ -79,7 +79,7 @@ function SidebarItem({ item, collapsed }: { item: NavItem; collapsed: boolean })
 }
 
 export function Sidebar({ collapsed, onToggle, userName }: SidebarProps) {
-  const { usuario, empresaSelecionada } = useAuth();
+  const { usuario, empresaSelecionada, podeModulo } = useAuth();
   const { grupo } = useGrupo();
 
   const navGroups = useMemo(
@@ -88,8 +88,10 @@ export function Sidebar({ collapsed, onToggle, userName }: SidebarProps) {
         modulosAtivos: grupo?.modulosAtivos,
         tiposEstoque: grupo?.tiposEstoque,
         papel: usuario?.papel,
+        podeModulo,
       }),
-    [grupo?.modulosAtivos, grupo?.tiposEstoque, usuario?.papel],
+    // empresaSelecionada entra nas deps: trocar de empresa muda as permissões efetivas.
+    [grupo?.modulosAtivos, grupo?.tiposEstoque, usuario?.papel, podeModulo, empresaSelecionada?.id],
   );
 
   const grupoNome = grupo?.nome ?? '';

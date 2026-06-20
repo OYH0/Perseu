@@ -8,6 +8,8 @@ export interface NavItem {
   iconColor?: string;
   path: string;
   badge?: { tone: 'danger' | 'warning' | 'accent' | 'info' | 'success'; text: string };
+  // Módulo RBAC do item; se definido, só aparece se o usuário puder "visualizar".
+  modulo?: string;
 }
 
 export interface NavSubgroup {
@@ -31,6 +33,9 @@ interface BuildNavInput {
   modulosAtivos?: string[];
   tiposEstoque?: TipoEstoqueResumo[];
   papel?: 'master' | 'admin' | 'staff';
+  // RBAC por usuário: oculta itens cujo módulo o usuário não pode visualizar.
+  // Ausente = não filtra (compat). master/DEV recebem () => true.
+  podeModulo?: (modulo: string) => boolean;
 }
 
 /**
@@ -179,7 +184,34 @@ export function buildNav(input: BuildNavInput = {}): NavGroup[] {
   // Nota (ADR-013): NÃO existe item "Plataforma" aqui. O DEV nem usa esta sidebar —
   // ele cai num shell próprio (PlataformaShell), interface separada do cliente.
 
+  // ── RBAC por usuário: oculta o que ele não pode visualizar (espelha o backend) ──
+  const pode = input.podeModulo;
+  if (pode) {
+    const passa = (groupId: string, item: NavItem): boolean => {
+      const modulo = item.modulo ?? moduloDoItem(groupId, item.id);
+      return !modulo || pode(modulo);
+    };
+    for (const g of groups) {
+      g.items = g.items.filter((it) => passa(g.id, it));
+      if (g.subgroups) {
+        g.subgroups = g.subgroups
+          .map((sg) => ({ ...sg, items: sg.items.filter((it) => passa(g.id, it)) }))
+          .filter((sg) => sg.items.length > 0);
+      }
+    }
+    // remove grupos que ficaram sem nenhum item visível
+    return groups.filter((g) => g.items.length > 0 || (g.subgroups?.length ?? 0) > 0);
+  }
+
   return groups;
+}
+
+/** Módulo RBAC de um item a partir do grupo onde vive (home/sistema = sem módulo). */
+function moduloDoItem(groupId: string, itemId: string): string | undefined {
+  if (groupId === 'financeiro') return 'financeiro';
+  if (groupId === 'estoque') return itemId === 'pedidos' ? 'pedidos' : itemId === 'alertas' ? 'alertas' : 'estoque';
+  if (groupId === 'crm') return itemId === 'rh' ? 'rh' : 'crm';
+  return undefined;
 }
 
 /** Resolve breadcrumb a partir da estrutura calculada. Aceita rotas dinâmicas /estoque/:slug. */
