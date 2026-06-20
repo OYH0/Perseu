@@ -31,7 +31,7 @@ interface FornecedoresKpis {
 export function ScreenFornecedores() {
   const [search, setSearch] = useState('');
   const [categoria, setCategoria] = useState('Todas');
-  const { empresaSelecionada } = useAuth();
+  const { empresaSelecionada, podeAcao } = useAuth();
   const { nomes: categoriasGrupo } = useCategorias('fornecedor');
   const empresaId = empresaSelecionada?.id ?? '';
   const qc = useQueryClient();
@@ -107,9 +107,11 @@ export function ScreenFornecedores() {
         actions={
           <>
             <Button icon={<Icons.download size={13} />}>Exportar</Button>
-            <Button icon={<Icons.plus size={13} />} variant="primary" onClick={() => setNovo(true)}>
-              Novo fornecedor
-            </Button>
+            {podeAcao('crm', 'criar') && (
+              <Button icon={<Icons.plus size={13} />} variant="primary" onClick={() => setNovo(true)}>
+                Novo fornecedor
+              </Button>
+            )}
           </>
         }
       />

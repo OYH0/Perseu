@@ -22,7 +22,7 @@ interface RollupResp {
 }
 
 export function CentrosCusto() {
-  const { empresaSelecionada } = useAuth();
+  const { empresaSelecionada, podeAcao } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const periodo = usePeriodo();
   const qc = useQueryClient();
@@ -77,7 +77,7 @@ export function CentrosCusto() {
         actions={
           <>
             <PeriodFilter />
-            <Button variant="primary" icon={<Icons.plus size={13} />} onClick={novoRaiz}>Novo centro</Button>
+            {podeAcao('financeiro', 'criar') && <Button variant="primary" icon={<Icons.plus size={13} />} onClick={novoRaiz}>Novo centro</Button>}
           </>
         }
       />

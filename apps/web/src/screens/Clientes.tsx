@@ -31,7 +31,7 @@ export function ScreenClientes() {
   const [search, setSearch] = useState('');
   const [segmento, setSegmento] = useState('Todos');
 
-  const { empresaSelecionada } = useAuth();
+  const { empresaSelecionada, podeAcao } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const qc = useQueryClient();
   const [novo, setNovo] = useState(false);
@@ -101,9 +101,11 @@ export function ScreenClientes() {
         actions={
           <>
             <Button icon={<Icons.download size={13} />}>Exportar</Button>
-            <Button icon={<Icons.plus size={13} />} variant="primary" onClick={() => setNovo(true)}>
-              Novo cliente
-            </Button>
+            {podeAcao('crm', 'criar') && (
+              <Button icon={<Icons.plus size={13} />} variant="primary" onClick={() => setNovo(true)}>
+                Novo cliente
+              </Button>
+            )}
           </>
         }
       />

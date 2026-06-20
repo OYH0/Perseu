@@ -45,7 +45,7 @@ function categoriaToneReceita(nome: string): 'success' | 'info' | 'neutral' | 'a
 }
 
 export function Receitas() {
-  const { empresaSelecionada } = useAuth();
+  const { empresaSelecionada, podeAcao } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const periodo = usePeriodo();
   const qc = useQueryClient();
@@ -176,9 +176,11 @@ export function Receitas() {
             <Button icon={<Icons.download size={13} />} onClick={exportarPdf}>
               Exportar PDF
             </Button>
-            <Button icon={<Icons.plus size={13} />} variant="primary" onClick={() => setNovaAberta(true)}>
-              Nova receita
-            </Button>
+            {podeAcao('financeiro', 'criar') && (
+              <Button icon={<Icons.plus size={13} />} variant="primary" onClick={() => setNovaAberta(true)}>
+                Nova receita
+              </Button>
+            )}
           </>
         }
       />

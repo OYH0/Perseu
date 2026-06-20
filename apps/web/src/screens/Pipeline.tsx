@@ -27,7 +27,7 @@ const ETAPAS: { id: string; label: string; tone: string }[] = [
 ];
 
 export function Pipeline() {
-  const { empresaSelecionada } = useAuth();
+  const { empresaSelecionada, podeAcao } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const qc = useQueryClient();
   const [novo, setNovo] = useState(false);
@@ -73,7 +73,7 @@ export function Pipeline() {
         icon={<Icons.barChart size={19} />}
         title="Pipeline de vendas"
         subtitle={`Funil comercial · ${formatarMoeda(totalPipeline)} em aberto`}
-        actions={<Button icon={<Icons.plus size={13} />} variant="primary" onClick={() => setNovo(true)}>Nova oportunidade</Button>}
+        actions={podeAcao('crm', 'criar') ? <Button icon={<Icons.plus size={13} />} variant="primary" onClick={() => setNovo(true)}>Nova oportunidade</Button> : undefined}
       />
 
       {isLoading && <div style={{ padding: 48, textAlign: 'center', color: 'var(--fg-3)', fontSize: 12 }}>Carregando…</div>}

@@ -23,7 +23,9 @@ interface AuthState {
   signIn: (email: string, senha: string, totpCode?: string) => Promise<{ requires2FA?: boolean }>;
   signOut: () => Promise<void>;
   setEmpresa: (id: string) => void;
-  /** RBAC no front: o usuário pode ver (visualizar) o módulo na empresa ativa? */
+  /** RBAC no front: o usuário pode executar a ação no módulo da empresa ativa? */
+  podeAcao: (modulo: string, acao: 'visualizar' | 'criar' | 'editar' | 'excluir' | 'exportar') => boolean;
+  /** Atalho: pode visualizar o módulo (usado para esconder telas/itens de menu). */
   podeModulo: (modulo: string) => boolean;
 }
 
@@ -152,21 +154,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (e) localStorage.setItem(EMPRESA_KEY, e.id);
   };
 
-  /** master/DEV veem tudo; demais dependem da ação "visualizar" no módulo da empresa ativa. */
-  const podeModulo = (modulo: string): boolean => {
+  /** master/DEV podem tudo; demais dependem da ação no módulo da empresa ativa. */
+  const podeAcao = (modulo: string, acao: 'visualizar' | 'criar' | 'editar' | 'excluir' | 'exportar'): boolean => {
     if (usuario?.papelSistema === 'dev') return true;
     if (empresaSelecionada?.papel === 'master') return true;
     const emp = empresaSelecionada?.id;
     if (!emp) return true; // sem empresa ativa: não filtra
     const perms = permissoes[emp];
     if (!perms) return true; // sem mapa (defensivo): backend continua sendo a fonte da verdade
-    const liberado = (acoes?: string[]) => !!acoes && (acoes.includes('*') || acoes.includes('visualizar'));
+    const liberado = (acoes?: string[]) => !!acoes && (acoes.includes('*') || acoes.includes(acao));
     return liberado(perms['*']) || liberado(perms[modulo]);
   };
+  const podeModulo = (modulo: string): boolean => podeAcao(modulo, 'visualizar');
 
   return (
     <AuthContext.Provider
-      value={{ usuario, empresaSelecionada, carregando, signIn, signOut, setEmpresa, podeModulo }}
+      value={{ usuario, empresaSelecionada, carregando, signIn, signOut, setEmpresa, podeAcao, podeModulo }}
     >
       {children}
     </AuthContext.Provider>

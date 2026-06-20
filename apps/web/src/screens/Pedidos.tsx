@@ -111,7 +111,7 @@ const TIPO_TONE: Record<TipoPedido, 'info' | 'success' | 'accent'> = {
 };
 
 export function Pedidos() {
-  const { empresaSelecionada } = useAuth();
+  const { empresaSelecionada, podeAcao } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const qc = useQueryClient();
   const [tab, setTab] = useState<'Todos' | StatusPedido>('Todos');
@@ -302,9 +302,11 @@ export function Pedidos() {
             <Button icon={<Icons.download size={13} />} onClick={exportarPdf}>
               Exportar PDF
             </Button>
-            <Button icon={<Icons.plus size={13} />} variant="primary" onClick={() => setNovo(true)}>
-              Novo pedido
-            </Button>
+            {podeAcao('pedidos', 'criar') && (
+              <Button icon={<Icons.plus size={13} />} variant="primary" onClick={() => setNovo(true)}>
+                Novo pedido
+              </Button>
+            )}
           </>
         }
       />

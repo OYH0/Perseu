@@ -111,7 +111,7 @@ function categoriaTone(nome: string): 'violet' | 'danger' | 'success' | 'warning
 }
 
 export function Despesas() {
-  const { empresaSelecionada } = useAuth();
+  const { empresaSelecionada, podeAcao } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const periodo = usePeriodo();
   const qc = useQueryClient();
@@ -270,12 +270,16 @@ export function Despesas() {
             <Button icon={<Icons.download size={13} />} onClick={exportarPdf}>
               Exportar PDF
             </Button>
-            <Button icon={<Icons.search size={13} />} onClick={() => setScannerAberto(true)}>
-              Escanear nota
-            </Button>
-            <Button icon={<Icons.plus size={13} />} variant="primary" onClick={abrirNovaManual}>
-              Nova despesa
-            </Button>
+            {podeAcao('financeiro', 'criar') && (
+              <Button icon={<Icons.search size={13} />} onClick={() => setScannerAberto(true)}>
+                Escanear nota
+              </Button>
+            )}
+            {podeAcao('financeiro', 'criar') && (
+              <Button icon={<Icons.plus size={13} />} variant="primary" onClick={abrirNovaManual}>
+                Nova despesa
+              </Button>
+            )}
           </>
         }
       />

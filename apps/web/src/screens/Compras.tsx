@@ -56,7 +56,7 @@ const brl = (v: string | number | null) => (v == null ? '—' : `R$ ${Number(v).
 const dt = (v: string | null) => (v ? new Date(v).toLocaleDateString('pt-BR') : '—');
 
 export function Compras() {
-  const { empresaSelecionada } = useAuth();
+  const { empresaSelecionada, podeAcao } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const qc = useQueryClient();
   const [abrirEnvio, setAbrirEnvio] = useState(false);
@@ -74,7 +74,7 @@ export function Compras() {
         icon={<Icons.box size={18} />}
         title="Compras"
         subtitle="O documento do fornecedor entra uma vez — estoque, custo, despesa e conta a pagar nascem daqui"
-        actions={<Button variant="primary" icon={<Icons.plus size={13} />} onClick={() => setAbrirEnvio(true)}>Receber documento</Button>}
+        actions={podeAcao('estoque', 'criar') ? <Button variant="primary" icon={<Icons.plus size={13} />} onClick={() => setAbrirEnvio(true)}>Receber documento</Button> : undefined}
       />
 
       <Card padding={0}>

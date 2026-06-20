@@ -37,7 +37,7 @@ interface CategoriaDinamica {
 
 export function EstoqueDinamico() {
   const { slug = '' } = useParams<{ slug: string }>();
-  const { empresaSelecionada } = useAuth();
+  const { empresaSelecionada, podeAcao } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const { grupo, carregando: grupoCarregando } = useGrupo();
   const qc = useQueryClient();
@@ -192,9 +192,11 @@ export function EstoqueDinamico() {
         subtitle={tipo.plural ?? `Itens cadastrados em ${tipo.nome}`}
         accent={accent}
         actions={
-          <Button icon={<Icons.plus size={13} />} variant="primary" onClick={() => setNovo(true)}>
-            Novo item
-          </Button>
+          podeAcao('estoque', 'criar') ? (
+            <Button icon={<Icons.plus size={13} />} variant="primary" onClick={() => setNovo(true)}>
+              Novo item
+            </Button>
+          ) : undefined
         }
       />
 

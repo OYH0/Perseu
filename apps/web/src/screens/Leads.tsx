@@ -41,7 +41,7 @@ const ORIGEM_LABEL: Record<string, string> = {
 };
 
 export function Leads() {
-  const { empresaSelecionada } = useAuth();
+  const { empresaSelecionada, podeAcao } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const qc = useQueryClient();
   const [busca, setBusca] = useState('');
@@ -106,9 +106,11 @@ export function Leads() {
         title="Leads"
         subtitle="Captação e qualificação de oportunidades comerciais"
         actions={
-          <Button icon={<Icons.plus size={13} />} variant="primary" onClick={() => setNovo(true)}>
-            Novo lead
-          </Button>
+          podeAcao('crm', 'criar') ? (
+            <Button icon={<Icons.plus size={13} />} variant="primary" onClick={() => setNovo(true)}>
+              Novo lead
+            </Button>
+          ) : undefined
         }
       />
 
