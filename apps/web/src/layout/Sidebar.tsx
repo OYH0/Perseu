@@ -96,7 +96,7 @@ export function Sidebar({ collapsed, onToggle, userName }: SidebarProps) {
   const empresaAtiva = empresaSelecionada?.nome ?? '';
 
   const [openGroups, setOpenGroups] = useState(
-    () => new Set(['home', 'pdv', 'financeiro', 'estoque', 'crm', 'sistema', 'fin-operacao', 'fin-cadastros', 'fin-analises']),
+    () => new Set(['home', 'pdv', 'financeiro', 'estoque', 'crm', 'sistema', 'fin-fluxo', 'fin-cadastros', 'fin-relatorios']),
   );
 
   const toggleGroup = (id: string) => {
@@ -282,14 +282,23 @@ export function Sidebar({ collapsed, onToggle, userName }: SidebarProps) {
               {(isOpen || collapsed) && (
                 g.subgroups && g.subgroups.length > 0 ? (
                   collapsed ? (
-                    // sidebar recolhida: itens das subseções em lista plana (só ícones)
+                    // sidebar recolhida: itens de topo + das subseções em lista plana (só ícones)
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                      {g.subgroups.flatMap((sg) => sg.items).map((it) => (
+                      {[...g.items, ...g.subgroups.flatMap((sg) => sg.items)].map((it) => (
                         <SidebarItem key={it.id} item={it} collapsed={collapsed} />
                       ))}
                     </div>
                   ) : (
-                    g.subgroups.map((sg) => {
+                    <>
+                      {/* itens de uso diário, fora das subseções */}
+                      {g.items.length > 0 && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 1, marginBottom: g.items.length ? 4 : 0 }}>
+                          {g.items.map((it) => (
+                            <SidebarItem key={it.id} item={it} collapsed={collapsed} />
+                          ))}
+                        </div>
+                      )}
+                      {g.subgroups.map((sg) => {
                       const sgOpen = openGroups.has(sg.id);
                       return (
                         <div key={sg.id} style={{ marginBottom: 3 }}>
@@ -324,7 +333,8 @@ export function Sidebar({ collapsed, onToggle, userName }: SidebarProps) {
                           )}
                         </div>
                       );
-                    })
+                      })}
+                    </>
                   )
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>

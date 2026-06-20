@@ -54,21 +54,26 @@ export function buildNav(input: BuildNavInput = {}): NavGroup[] {
     items: [{ id: 'dashboard', label: 'Visão Geral', icon: 'home', path: '/' }],
   });
 
-  // ── FINANCEIRO — agrupado por intenção: Operação / Cadastros / Análises ──
+  // ── FINANCEIRO — itens de uso diário no topo + subseções (Fluxo/Cadastros/Relatórios) ──
+  // Reduz a quantidade de itens visíveis sem esconder funcionalidades.
   if (ativos.has('financeiro')) {
     groups.push({
       id: 'financeiro',
       label: 'Financeiro',
-      items: [],
+      // Topo: o que se abre todo dia.
+      items: [
+        { id: 'dashboard-exec', label: 'Dashboard', icon: 'barChart', path: '/financeiro/executivo' },
+        { id: 'contas-pagar', label: 'Contas a Pagar', icon: 'creditCard', path: '/contas-a-pagar' },
+        { id: 'contas-receber', label: 'Contas a Receber', icon: 'dollar', path: '/contas-a-receber' },
+      ],
       subgroups: [
         {
-          id: 'fin-operacao',
-          label: 'Operação', // o que se faz no dia a dia
+          id: 'fin-fluxo',
+          label: 'Fluxo', // tesouraria
           items: [
-            { id: 'contas-pagar', label: 'Contas a Pagar', icon: 'creditCard', path: '/contas-a-pagar' },
-            { id: 'contas-receber', label: 'Contas a Receber', icon: 'dollar', path: '/contas-a-receber' },
             { id: 'fluxo-caixa', label: 'Fluxo de Caixa', icon: 'activity', path: '/fluxo-caixa' },
             { id: 'conciliacao', label: 'Conciliação', icon: 'check', path: '/conciliacao' },
+            { id: 'recorrencias', label: 'Recorrências', icon: 'calendar', path: '/recorrencias' },
           ],
         },
         {
@@ -77,17 +82,15 @@ export function buildNav(input: BuildNavInput = {}): NavGroup[] {
           items: [
             { id: 'despesas', label: 'Despesas', icon: 'trendingDown', path: '/despesas' },
             { id: 'receitas', label: 'Receitas', icon: 'trending', path: '/receitas' },
-            { id: 'recorrencias', label: 'Recorrências', icon: 'calendar', path: '/recorrencias' },
             { id: 'centros-custo', label: 'Centros de Custo', icon: 'layers', path: '/centros-custo' },
           ],
         },
         {
-          id: 'fin-analises',
-          label: 'Análises', // onde se decide
+          id: 'fin-relatorios',
+          label: 'Relatórios', // onde se decide
           items: [
-            { id: 'dashboard-exec', label: 'Dashboard Executivo', icon: 'barChart', path: '/financeiro/executivo' },
             { id: 'dre', label: 'DRE', icon: 'book', path: '/dre' },
-            { id: 'relatorios', label: 'Relatórios', icon: 'chart', path: '/relatorios' },
+            { id: 'relatorios', label: 'Relatórios Gerais', icon: 'chart', path: '/relatorios' },
           ],
         },
       ],
