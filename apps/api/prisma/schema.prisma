@@ -180,6 +180,7 @@ model Empresa {
   extratosBancarios ExtratoBancario[]
   transacoesBancarias TransacaoBancaria[]
   centrosCusto     CentroCusto[]
+  backups          Backup[]
 }
 
 // Overrides por empresa: módulos visíveis, accent, slogan etc.
@@ -549,6 +550,26 @@ model CentroCusto {
 
   @@index([empresaId, ativo])
   @@index([paiId])
+}
+
+// Backup completo de uma empresa (export/restore). conteudo = JSON serializado de
+// todas as entidades operacionais. checksum (sha256) garante integridade no import.
+model Backup {
+  id            String   @id @default(uuid())
+  empresaId     String
+  empresaNome   String   // snapshot do nome (sobrevive se a empresa for removida)
+  versao        Int      // versão do formato de backup
+  tamanhoBytes  Int
+  checksum      String   // sha256 do conteudo
+  totais        Json     // { despesas: n, receitas: n, ... }
+  conteudo      String   // JSON serializado do envelope de backup
+  criadoPorId   String?
+  criadoPorNome String?
+  createdAt     DateTime @default(now())
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@index([empresaId, createdAt])
 }
 
 // ─── ESTOQUE ─────────────────────────────────────────────────────────────────

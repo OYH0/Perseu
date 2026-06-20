@@ -165,6 +165,10 @@ export function buildNav(input: BuildNavInput = {}): NavGroup[] {
   const sistemaItems: NavItem[] = [
     { id: 'settings', label: 'Configurações', icon: 'settings', path: '/configuracoes' },
   ];
+  // Backup/Restore é governança: visível a admin/master (a restauração em si é só master).
+  if (ehAdminOuMaster) {
+    sistemaItems.push({ id: 'backups', label: 'Backup', icon: 'shield', path: '/backups' });
+  }
   if (ehMaster) {
     sistemaItems.push({ id: 'master', label: 'Administração do Grupo', icon: 'shield', path: '/master', badge: { tone: 'accent', text: 'PRO' } });
   }

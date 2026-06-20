@@ -20,6 +20,7 @@ import { ContasReceber } from './screens/ContasReceber';
 import { FluxoCaixa } from './screens/FluxoCaixa';
 import { Conciliacao } from './screens/Conciliacao';
 import { CentrosCusto } from './screens/CentrosCusto';
+import { Backups } from './screens/Backups';
 import { Pedidos } from './screens/Pedidos';
 import { Relatorios } from './screens/Relatorios';
 import { DRE } from './screens/DRE';
@@ -113,6 +114,7 @@ function Shell() {
             <Route path="/fluxo-caixa" element={<FluxoCaixa />} />
             <Route path="/conciliacao" element={<Conciliacao />} />
             <Route path="/centros-custo" element={<CentrosCusto />} />
+            <Route path="/backups" element={<Backups />} />
             <Route path="/relatorios" element={<Relatorios />} />
             <Route path="/dre" element={<DRE />} />
             <Route path="/recorrencias" element={<Recorrencias />} />
