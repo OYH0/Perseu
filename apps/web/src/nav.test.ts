@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildNav } from './nav';
+import { buildNav, primeiraRota } from './nav';
 
 const TODOS = ['estoque', 'pedidos', 'financeiro', 'crm', 'rh', 'alertas'];
 const ids = (groups: ReturnType<typeof buildNav>) => groups.map((g) => g.id);
@@ -40,10 +40,35 @@ describe('buildNav — filtro RBAC por módulo', () => {
     expect(fin).toEqual(expect.arrayContaining(['dashboard-exec', 'contas-pagar', 'dre', 'conciliacao']));
   });
 
-  it('home e sistema nunca são filtrados por módulo', () => {
+  it('Visão Geral (home) só para gestores: admin/master têm; staff não', () => {
+    expect(ids(buildNav({ modulosAtivos: TODOS, papel: 'master' }))).toContain('home');
+    expect(ids(buildNav({ modulosAtivos: TODOS, papel: 'admin' }))).toContain('home');
+    expect(ids(buildNav({ modulosAtivos: TODOS, papel: 'staff', podeModulo: () => true }))).not.toContain('home');
+  });
+
+  it('sistema nunca é filtrado por módulo', () => {
     const g = buildNav({ modulosAtivos: TODOS, papel: 'staff', podeModulo: () => false });
-    expect(ids(g)).toContain('home');
     expect(ids(g)).toContain('sistema');
     expect(ids(g)).not.toContain('financeiro');
+    expect(ids(g)).not.toContain('home'); // staff não tem Visão Geral
+  });
+});
+
+describe('primeiraRota — landing de quem não tem Visão Geral', () => {
+  it('staff de estoque cai no primeiro item do Estoque (Inventário)', () => {
+    const g = buildNav({ modulosAtivos: TODOS, papel: 'staff', podeModulo: (m) => m === 'estoque' });
+    expect(primeiraRota(g)).toBe('/inventario');
+  });
+  it('staff de financeiro cai no primeiro item do Financeiro', () => {
+    const g = buildNav({ modulosAtivos: TODOS, papel: 'staff', podeModulo: (m) => m === 'financeiro' });
+    expect(primeiraRota(g)).toBe('/financeiro/executivo');
+  });
+  it('sem nenhum módulo: cai em Configurações', () => {
+    const g = buildNav({ modulosAtivos: TODOS, papel: 'staff', podeModulo: () => false });
+    expect(primeiraRota(g)).toBe('/configuracoes');
+  });
+  it('ignora home (gestor não precisa de redirect)', () => {
+    const g = buildNav({ modulosAtivos: TODOS, papel: 'master' });
+    expect(primeiraRota(g)).not.toBe('/');
   });
 });

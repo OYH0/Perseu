@@ -3,7 +3,8 @@ import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Sidebar } from './layout/Sidebar';
 import { Topbar } from './layout/Topbar';
 import { AuthProvider, useAuth } from './auth/AuthContext';
-import { GrupoProvider } from './grupo/GrupoContext';
+import { GrupoProvider, useGrupo } from './grupo/GrupoContext';
+import { buildNav, primeiraRota } from './nav';
 import { PeriodoProvider } from './periodo/PeriodoContext';
 import { EstoqueDinamico } from './screens/EstoqueDinamico';
 import { ScreenClientes } from './screens/Clientes';
@@ -75,6 +76,27 @@ function Protected() {
   );
 }
 
+/**
+ * Landing de "/": gestores (master/admin/DEV) veem a Visão Geral (dashboard
+ * executivo); usuários operacionais caem direto no primeiro módulo que acessam.
+ */
+function RotaInicial() {
+  const { usuario, empresaSelecionada, podeModulo } = useAuth();
+  const { grupo } = useGrupo();
+  const ehGestor =
+    empresaSelecionada?.papel === 'master' ||
+    empresaSelecionada?.papel === 'admin' ||
+    usuario?.papelSistema === 'dev';
+  if (ehGestor) return <Dashboard />;
+  const groups = buildNav({
+    modulosAtivos: grupo?.modulosAtivos,
+    tiposEstoque: grupo?.tiposEstoque,
+    papel: usuario?.papel,
+    podeModulo,
+  });
+  return <Navigate to={primeiraRota(groups)} replace />;
+}
+
 function Shell() {
   const { usuario, signOut } = useAuth();
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('theme') as Theme) ?? 'dark');
@@ -105,7 +127,7 @@ function Shell() {
         />
         <div style={{ flex: 1, overflow: 'auto', padding: 18 }}>
           <Routes>
-            <Route path="/" element={<Dashboard />} />
+            <Route path="/" element={<RotaInicial />} />
             <Route path="/despesas" element={<Despesas />} />
             <Route path="/receitas" element={<Receitas />} />
             <Route path="/financeiro/executivo" element={<DashboardExecutivo />} />

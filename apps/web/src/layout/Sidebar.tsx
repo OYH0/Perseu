@@ -82,6 +82,12 @@ export function Sidebar({ collapsed, onToggle, userName }: SidebarProps) {
   const { usuario, empresaSelecionada, podeModulo } = useAuth();
   const { grupo } = useGrupo();
 
+  // Papel real do usuário na empresa ativa (DEV = plataforma) — para o rodapé.
+  const papelAtivo: 'master' | 'admin' | 'staff' | 'dev' =
+    usuario?.papelSistema === 'dev' ? 'dev' : (empresaSelecionada?.papel ?? 'staff');
+  const PAPEL_LABEL: Record<typeof papelAtivo, string> = { master: 'MASTER', admin: 'ADMIN', staff: 'STAFF', dev: 'DEV' };
+  const PAPEL_TONE: Record<typeof papelAtivo, 'warning' | 'info' | 'neutral' | 'accent'> = { master: 'warning', admin: 'info', staff: 'neutral', dev: 'accent' };
+
   const navGroups = useMemo(
     () =>
       buildNav({
@@ -365,7 +371,7 @@ export function Sidebar({ collapsed, onToggle, userName }: SidebarProps) {
             justifyContent: collapsed ? 'center' : 'flex-start',
           }}
         >
-          <Avatar name={userName} size={26} role="master" />
+          <Avatar name={userName} size={26} role={papelAtivo === 'dev' ? 'master' : papelAtivo} />
           {!collapsed && (
             <>
               <div style={{ flex: 1, overflow: 'hidden' }}>
@@ -383,8 +389,8 @@ export function Sidebar({ collapsed, onToggle, userName }: SidebarProps) {
                   {userName}
                 </div>
                 <div style={{ marginTop: 1 }}>
-                  <Badge tone="warning" style={{ height: 14, padding: '0 4px', fontSize: 9, fontWeight: 600 }}>
-                    MASTER
+                  <Badge tone={PAPEL_TONE[papelAtivo]} style={{ height: 14, padding: '0 4px', fontSize: 9, fontWeight: 600 }}>
+                    {PAPEL_LABEL[papelAtivo]}
                   </Badge>
                 </div>
               </div>

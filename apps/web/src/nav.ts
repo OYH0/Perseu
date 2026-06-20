@@ -53,11 +53,14 @@ export function buildNav(input: BuildNavInput = {}): NavGroup[] {
 
   const groups: NavGroup[] = [];
 
-  // ── HOME (sempre visível) ──
-  groups.push({
-    id: 'home',
-    items: [{ id: 'dashboard', label: 'Visão Geral', icon: 'home', path: '/' }],
-  });
+  // ── VISÃO GERAL — dashboard executivo do negócio: só para quem gerencia ──
+  // Usuários operacionais (staff) não têm Visão Geral; entram direto no seu módulo.
+  if (ehAdminOuMaster) {
+    groups.push({
+      id: 'home',
+      items: [{ id: 'dashboard', label: 'Visão Geral', icon: 'home', path: '/' }],
+    });
+  }
 
   // ── FINANCEIRO — itens de uso diário no topo + subseções (Fluxo/Cadastros/Relatórios) ──
   // Reduz a quantidade de itens visíveis sem esconder funcionalidades.
@@ -204,6 +207,19 @@ export function buildNav(input: BuildNavInput = {}): NavGroup[] {
   }
 
   return groups;
+}
+
+/**
+ * Primeira rota acessível (para a landing de quem não tem Visão Geral): primeiro
+ * item do primeiro grupo (ignorando 'home'). Fallback: Configurações.
+ */
+export function primeiraRota(groups: NavGroup[]): string {
+  for (const g of groups) {
+    if (g.id === 'home') continue;
+    const it = g.items[0] ?? g.subgroups?.[0]?.items[0];
+    if (it) return it.path;
+  }
+  return '/configuracoes';
 }
 
 /** Módulo RBAC de um item a partir do grupo onde vive (home/sistema = sem módulo). */
