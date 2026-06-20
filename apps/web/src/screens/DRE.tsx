@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Badge, Card, KPI, PageHeader } from '../ui/primitives';
 import { Icons } from '../ui/icons';
@@ -6,6 +7,7 @@ import { api } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
 import { usePeriodo, periodoParams } from '../periodo/PeriodoContext';
 import { PeriodFilter } from '../ui/PeriodFilter';
+import { CentroCustoSelect } from './financeiro/CentroCustoSelect';
 
 type TipoLinha = 'receita' | 'deducao' | 'subtotal' | 'resultado';
 interface LinhaDRE { chave: string; label: string; valor: number; tipo: TipoLinha; margemPct?: number }
@@ -21,6 +23,8 @@ interface DREResp {
   margemBrutaPct: number;
   margemEbitdaPct: number;
   margemLiquidaPct: number;
+  centroCustoId: string | null;
+  avisoCentro: string | null;
   linhas: LinhaDRE[];
   detalhes: {
     receitas: CategoriaValor[];
@@ -37,11 +41,14 @@ export function DRE() {
   const { empresaSelecionada } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const periodo = usePeriodo();
+  const [centroCustoId, setCentroCustoId] = useState<string | null>(null);
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['dre', empresaId, periodo.modo, periodo.inicioISO, periodo.fimISO],
+    queryKey: ['dre', empresaId, periodo.modo, periodo.inicioISO, periodo.fimISO, centroCustoId],
     queryFn: async () =>
-      (await api.get<DREResp>('/relatorios/dre', { params: { empresaId, ...periodoParams(periodo), grupo: 'false' } })).data,
+      (await api.get<DREResp>('/relatorios/dre', {
+        params: { empresaId, ...periodoParams(periodo), grupo: 'false', centroCustoId: centroCustoId || undefined },
+      })).data,
     enabled: !!empresaId,
   });
 
@@ -51,8 +58,21 @@ export function DRE() {
         icon={<Icons.book size={19} />}
         title="DRE"
         subtitle={`${empresaSelecionada?.nome ?? 'Empresa não selecionada'} · Demonstração do Resultado (competência)`}
-        actions={<PeriodFilter />}
+        actions={
+          <>
+            <div style={{ minWidth: 190 }}>
+              <CentroCustoSelect empresaId={empresaId} value={centroCustoId} onChange={setCentroCustoId} vazioLabel="Todos os centros" />
+            </div>
+            <PeriodFilter />
+          </>
+        }
       />
+
+      {data?.avisoCentro && (
+        <div style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 6, fontSize: 12, background: 'var(--warning-soft)', color: 'var(--warning)' }}>
+          {data.avisoCentro}
+        </div>
+      )}
 
       {isError && (
         <Card padding={48}>

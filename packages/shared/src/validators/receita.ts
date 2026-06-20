@@ -10,6 +10,7 @@ export const receitaSchema = z.object({
   valor: z.number({ invalid_type_error: 'Valor deve ser maior que zero' }).positive('Valor deve ser maior que zero'),
   status: z.enum(['Recebida', 'Pendente', 'Parcial', 'Inadimplente', 'Cancelada']).default('Pendente'),
   clienteId: z.string().uuid().optional(),
+  centroCustoId: z.string().uuid().optional().nullable(),
   observacoes: z.string().optional(),
   // Fluxo de caixa: previsão de recebimento (≠ vencimento) e data efetiva (realizado).
   dataPrevistaRecebimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida').optional().nullable(),

@@ -7,8 +7,9 @@ export const despesaSchema = z.object({
   // categoria/subcategoria são white-label (definidas por grupo na personalização)
   categoria: z.string().min(1).max(60),
   subcategoria: z.string().max(60).optional().nullable(),
-  // Centro de custo (texto livre white-label): câmara fria, marca, evento, etc.
+  // Centro de custo: texto livre (legado) + vínculo estruturado hierárquico.
   centroCusto: z.string().max(80).optional().nullable(),
+  centroCustoId: z.string().uuid().optional().nullable(),
   fornecedorId: z.string().uuid().optional().nullable(),
   valor: z.number({ invalid_type_error: 'Valor deve ser um número positivo' }).positive('Valor deve ser um número positivo'),
   status: z.enum(['Pendente', 'Pago', 'Parcial', 'Parcelado', 'Atrasado', 'Cancelado']).default('Pendente'),

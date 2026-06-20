@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Input, Select } from '../../ui/primitives';
 import { api, type Paginated } from '../../lib/api';
 import { useCategorias } from '../../grupo/useCategorias';
+import { CentroCustoSelect } from '../financeiro/CentroCustoSelect';
 
 export interface ReceitaFormValues {
   data: string;
@@ -11,6 +12,7 @@ export interface ReceitaFormValues {
   subcategoria?: string;
   valor: string;
   clienteId?: string;
+  centroCustoId?: string;
   observacoes?: string;
 }
 
@@ -36,6 +38,7 @@ export function ReceitaForm({ initial, empresaId, onCancel, onSubmit, submitting
     subcategoria: initial?.subcategoria ?? '',
     valor: initial?.valor ?? '',
     clienteId: initial?.clienteId,
+    centroCustoId: initial?.centroCustoId ?? '',
     observacoes: initial?.observacoes ?? '',
   });
   const SEM_SUB = '— sem subcategoria —';
@@ -74,6 +77,7 @@ export function ReceitaForm({ initial, empresaId, onCancel, onSubmit, submitting
     void onSubmit({
       ...values,
       subcategoria: values.subcategoria && values.subcategoria !== SEM_SUB ? values.subcategoria : undefined,
+      centroCustoId: values.centroCustoId || undefined,
       valor: String(valor),
     });
   };
@@ -143,6 +147,13 @@ export function ReceitaForm({ initial, empresaId, onCancel, onSubmit, submitting
             setValues({ ...values, clienteId: c?.id });
           }}
           style={{ width: '100%' }}
+        />
+      </Field>
+      <Field label="Centro de custo (opcional)">
+        <CentroCustoSelect
+          empresaId={empresaId}
+          value={values.centroCustoId ?? ''}
+          onChange={(id) => setValues({ ...values, centroCustoId: id ?? '' })}
         />
       </Field>
       <div style={{ gridColumn: '1 / span 2' }}>

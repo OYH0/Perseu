@@ -11,3 +11,4 @@ export * from './produto-match';
 export * from './recorrencia';
 export * from './dre';
 export * from './conciliacao';
+export * from './centro-custo';

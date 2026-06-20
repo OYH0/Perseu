@@ -63,6 +63,7 @@ export async function resetDb() {
   await p.itemEstoque.deleteMany();
   await p.despesa.deleteMany();
   await p.receita.deleteMany();
+  await p.centroCusto.deleteMany(); // após despesa/receita; antes de empresa (FK)
   await p.cliente.deleteMany();
   await p.fornecedor.deleteMany();
   await p.funcionario.deleteMany();

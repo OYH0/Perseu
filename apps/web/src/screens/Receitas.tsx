@@ -23,6 +23,7 @@ interface ReceitaApi {
   valor: number;
   status: Status;
   clienteId?: string | null;
+  centroCustoId?: string | null;
   cliente?: { nome: string } | null;
   observacoes?: string | null;
 }
@@ -97,6 +98,7 @@ export function Receitas() {
           subcategoria: v.subcategoria || undefined,
           valor: Number(v.valor),
           clienteId: v.clienteId,
+          centroCustoId: v.centroCustoId || null,
           observacoes: v.observacoes || undefined,
         })
       ).data,
@@ -117,6 +119,7 @@ export function Receitas() {
           subcategoria: v.subcategoria || undefined,
           valor: Number(v.valor),
           clienteId: v.clienteId,
+          centroCustoId: v.centroCustoId || null,
           observacoes: v.observacoes || undefined,
         })
       ).data,
@@ -336,6 +339,7 @@ export function Receitas() {
               subcategoria: editar.subcategoria ?? '',
               valor: String(editar.valor),
               clienteId: editar.clienteId ?? undefined,
+              centroCustoId: editar.centroCustoId ?? '',
               observacoes: editar.observacoes ?? '',
             }}
             onCancel={() => setEditar(null)}

@@ -42,6 +42,7 @@ interface DespesaApi {
   categoria: Categoria;
   subcategoria: string | null;
   centroCusto: string | null;
+  centroCustoId: string | null;
   fornecedorId: string | null;
   numeronf: string | null;
   valor: number;
@@ -68,6 +69,7 @@ function toPayload(v: DespesaFormValues): Record<string, unknown> {
     categoria: v.categoria,
     subcategoria: v.subcategoria || undefined,
     centroCusto: v.centroCusto || undefined,
+    centroCustoId: v.centroCustoId || null,
     fornecedorId: v.fornecedorId || undefined,
     valor: Number(v.valor),
     status: v.status,
@@ -512,6 +514,7 @@ export function Despesas() {
         <DespesaForm
           initial={prefill ?? undefined}
           fornecedores={fornecedores}
+          empresaId={empresaId}
           onCancel={() => setNovaAberta(false)}
           submitting={criarMutation.isPending}
           onSubmit={(v) => criarMutation.mutateAsync(v).catch((e) => alert((e as Error).message))}
@@ -529,12 +532,14 @@ export function Despesas() {
           <DespesaForm
             modoEdicao
             fornecedores={fornecedores}
+            empresaId={empresaId}
             initial={{
               dataVencimento: editar.dataVencimento.slice(0, 10),
               descricao: editar.descricao,
               categoria: editar.categoria,
               subcategoria: editar.subcategoria ?? '',
               centroCusto: editar.centroCusto ?? '',
+              centroCustoId: editar.centroCustoId ?? '',
               fornecedorId: editar.fornecedorId ?? '',
               valor: String(editar.valor),
               status: editar.status as DespesaStatus,

@@ -179,6 +179,7 @@ model Empresa {
   contasBancarias  ContaBancaria[]
   extratosBancarios ExtratoBancario[]
   transacoesBancarias TransacaoBancaria[]
+  centrosCusto     CentroCusto[]
 }
 
 // Overrides por empresa: módulos visíveis, accent, slogan etc.
@@ -333,7 +334,9 @@ model Despesa {
   observacoes     String?
   fornecedorId   String?
   // Centro de custo (white-label, texto livre): câmara fria, marca, evento, etc.
+  // LEGADO: mantido por compat; o vínculo estruturado é centroCustoId (hierárquico).
   centroCusto     String?
+  centroCustoId   String?
   // ── Pagamento (preenchidos quando status = Pago) ──
   dataPagamento   DateTime?
   formaPagamento  String?   // PIX | Dinheiro | Cartão débito | Cartão crédito | Boleto | Transferência
@@ -361,6 +364,7 @@ model Despesa {
   fornecedor Fornecedor? @relation(fields: [fornecedorId], references: [id])
   createdBy  Usuario?    @relation("DespesaCriadaPor", fields: [createdById], references: [id])
   documentoCompra DocumentoCompra? @relation(fields: [documentoCompraId], references: [id])
+  centroCustoRef  CentroCusto? @relation(fields: [centroCustoId], references: [id])
   pagamentos PagamentoDespesa[]
 
   @@index([empresaId, status])
@@ -408,6 +412,7 @@ model Receita {
   dataRecebimento         DateTime?
   origemVendaId String? // id da venda no PDV (correlação p/ estorno no cancelamento)
   clienteId    String?
+  centroCustoId String?
   createdById  String?
   updatedById  String?
   deletedAt    DateTime?
@@ -417,6 +422,7 @@ model Receita {
   empresa   Empresa  @relation(fields: [empresaId], references: [id])
   cliente   Cliente? @relation(fields: [clienteId], references: [id])
   createdBy Usuario? @relation("ReceitaCriadaPor", fields: [createdById], references: [id])
+  centroCustoRef CentroCusto? @relation(fields: [centroCustoId], references: [id])
   recebimentos RecebimentoReceita[]
 
   @@index([empresaId, status])
@@ -518,6 +524,31 @@ model TransacaoBancaria {
   @@unique([contaBancariaId, dedupeKey])
   @@index([empresaId, status])
   @@index([extratoId])
+}
+
+// Centro de custo HIERÁRQUICO (por empresa). Substitui o texto livre
+// Despesa.centroCusto (mantido por compat). Habilita DRE/Fluxo/Dashboard por
+// centro com rollup nos pais. paiId null = raiz.
+model CentroCusto {
+  id          String   @id @default(uuid())
+  empresaId   String
+  paiId       String?
+  nome        String
+  codigo      String?  // código contábil opcional (ex.: "1.1.2")
+  ativo       Boolean  @default(true)
+  ordem       Int      @default(0)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  empresa  Empresa       @relation(fields: [empresaId], references: [id])
+  pai      CentroCusto?  @relation("CentroCustoSub", fields: [paiId], references: [id])
+  filhos   CentroCusto[] @relation("CentroCustoSub")
+  despesas Despesa[]
+  receitas Receita[]
+
+  @@index([empresaId, ativo])
+  @@index([paiId])
 }
 
 // ─── ESTOQUE ─────────────────────────────────────────────────────────────────

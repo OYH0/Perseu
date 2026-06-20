@@ -78,6 +78,7 @@ export function buildNav(input: BuildNavInput = {}): NavGroup[] {
             { id: 'despesas', label: 'Despesas', icon: 'trendingDown', path: '/despesas' },
             { id: 'receitas', label: 'Receitas', icon: 'trending', path: '/receitas' },
             { id: 'recorrencias', label: 'Recorrências', icon: 'calendar', path: '/recorrencias' },
+            { id: 'centros-custo', label: 'Centros de Custo', icon: 'layers', path: '/centros-custo' },
           ],
         },
         {

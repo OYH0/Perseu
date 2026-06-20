@@ -6,6 +6,7 @@ import {
 import { prisma } from '../../db/prisma.js';
 import { ehDev, type JwtPayload } from '../../middleware/auth.js';
 import { getPeriodoBounds, type PeriodoModo, type PeriodoBounds } from '../../lib/periodo.js';
+import { resolverIdsCentro } from '../financeiro/centro-custo.routes.js';
 
 /**
  * Resolve as empresas-alvo de um relatório respeitando escopo multiempresa.
@@ -237,7 +238,7 @@ const relatoriosRoutes: FastifyPluginAsync = async (app) => {
   app.get('/dre', { onRequest: [app.authenticate] }, async (request, reply) => {
     const user = request.user as JwtPayload;
     const q = request.query as {
-      empresaId?: string; periodo?: PeriodoModo; inicio?: string; fim?: string; grupo?: string;
+      empresaId?: string; periodo?: PeriodoModo; inicio?: string; fim?: string; grupo?: string; centroCustoId?: string;
     };
 
     let empresaIds: string[];
@@ -258,10 +259,19 @@ const relatoriosRoutes: FastifyPluginAsync = async (app) => {
     const { inicio, fim } = bounds;
     const escopo = { empresaId: { in: empresaIds }, deletedAt: null } as const;
 
+    // Filtro por centro de custo (com rollup dos descendentes). Só faz sentido para
+    // UMA empresa (centro é por empresa) — ignorado no consolidado de grupo.
+    let filtroCentro: { centroCustoId: { in: string[] } } | Record<string, never> = {};
+    const centroAtivo = !!q.centroCustoId && empresaIds.length === 1;
+    if (centroAtivo) {
+      const ids = await resolverIdsCentro(empresaIds[0]!, q.centroCustoId!);
+      filtroCentro = { centroCustoId: { in: ids } };
+    }
+
     // ── Receitas (por categoria) — bruta = valor>0; devoluções = valor<0 (contra-receita) ──
     const receitasRaw = await prisma.receita.groupBy({
       by: ['categoria'],
-      where: { ...escopo, data: { gte: inicio, lte: fim }, status: { not: 'Cancelada' } },
+      where: { ...escopo, ...filtroCentro, data: { gte: inicio, lte: fim }, status: { not: 'Cancelada' } },
       _sum: { valor: true },
     });
     const receitasDetalhe: { categoria: string; valor: number }[] = [];
@@ -281,7 +291,7 @@ const relatoriosRoutes: FastifyPluginAsync = async (app) => {
 
     // ── Despesas — classificadas por grupo do DRE (compra é excluída: custo vem do CMV) ──
     const despesas = await prisma.despesa.findMany({
-      where: { ...escopo, dataVencimento: { gte: inicio, lte: fim }, status: { not: 'Cancelado' } },
+      where: { ...escopo, ...filtroCentro, dataVencimento: { gte: inicio, lte: fim }, status: { not: 'Cancelado' } },
       select: { categoria: true, subcategoria: true, valor: true, documentoCompraId: true },
     });
     const porGrupo: Record<GrupoDespesaDRE, Map<string, number>> = {
@@ -298,24 +308,28 @@ const relatoriosRoutes: FastifyPluginAsync = async (app) => {
       [...porGrupo[g].entries()].map(([categoria, valor]) => ({ categoria, valor: round2(valor) })).sort((a, b) => b.valor - a.valor);
 
     // ── CMV = custo médio das saídas de venda − custo das entradas por devolução ──
-    const movs = await prisma.movimentacaoEstoque.findMany({
-      where: {
-        item: { empresaId: { in: empresaIds } },
-        status: 'aprovada',
-        data: { gte: inicio, lte: fim },
-        OR: [
-          { tipo: 'saida', motivo: 'venda' },
-          { tipo: 'entrada', motivo: 'devolucao' },
-        ],
-      },
-      select: { tipo: true, quantidade: true, custoUnitario: true },
-    });
+    // Movimentações de estoque não têm centro de custo → ao filtrar por centro o CMV
+    // não é rateável; fica 0 com aviso (DRE por centro = visão de contribuição).
     let saidasVenda = 0;
     let entradasDevolucao = 0;
-    for (const m of movs) {
-      const custo = Number(m.quantidade) * Number(m.custoUnitario ?? 0);
-      if (m.tipo === 'saida') saidasVenda += custo;
-      else entradasDevolucao += custo;
+    if (!centroAtivo) {
+      const movs = await prisma.movimentacaoEstoque.findMany({
+        where: {
+          item: { empresaId: { in: empresaIds } },
+          status: 'aprovada',
+          data: { gte: inicio, lte: fim },
+          OR: [
+            { tipo: 'saida', motivo: 'venda' },
+            { tipo: 'entrada', motivo: 'devolucao' },
+          ],
+        },
+        select: { tipo: true, quantidade: true, custoUnitario: true },
+      });
+      for (const m of movs) {
+        const custo = Number(m.quantidade) * Number(m.custoUnitario ?? 0);
+        if (m.tipo === 'saida') saidasVenda += custo;
+        else entradasDevolucao += custo;
+      }
     }
     const cmv = saidasVenda - entradasDevolucao;
 
@@ -331,6 +345,8 @@ const relatoriosRoutes: FastifyPluginAsync = async (app) => {
     return reply.send({
       periodo: { tipo: q.periodo ?? 'mes', inicio: inicio.toISOString(), fim: fim.toISOString() },
       regime: 'competencia',
+      centroCustoId: centroAtivo ? q.centroCustoId : null,
+      avisoCentro: centroAtivo ? 'CMV não é rateado por centro (movimentações de estoque não têm centro de custo). Esta é uma visão de contribuição do centro.' : null,
       ...dre,
       detalhes: {
         receitas: receitasDetalhe.sort((a, b) => b.valor - a.valor),

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button, Input, Select } from '../../ui/primitives';
 import { useCategorias } from '../../grupo/useCategorias';
+import { CentroCustoSelect } from '../financeiro/CentroCustoSelect';
 import { FORMAS_PAGAMENTO, calcularValorPago, formatarMoeda } from '@churrascaria/shared';
 
 export type DespesaStatus = 'Pendente' | 'Pago' | 'Parcelado' | 'Atrasado' | 'Cancelado';
@@ -11,6 +12,7 @@ export interface DespesaFormValues {
   categoria: string;
   subcategoria?: string;
   centroCusto?: string;
+  centroCustoId?: string;
   fornecedorId?: string;
   valor: string;
   status: DespesaStatus;
@@ -30,6 +32,8 @@ export interface DespesaFormValues {
 interface Props {
   initial?: Partial<DespesaFormValues>;
   fornecedores?: { id: string; nome: string }[];
+  /** Empresa ativa — habilita o seletor hierárquico de centro de custo. */
+  empresaId?: string;
   /** Edição: parcelamento só vale na criação (não re-parcela uma despesa existente). */
   modoEdicao?: boolean;
   onCancel: () => void;
@@ -40,7 +44,7 @@ interface Props {
 const SEM_FORNECEDOR = '— sem fornecedor —';
 const num = (s?: string) => Number((s ?? '').toString().replace(',', '.')) || 0;
 
-export function DespesaForm({ initial, fornecedores = [], modoEdicao, onCancel, onSubmit, submitting }: Props) {
+export function DespesaForm({ initial, fornecedores = [], empresaId, modoEdicao, onCancel, onSubmit, submitting }: Props) {
   const { nomes: categorias, subcategoriasDe } = useCategorias('despesa');
   const [values, setValues] = useState<DespesaFormValues>({
     dataVencimento: initial?.dataVencimento ?? new Date().toISOString().slice(0, 10),
@@ -48,6 +52,7 @@ export function DespesaForm({ initial, fornecedores = [], modoEdicao, onCancel, 
     categoria: initial?.categoria ?? categorias[0] ?? '',
     subcategoria: initial?.subcategoria ?? '',
     centroCusto: initial?.centroCusto ?? '',
+    centroCustoId: initial?.centroCustoId ?? '',
     fornecedorId: initial?.fornecedorId ?? '',
     valor: initial?.valor ?? '',
     status: initial?.status ?? 'Pendente',
@@ -100,6 +105,7 @@ export function DespesaForm({ initial, fornecedores = [], modoEdicao, onCancel, 
       ...values,
       subcategoria: values.subcategoria && values.subcategoria !== SEM_SUB ? values.subcategoria : undefined,
       centroCusto: values.centroCusto?.trim() || undefined,
+      centroCustoId: values.centroCustoId || undefined,
       fornecedorId: values.fornecedorId || undefined,
       valor: String(valorNum),
     });
@@ -163,12 +169,20 @@ export function DespesaForm({ initial, fornecedores = [], modoEdicao, onCancel, 
         />
       </Field>
       <Field label="Centro de custo (opcional)">
-        <Input
-          placeholder="Ex.: Câmara Fria, Evento, Marca…"
-          value={values.centroCusto ?? ''}
-          onChange={(e) => setValues({ ...values, centroCusto: e.target.value })}
-          style={{ width: '100%' }}
-        />
+        {empresaId ? (
+          <CentroCustoSelect
+            empresaId={empresaId}
+            value={values.centroCustoId ?? ''}
+            onChange={(id) => setValues({ ...values, centroCustoId: id ?? '' })}
+          />
+        ) : (
+          <Input
+            placeholder="Ex.: Câmara Fria, Evento, Marca…"
+            value={values.centroCusto ?? ''}
+            onChange={(e) => setValues({ ...values, centroCusto: e.target.value })}
+            style={{ width: '100%' }}
+          />
+        )}
       </Field>
 
       <div style={{ gridColumn: '1 / span 2' }}>
