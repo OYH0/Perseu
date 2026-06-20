@@ -262,10 +262,12 @@ export function Receitas() {
                       </span>
                     </td>
                     <td style={{ ...tdStyle, textAlign: 'right' }}>
-                      <Button variant="ghost" size="iconSm" title="Editar" onClick={() => setEditar(r)}>
-                        <Icons.edit size={12} />
-                      </Button>
-                      {r.status !== 'Recebida' && (
+                      {podeAcao('financeiro', 'editar') && (
+                        <Button variant="ghost" size="iconSm" title="Editar" onClick={() => setEditar(r)}>
+                          <Icons.edit size={12} />
+                        </Button>
+                      )}
+                      {r.status !== 'Recebida' && podeAcao('financeiro', 'editar') && (
                         <Button
                           variant="ghost"
                           size="iconSm"
@@ -276,9 +278,11 @@ export function Receitas() {
                           <Icons.check size={12} />
                         </Button>
                       )}
-                      <Button variant="ghost" size="iconSm" title="Excluir" onClick={() => setExcluir(r)}>
-                        <Icons.trash size={12} />
-                      </Button>
+                      {podeAcao('financeiro', 'excluir') && (
+                        <Button variant="ghost" size="iconSm" title="Excluir" onClick={() => setExcluir(r)}>
+                          <Icons.trash size={12} />
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 );

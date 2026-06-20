@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import { Icons } from '../ui/icons';
 import { Avatar, Badge } from '../ui/primitives';
 import { buildNav, type NavItem } from '../nav';
+import { ABRIR_BUSCA } from './CommandPalette';
 import { useAuth } from '../auth/AuthContext';
 import { useGrupo } from '../grupo/GrupoContext';
 
@@ -214,6 +215,10 @@ export function Sidebar({ collapsed, onToggle, userName }: SidebarProps) {
       {!collapsed && (
         <div style={{ padding: '10px 10px 6px' }}>
           <div
+            role="button"
+            tabIndex={0}
+            onClick={() => window.dispatchEvent(new Event(ABRIR_BUSCA))}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') window.dispatchEvent(new Event(ABRIR_BUSCA)); }}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -225,7 +230,7 @@ export function Sidebar({ collapsed, onToggle, userName }: SidebarProps) {
               height: 28,
               color: 'var(--fg-3)',
               fontSize: 12,
-              cursor: 'text',
+              cursor: 'pointer',
             }}
           >
             <Icons.search size={13} />

@@ -180,12 +180,16 @@ export function ScreenClientes() {
                     <span className="mono">{c.ultimaCompra ?? '—'}</span>
                   </td>
                   <td style={{ ...tdStyle, textAlign: 'right' }}>
-                    <Button variant="ghost" size="iconSm" title="Editar" onClick={() => setEditar(c)}>
-                      <Icons.edit size={12} />
-                    </Button>
-                    <Button variant="ghost" size="iconSm" title="Excluir" onClick={() => setExcluir(c)}>
-                      <Icons.trash size={12} />
-                    </Button>
+                    {podeAcao('crm', 'editar') && (
+                      <Button variant="ghost" size="iconSm" title="Editar" onClick={() => setEditar(c)}>
+                        <Icons.edit size={12} />
+                      </Button>
+                    )}
+                    {podeAcao('crm', 'excluir') && (
+                      <Button variant="ghost" size="iconSm" title="Excluir" onClick={() => setExcluir(c)}>
+                        <Icons.trash size={12} />
+                      </Button>
+                    )}
                   </td>
                 </tr>
               ))}

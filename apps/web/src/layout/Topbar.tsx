@@ -1,5 +1,5 @@
 import { useMemo, useState, useRef, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Icons } from '../ui/icons';
 import { Avatar, Badge, Button } from '../ui/primitives';
@@ -17,7 +17,8 @@ interface TopbarProps {
 
 export function Topbar({ userName, theme, onToggleTheme, onSignOut }: TopbarProps) {
   const location = useLocation();
-  const { usuario, empresaSelecionada, setEmpresa } = useAuth();
+  const navigate = useNavigate();
+  const { usuario, empresaSelecionada, setEmpresa, podeModulo } = useAuth();
   const { grupo } = useGrupo();
   const navGroups = useMemo(
     () =>
@@ -79,23 +80,25 @@ export function Topbar({ userName, theme, onToggleTheme, onSignOut }: TopbarProp
         {theme === 'light' ? <Icons.moon size={14} /> : <Icons.sun size={14} />}
       </Button>
 
-      <Button variant="ghost" size="icon" title="Notificações">
-        <span style={{ position: 'relative', display: 'inline-flex' }}>
-          <Icons.bell size={14} />
-          <span
-            style={{
-              position: 'absolute',
-              top: -2,
-              right: -2,
-              width: 7,
-              height: 7,
-              borderRadius: 7,
-              background: 'var(--danger)',
-              border: '1.5px solid var(--bg-0)',
-            }}
-          />
-        </span>
-      </Button>
+      {podeModulo('alertas') && (
+        <Button variant="ghost" size="icon" title="Alertas" onClick={() => navigate('/alertas')}>
+          <span style={{ position: 'relative', display: 'inline-flex' }}>
+            <Icons.bell size={14} />
+            <span
+              style={{
+                position: 'absolute',
+                top: -2,
+                right: -2,
+                width: 7,
+                height: 7,
+                borderRadius: 7,
+                background: 'var(--danger)',
+                border: '1.5px solid var(--bg-0)',
+              }}
+            />
+          </span>
+        </Button>
+      )}
 
       <div style={{ height: 18, width: 1, background: 'var(--bd-1)' }} />
 

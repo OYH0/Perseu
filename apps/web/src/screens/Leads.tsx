@@ -170,14 +170,16 @@ export function Leads() {
                     )}
                   </td>
                   <td style={{ ...tdStyle, textAlign: 'right', whiteSpace: 'nowrap' }}>
-                    {l.status !== 'convertido' && (
+                    {l.status !== 'convertido' && podeAcao('crm', 'editar') && (
                       <Button variant="ghost" size="sm" title="Converter em cliente" onClick={() => converter.mutate(l.id)} disabled={converter.isPending}>
                         Converter
                       </Button>
                     )}
-                    <Button variant="ghost" size="iconSm" title="Excluir" onClick={() => setExcluir(l)}>
-                      <Icons.trash size={12} />
-                    </Button>
+                    {podeAcao('crm', 'excluir') && (
+                      <Button variant="ghost" size="iconSm" title="Excluir" onClick={() => setExcluir(l)}>
+                        <Icons.trash size={12} />
+                      </Button>
+                    )}
                   </td>
                 </tr>
               ))}

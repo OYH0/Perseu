@@ -190,12 +190,16 @@ export function ScreenFornecedores() {
                     </span>
                   </td>
                   <td style={{ ...tdStyle, textAlign: 'right' }}>
-                    <Button variant="ghost" size="iconSm" title="Editar" onClick={() => setEditar(f)}>
-                      <Icons.edit size={12} />
-                    </Button>
-                    <Button variant="ghost" size="iconSm" title="Excluir" onClick={() => setExcluir(f)}>
-                      <Icons.trash size={12} />
-                    </Button>
+                    {podeAcao('crm', 'editar') && (
+                      <Button variant="ghost" size="iconSm" title="Editar" onClick={() => setEditar(f)}>
+                        <Icons.edit size={12} />
+                      </Button>
+                    )}
+                    {podeAcao('crm', 'excluir') && (
+                      <Button variant="ghost" size="iconSm" title="Excluir" onClick={() => setExcluir(f)}>
+                        <Icons.trash size={12} />
+                      </Button>
+                    )}
                   </td>
                 </tr>
               ))}

@@ -231,7 +231,7 @@ export function EstoqueDinamico() {
         />
       )}
 
-      {itens.length > 0 && tipo.layout === 'grid' && <GridLayout itens={itens} tipo={tipo} destacarZero={tipo.destacarZero} onEditar={setEditar} onExcluir={setExcluir} onAjustar={setAjustar} onExtrato={setExtrato} />}
+      {itens.length > 0 && tipo.layout === 'grid' && <GridLayout itens={itens} tipo={tipo} destacarZero={tipo.destacarZero} onEditar={setEditar} onExcluir={setExcluir} onAjustar={setAjustar} onExtrato={setExtrato} podeEditar={podeAcao('estoque', 'editar')} podeExcluir={podeAcao('estoque', 'excluir')} />}
 
       {itens.length > 0 && tipo.layout === 'tabela' && (
         <TabelaLayout
@@ -241,6 +241,8 @@ export function EstoqueDinamico() {
           onExcluir={setExcluir}
           onAjustar={setAjustar}
           onExtrato={setExtrato}
+          podeEditar={podeAcao('estoque', 'editar')}
+          podeExcluir={podeAcao('estoque', 'excluir')}
         />
       )}
 
@@ -367,9 +369,11 @@ interface ItemLayoutProps {
   onExcluir: (i: ItemEstoque) => void;
   onAjustar: (i: ItemEstoque) => void;
   onExtrato: (i: ItemEstoque) => void;
+  podeEditar: boolean;
+  podeExcluir: boolean;
 }
 
-function TabelaLayout({ itens, tipo, onEditar, onExcluir, onAjustar, onExtrato }: ItemLayoutProps) {
+function TabelaLayout({ itens, tipo, onEditar, onExcluir, onAjustar, onExtrato, podeEditar, podeExcluir }: ItemLayoutProps) {
   return (
     <Card padding={0}>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
@@ -441,18 +445,24 @@ function TabelaLayout({ itens, tipo, onEditar, onExcluir, onAjustar, onExtrato }
                   </div>
                 </td>
                 <td style={{ ...tdStyle, textAlign: 'right', whiteSpace: 'nowrap' }}>
-                  <Button variant="ghost" size="iconSm" title="Registrar perda/ajuste" onClick={() => onAjustar(it)}>
-                    <Icons.trendingDown size={12} />
-                  </Button>
+                  {podeEditar && (
+                    <Button variant="ghost" size="iconSm" title="Registrar perda/ajuste" onClick={() => onAjustar(it)}>
+                      <Icons.trendingDown size={12} />
+                    </Button>
+                  )}
                   <Button variant="ghost" size="iconSm" title="Extrato / histórico" onClick={() => onExtrato(it)}>
                     <Icons.eye size={12} />
                   </Button>
-                  <Button variant="ghost" size="iconSm" title="Editar" onClick={() => onEditar(it)}>
-                    <Icons.edit size={12} />
-                  </Button>
-                  <Button variant="ghost" size="iconSm" title="Excluir" onClick={() => onExcluir(it)}>
-                    <Icons.trash size={12} />
-                  </Button>
+                  {podeEditar && (
+                    <Button variant="ghost" size="iconSm" title="Editar" onClick={() => onEditar(it)}>
+                      <Icons.edit size={12} />
+                    </Button>
+                  )}
+                  {podeExcluir && (
+                    <Button variant="ghost" size="iconSm" title="Excluir" onClick={() => onExcluir(it)}>
+                      <Icons.trash size={12} />
+                    </Button>
+                  )}
                 </td>
               </tr>
             );
@@ -471,6 +481,8 @@ function GridLayout({
   onExcluir,
   onAjustar,
   onExtrato,
+  podeEditar,
+  podeExcluir,
 }: ItemLayoutProps & { destacarZero: boolean }) {
   void destacarZero;
   return (
@@ -531,18 +543,24 @@ function GridLayout({
                 />
               </div>
               <div style={{ display: 'flex', gap: 6, marginTop: 12 }}>
-                <Button size="sm" variant="default" style={{ flex: 1 }} onClick={() => onEditar(it)}>
-                  Editar
-                </Button>
-                <Button variant="ghost" size="iconSm" title="Registrar perda/ajuste" onClick={() => onAjustar(it)}>
-                  <Icons.trendingDown size={12} />
-                </Button>
+                {podeEditar && (
+                  <Button size="sm" variant="default" style={{ flex: 1 }} onClick={() => onEditar(it)}>
+                    Editar
+                  </Button>
+                )}
+                {podeEditar && (
+                  <Button variant="ghost" size="iconSm" title="Registrar perda/ajuste" onClick={() => onAjustar(it)}>
+                    <Icons.trendingDown size={12} />
+                  </Button>
+                )}
                 <Button variant="ghost" size="iconSm" title="Extrato" onClick={() => onExtrato(it)}>
                   <Icons.eye size={12} />
                 </Button>
-                <Button variant="ghost" size="iconSm" title="Excluir" onClick={() => onExcluir(it)}>
-                  <Icons.trash size={12} />
-                </Button>
+                {podeExcluir && (
+                  <Button variant="ghost" size="iconSm" title="Excluir" onClick={() => onExcluir(it)}>
+                    <Icons.trash size={12} />
+                  </Button>
+                )}
               </div>
             </div>
           </Card>

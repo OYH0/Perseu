@@ -5,6 +5,7 @@ import { Topbar } from './layout/Topbar';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { GrupoProvider, useGrupo } from './grupo/GrupoContext';
 import { buildNav, primeiraRota } from './nav';
+import { CommandPalette } from './layout/CommandPalette';
 import { PeriodoProvider } from './periodo/PeriodoContext';
 import { EstoqueDinamico } from './screens/EstoqueDinamico';
 import { ScreenClientes } from './screens/Clientes';
@@ -113,6 +114,7 @@ function Shell() {
 
   return (
     <div style={{ display: 'flex', height: '100vh', overflow: 'hidden' }}>
+      <CommandPalette />
       <Sidebar
         collapsed={collapsed}
         onToggle={() => setCollapsed((c) => !c)}

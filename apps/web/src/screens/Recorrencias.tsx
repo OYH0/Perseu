@@ -21,7 +21,7 @@ interface RecorrenciaRow {
 }
 
 export function Recorrencias() {
-  const { empresaSelecionada } = useAuth();
+  const { empresaSelecionada, podeAcao } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const qc = useQueryClient();
   const [novo, setNovo] = useState(false);
@@ -115,16 +115,22 @@ export function Recorrencias() {
                   <td style={{ ...tdStyle, textAlign: 'right' }}><span className="mono tabular" style={{ fontWeight: 600 }}>{formatarMoeda(Number(r.valor))}</span></td>
                   <td style={tdStyle}><span className="mono" style={{ color: 'var(--fg-3)' }}>{r.proximaGeracao.slice(0, 10).split('-').reverse().join('/')}</span></td>
                   <td style={tdStyle}>
-                    <button
-                      onClick={() => alternar.mutate({ id: r.id, ativa: !r.ativa })}
-                      style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: r.ativa ? 'var(--success)' : 'var(--fg-3)' }}
-                      title={r.ativa ? 'Pausar' : 'Reativar'}
-                    >
+                    {podeAcao('financeiro', 'editar') ? (
+                      <button
+                        onClick={() => alternar.mutate({ id: r.id, ativa: !r.ativa })}
+                        style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: r.ativa ? 'var(--success)' : 'var(--fg-3)' }}
+                        title={r.ativa ? 'Pausar' : 'Reativar'}
+                      >
+                        <Badge tone={r.ativa ? 'success' : 'neutral'} dot>{r.ativa ? 'Ativa' : 'Pausada'}</Badge>
+                      </button>
+                    ) : (
                       <Badge tone={r.ativa ? 'success' : 'neutral'} dot>{r.ativa ? 'Ativa' : 'Pausada'}</Badge>
-                    </button>
+                    )}
                   </td>
                   <td style={{ ...tdStyle, textAlign: 'right' }}>
-                    <Button variant="ghost" size="iconSm" title="Excluir" onClick={() => setExcluir(r)}><Icons.trash size={12} /></Button>
+                    {podeAcao('financeiro', 'excluir') && (
+                      <Button variant="ghost" size="iconSm" title="Excluir" onClick={() => setExcluir(r)}><Icons.trash size={12} /></Button>
+                    )}
                   </td>
                 </tr>
               ))}

@@ -421,7 +421,7 @@ export function Pedidos() {
                       <Button variant="ghost" size="iconSm" title="Ver detalhes" onClick={() => setDetalhe(p)}>
                         <Icons.eye size={12} />
                       </Button>
-                      {PROXIMO[p.status] && (
+                      {PROXIMO[p.status] && podeAcao('pedidos', 'editar') && (
                         <Button
                           variant="ghost"
                           size="iconSm"
@@ -431,14 +431,16 @@ export function Pedidos() {
                           <Icons.chevRight size={12} />
                         </Button>
                       )}
-                      {p.status !== 'Entregue' && p.status !== 'Cancelado' && (
+                      {p.status !== 'Entregue' && p.status !== 'Cancelado' && podeAcao('pedidos', 'editar') && (
                         <Button variant="ghost" size="iconSm" title="Cancelar" onClick={() => handleCancelar(p)}>
                           <Icons.x size={12} />
                         </Button>
                       )}
-                      <Button variant="ghost" size="iconSm" title="Excluir" onClick={() => setExcluir(p)}>
-                        <Icons.trash size={12} />
-                      </Button>
+                      {podeAcao('pedidos', 'excluir') && (
+                        <Button variant="ghost" size="iconSm" title="Excluir" onClick={() => setExcluir(p)}>
+                          <Icons.trash size={12} />
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 );

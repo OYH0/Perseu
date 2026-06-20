@@ -27,7 +27,7 @@ interface RHKpis {
 
 export function ScreenRH() {
   const [search, setSearch] = useState('');
-  const { empresaSelecionada } = useAuth();
+  const { empresaSelecionada, podeAcao } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const qc = useQueryClient();
   const [novo, setNovo] = useState(false);
@@ -194,10 +194,12 @@ export function ScreenRH() {
                     <span className="mono tabular">{t.salario !== undefined ? formatarMoeda(t.salario) : '—'}</span>
                   </td>
                   <td style={{ ...tdStyle, textAlign: 'right' }}>
-                    <Button variant="ghost" size="iconSm" title="Editar" onClick={() => setEditar(t)}>
-                      <Icons.edit size={12} />
-                    </Button>
-                    {t.status !== 'Desligado' && (
+                    {podeAcao('rh', 'editar') && (
+                      <Button variant="ghost" size="iconSm" title="Editar" onClick={() => setEditar(t)}>
+                        <Icons.edit size={12} />
+                      </Button>
+                    )}
+                    {t.status !== 'Desligado' && podeAcao('rh', 'excluir') && (
                       <Button variant="ghost" size="iconSm" title="Desligar" onClick={() => setExcluir(t)}>
                         <Icons.trash size={12} />
                       </Button>

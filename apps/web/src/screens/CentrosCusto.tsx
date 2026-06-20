@@ -119,9 +119,9 @@ export function CentrosCusto() {
                   <td style={{ ...td, textAlign: 'right' }}><span className="mono tabular" style={{ color: 'var(--success)' }}>{n.total.receitas ? formatarMoeda(n.total.receitas) : '—'}</span></td>
                   <td style={{ ...td, textAlign: 'right' }}><span className="mono tabular" style={{ fontWeight: 600, color: n.saldo >= 0 ? 'var(--fg-1)' : 'var(--danger)' }}>{formatarMoeda(n.saldo)}</span></td>
                   <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
-                    <Button variant="ghost" onClick={() => novoFilho(n.centro.id)} title="Adicionar subcentro">+ Sub</Button>
-                    <Button variant="ghost" onClick={() => editarNome(n.centro.id, n.centro.nome)}>Renomear</Button>
-                    <Button variant="ghost" onClick={() => remover(n.centro.id, n.centro.nome)} style={{ color: 'var(--danger)' }}>Excluir</Button>
+                    {podeAcao('financeiro', 'criar') && <Button variant="ghost" onClick={() => novoFilho(n.centro.id)} title="Adicionar subcentro">+ Sub</Button>}
+                    {podeAcao('financeiro', 'editar') && <Button variant="ghost" onClick={() => editarNome(n.centro.id, n.centro.nome)}>Renomear</Button>}
+                    {podeAcao('financeiro', 'excluir') && <Button variant="ghost" onClick={() => remover(n.centro.id, n.centro.nome)} style={{ color: 'var(--danger)' }}>Excluir</Button>}
                   </td>
                 </tr>
               ))}

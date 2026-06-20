@@ -14,8 +14,10 @@ interface ListaResp { transacoes: Transacao[]; resumo: { total: number; pendente
 const STATUS_OPC = ['pendente', 'conciliada', 'ignorada', 'todas'];
 
 export function Conciliacao() {
-  const { empresaSelecionada } = useAuth();
+  const { empresaSelecionada, podeAcao } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
+  const podeCriar = podeAcao('financeiro', 'criar');
+  const podeEditar = podeAcao('financeiro', 'editar');
   const qc = useQueryClient();
   const [status, setStatus] = useState('pendente');
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'danger'; texto: string } | null>(null);
@@ -63,12 +65,14 @@ export function Conciliacao() {
         </div>
       )}
 
-      <ImportarCard
-        empresaId={empresaId}
-        contas={contasQ.data ?? []}
-        onResultado={(msg, tone) => { setFeedback({ tone, texto: msg }); invalidar(); }}
-        onNovaConta={() => contasQ.refetch()}
-      />
+      {podeCriar && (
+        <ImportarCard
+          empresaId={empresaId}
+          contas={contasQ.data ?? []}
+          onResultado={(msg, tone) => { setFeedback({ tone, texto: msg }); invalidar(); }}
+          onNovaConta={() => contasQ.refetch()}
+        />
+      )}
 
       {resumo && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, margin: '12px 0' }}>
@@ -105,7 +109,7 @@ export function Conciliacao() {
             </thead>
             <tbody>
               {listaQ.data!.transacoes.map((t) => (
-                <LinhaTransacao key={t.id} t={t} onAcao={(acao, body) => acaoMut.mutate({ id: t.id, acao, body })} ocupado={acaoMut.isPending} />
+                <LinhaTransacao key={t.id} t={t} podeEditar={podeEditar} onAcao={(acao, body) => acaoMut.mutate({ id: t.id, acao, body })} ocupado={acaoMut.isPending} />
               ))}
             </tbody>
           </table>
@@ -122,7 +126,7 @@ function dataBR(iso: string): string {
   return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
 }
 
-function LinhaTransacao({ t, onAcao, ocupado }: { t: Transacao; onAcao: (acao: string, body?: unknown) => void; ocupado: boolean }) {
+function LinhaTransacao({ t, podeEditar, onAcao, ocupado }: { t: Transacao; podeEditar: boolean; onAcao: (acao: string, body?: unknown) => void; ocupado: boolean }) {
   const cor = t.valor >= 0 ? 'var(--success)' : 'var(--danger)';
   const melhor = t.sugestoes[0];
   return (
@@ -153,7 +157,9 @@ function LinhaTransacao({ t, onAcao, ocupado }: { t: Transacao; onAcao: (acao: s
         )}
       </td>
       <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
-        {t.status === 'pendente' ? (
+        {!podeEditar ? (
+          <span style={{ color: 'var(--fg-3)', fontSize: 11.5 }}>—</span>
+        ) : t.status === 'pendente' ? (
           <>
             {melhor && (
               <Button variant="primary" onClick={() => onAcao('conciliar', { vinculoTipo: melhor.vinculoTipo, vinculoId: melhor.vinculoId })} disabled={ocupado} style={{ marginRight: 6 }}>

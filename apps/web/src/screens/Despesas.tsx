@@ -439,10 +439,12 @@ export function Despesas() {
                       </span>
                     </td>
                     <td style={{ ...tdStyle, textAlign: 'right' }}>
-                      <Button variant="ghost" size="iconSm" title="Editar" onClick={() => setEditar(d)}>
-                        <Icons.edit size={12} />
-                      </Button>
-                      {d.status !== 'Pago' && (
+                      {podeAcao('financeiro', 'editar') && (
+                        <Button variant="ghost" size="iconSm" title="Editar" onClick={() => setEditar(d)}>
+                          <Icons.edit size={12} />
+                        </Button>
+                      )}
+                      {d.status !== 'Pago' && podeAcao('financeiro', 'editar') && (
                         <Button
                           variant="ghost"
                           size="iconSm"
@@ -453,9 +455,11 @@ export function Despesas() {
                           <Icons.check size={12} />
                         </Button>
                       )}
-                      <Button variant="ghost" size="iconSm" title="Excluir" onClick={() => setExcluir(d)}>
-                        <Icons.trash size={12} />
-                      </Button>
+                      {podeAcao('financeiro', 'excluir') && (
+                        <Button variant="ghost" size="iconSm" title="Excluir" onClick={() => setExcluir(d)}>
+                          <Icons.trash size={12} />
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 );
