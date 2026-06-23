@@ -36,9 +36,11 @@ export interface NFeDocumento {
   dataEmissao: string | null; // ISO
   emitenteNome: string | null;
   emitenteCnpj: string | null; // só dígitos
-  valorTotal: number | null;   // vNF — total LÍQUIDO da nota (já com desconto)
+  valorTotal: number | null;   // vNF — total LÍQUIDO da nota (já com desconto/frete)
   valorBruto: number | null;   // Σ vProd dos itens (antes do desconto)
   desconto: number | null;     // vDesc total da nota
+  frete: number;               // vFrete (0 se ausente)
+  outras: number;              // vOutro — outras despesas acessórias (0 se ausente)
   itens: NFeItem[];
   parcelas: NFeParcela[];
 }
@@ -159,6 +161,8 @@ export function parseNFeXml(xml: string): NFeDocumento | null {
     valorTotal,
     valorBruto,
     desconto: descontoTotal || null,
+    frete: num(pegar(total, 'vFrete')),
+    outras: num(pegar(total, 'vOutro')),
     itens,
     parcelas,
   };

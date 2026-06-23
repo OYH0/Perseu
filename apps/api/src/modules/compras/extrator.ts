@@ -34,6 +34,8 @@ export interface ExtracaoDocumento {
   valorTotal: number | null;   // líquido (vNF) — é o que vira conta a pagar
   valorBruto: number | null;   // Σ itens antes do desconto
   desconto: number | null;     // desconto total da nota
+  frete: number;               // vFrete
+  outras: number;              // outras despesas acessórias (vOutro)
   condicaoPagamento: string | null;
   parcelas: NFeParcela[];
   itens: ExtracaoItem[];
@@ -61,6 +63,8 @@ export function extrairDeXml(xml: string): ExtracaoDocumento {
     valorTotal: nfe.valorTotal,
     valorBruto: nfe.valorBruto,
     desconto: nfe.desconto,
+    frete: nfe.frete,
+    outras: nfe.outras,
     condicaoPagamento: nfe.parcelas.length > 1 ? `${nfe.parcelas.length}x (duplicatas)` : null,
     parcelas: nfe.parcelas,
     itens: nfe.itens.map((i) => ({

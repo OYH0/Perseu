@@ -14,7 +14,7 @@ import { registrarAuditoria } from '../audit/audit.service.js';
 import { proximoNumeroPedido } from '../pedidos/pedidos.service.js';
 import { custoMedioPonderado } from './custo.service.js';
 import { sugerirVinculo, registrarAprendizado } from './matching.service.js';
-import type { ExtracaoDocumento } from './extrator.js';
+import { extrairDeXml, type ExtracaoDocumento } from './extrator.js';
 
 export class CompraError extends Error {
   constructor(public statusCode: number, message: string, public code?: string) { super(message); }
@@ -73,6 +73,71 @@ export async function criarDocumento(
     },
     include: { itens: { orderBy: { ordem: 'asc' } } },
   });
+}
+
+/**
+ * PREVIEW de um XML de NF-e — extrai + analisa SEM GRAVAR NADA. Alimenta a tela de
+ * conferência (Sprint 9.2): dados da NF, financeiro (bruto/desconto/frete/líquido),
+ * parcelas, itens com matching (novo vs cadastrado) e avisos operacionais.
+ */
+export interface PreviewCompra {
+  nf: { fornecedorNome: string | null; fornecedorCnpj: string | null; numeroNota: string | null; serie: string | null; chaveNfe: string | null; dataEmissao: string | null };
+  financeiro: { valorBruto: number | null; desconto: number | null; frete: number; outras: number; valorLiquido: number | null };
+  fornecedor: { cadastrado: boolean; ativo: boolean; id: string | null; nome: string | null };
+  pagamento: { aVista: boolean; parcelas: ExtracaoDocumento['parcelas'] };
+  itens: Array<ExtracaoDocumento['itens'][number] & { jaCadastrado: boolean; produtoNome: string | null; confianca: number; statusVinculo: string }>;
+  jaImportado: boolean;
+  avisos: string[];
+}
+
+const soDig = (s: string | null | undefined): string => (s ?? '').replace(/\D/g, '');
+
+export async function montarPreviewXml(empresaId: string, xml: string): Promise<PreviewCompra> {
+  const ex = extrairDeXml(xml); // lança ExtracaoError se inválido — a rota traduz
+  if (ex.itens.length === 0) throw new CompraError(422, 'NF-e sem itens legíveis.', 'sem_itens');
+
+  // Fornecedor: casa por CNPJ (dígitos), pois o banco pode ter máscara.
+  let fornecedor: PreviewCompra['fornecedor'] = { cadastrado: false, ativo: false, id: null, nome: null };
+  const cnpj = soDig(ex.fornecedorCnpj);
+  if (cnpj) {
+    const fs = await prisma.fornecedor.findMany({ where: { empresaId }, select: { id: true, nome: true, cnpj: true, deletedAt: true } });
+    const f = fs.find((x) => soDig(x.cnpj) === cnpj);
+    if (f) fornecedor = { cadastrado: true, ativo: !f.deletedAt, id: f.id, nome: f.nome };
+  }
+
+  // Matching dos itens (mesmo motor da cascata) — sem gravar.
+  const produtos = await prisma.itemEstoque.findMany({ where: { empresaId, deletedAt: null }, select: { id: true, nome: true, gtin: true, sku: true } });
+  const itens = await Promise.all(ex.itens.map(async (it) => {
+    const m = await sugerirVinculo(empresaId, { descricaoNota: it.descricaoNota, gtin: it.gtin, codigoFornecedor: it.codigoFornecedor }, produtos, ex.fornecedorCnpj);
+    return { ...it, jaCadastrado: m.produtoId != null, produtoNome: m.produtoNome, confianca: m.confianca, statusVinculo: m.statusVinculo };
+  }));
+
+  const jaImportado = ex.chaveNfe
+    ? !!(await prisma.documentoCompra.findFirst({ where: { empresaId, chaveNfe: ex.chaveNfe }, select: { id: true } }))
+    : false;
+
+  const avisos: string[] = [];
+  if (jaImportado) avisos.push('Esta NF-e já foi importada anteriormente.');
+  if (!fornecedor.cadastrado) avisos.push('Fornecedor não cadastrado — será criado ao confirmar.');
+  else if (!fornecedor.ativo) avisos.push('Fornecedor está marcado como inativo/excluído.');
+  const novos = itens.filter((i) => !i.jaCadastrado).length;
+  if (novos > 0) avisos.push(`${novos} produto(s) sem vínculo no estoque (serão tratados na conferência/cascata).`);
+  const semGtin = ex.itens.filter((i) => !i.gtin).length;
+  if (semGtin > 0) avisos.push(`${semGtin} item(ns) sem GTIN.`);
+  // NF derivada de cupom fiscal: <NFref> (refere outro doc) ou tPag=90 (sem pagamento).
+  if (/<(?:[\w-]+:)?NFref\b/i.test(xml) || /<(?:[\w-]+:)?tPag>\s*90\s*</i.test(xml)) {
+    avisos.push('Documento derivado de cupom fiscal — verifique se o pagamento já ocorreu (risco de duplicar a conta a pagar).');
+  }
+
+  return {
+    nf: { fornecedorNome: ex.fornecedorNome, fornecedorCnpj: ex.fornecedorCnpj, numeroNota: ex.numeroNota, serie: ex.serie, chaveNfe: ex.chaveNfe, dataEmissao: ex.dataEmissao ? ex.dataEmissao.toISOString().slice(0, 10) : null },
+    financeiro: { valorBruto: ex.valorBruto, desconto: ex.desconto, frete: ex.frete, outras: ex.outras, valorLiquido: ex.valorTotal },
+    fornecedor,
+    pagamento: { aVista: ex.parcelas.length === 0, parcelas: ex.parcelas },
+    itens,
+    jaImportado,
+    avisos,
+  };
 }
 
 export async function listarDocumentos(empresaId: string, status?: string) {

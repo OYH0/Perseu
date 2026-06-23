@@ -8,7 +8,7 @@ import type { JwtPayload } from '../../middleware/auth.js';
 import { prisma } from '../../db/prisma.js';
 import { extrairDeXml, ExtracaoError, type ExtracaoDocumento } from './extrator.js';
 import {
-  criarDocumento, listarDocumentos, obterDocumento, revincularItem,
+  criarDocumento, montarPreviewXml, listarDocumentos, obterDocumento, revincularItem,
   aprovarDocumento, historicoFornecedor, criarProdutoEVincular, rastreabilidadeDocumento, CompraError,
 } from './compras.service.js';
 
@@ -95,7 +95,18 @@ const comprasRoutes: FastifyPluginAsync = async (app) => {
     catch (e) { return tratar(e, reply); }
   });
 
-  // POST /compras/documentos/xml — envia o XML da NF-e (texto).
+  // POST /compras/documentos/xml-preview — extrai e ANALISA o XML, SEM gravar nada.
+  // Alimenta a tela de conferência: o usuário confirma antes de qualquer escrita.
+  app.post('/documentos/xml-preview', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const empresaId = resolverEmpresa(request.user as JwtPayload, request);
+    if (!empresaId) return reply.code(400).send({ error: SEM_EMPRESA });
+    const { xml } = xmlSchema.parse(request.body);
+    try {
+      return reply.send(await montarPreviewXml(empresaId, xml));
+    } catch (e) { return tratar(e, reply); }
+  });
+
+  // POST /compras/documentos/xml — CONFIRMA: extrai e grava (após o preview).
   app.post('/documentos/xml', { onRequest: [app.authenticate] }, async (request, reply) => {
     const empresaId = resolverEmpresa(request.user as JwtPayload, request);
     if (!empresaId) return reply.code(400).send({ error: SEM_EMPRESA });
@@ -123,6 +134,8 @@ const comprasRoutes: FastifyPluginAsync = async (app) => {
       valorTotal: input.itens.reduce((s, i) => s + i.quantidade * i.valorUnitario, 0),
       valorBruto: input.itens.reduce((s, i) => s + i.quantidade * i.valorUnitario, 0),
       desconto: null, // cadastro manual não tem desconto por item (por ora)
+      frete: 0,
+      outras: 0,
       condicaoPagamento: input.condicaoPagamento ?? null,
       parcelas: [],
       itens: input.itens.map((i) => ({

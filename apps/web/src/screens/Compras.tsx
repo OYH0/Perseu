@@ -133,50 +133,187 @@ export function Compras() {
 }
 
 /* ─── Modal: receber documento (XML) ─── */
+interface PreviewParcela { numero: string; vencimento: string | null; valor: number }
+interface PreviewItem { descricaoNota: string; quantidade: number; unidade: string | null; valorUnitario: number; desconto: number; valorLiquido: number; gtin: string | null; ncm: string | null; jaCadastrado: boolean; produtoNome: string | null; confianca: number; statusVinculo: string }
+interface PreviewCompra {
+  nf: { fornecedorNome: string | null; fornecedorCnpj: string | null; numeroNota: string | null; serie: string | null; chaveNfe: string | null; dataEmissao: string | null };
+  financeiro: { valorBruto: number | null; desconto: number | null; frete: number; outras: number; valorLiquido: number | null };
+  fornecedor: { cadastrado: boolean; ativo: boolean; id: string | null; nome: string | null };
+  pagamento: { aVista: boolean; parcelas: PreviewParcela[] };
+  itens: PreviewItem[];
+  jaImportado: boolean;
+  avisos: string[];
+}
+
 function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; onClose: () => void; onCriado: (id: string) => void }) {
   const [xml, setXml] = useState('');
+  const [preview, setPreview] = useState<PreviewCompra | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
-  const enviar = useMutation({
+  const analisar = useMutation({
+    mutationFn: async () => (await api.post<PreviewCompra>('/compras/documentos/xml-preview', { xml, empresaId })).data,
+    onSuccess: (p) => { setErro(null); setPreview(p); },
+    onError: (e: unknown) => setErro((e as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Falha ao ler o XML.'),
+  });
+  const confirmar = useMutation({
     mutationFn: async () => (await api.post('/compras/documentos/xml', { xml, empresaId })).data,
     onSuccess: (doc: { id: string }) => onCriado(doc.id),
-    onError: (e: unknown) => setErro((e as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Falha ao processar o documento.'),
+    onError: (e: unknown) => setErro((e as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Falha ao gravar.'),
   });
 
   async function lerArquivo(file: File | undefined) {
     if (!file) return;
-    setErro(null);
+    setErro(null); setPreview(null);
     setXml(await file.text());
   }
 
-  return (
-    <Modal open onClose={onClose} title="Receber documento de compra" subtitle="XML da NF-e — o sistema lê fornecedor, itens, valores e parcelas" width={560}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <label style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '20px 16px', border: '1.5px dashed var(--bd-2)', borderRadius: 8, background: 'var(--bg-0)', cursor: 'pointer', textAlign: 'center' }}>
-          <Icons.download size={20} />
-          <span style={{ fontSize: 12.5, fontWeight: 500 }}>Selecionar arquivo XML da NF-e</span>
-          <span style={{ fontSize: 11, color: 'var(--fg-3)' }}>ou cole o conteúdo abaixo</span>
-          <input type="file" accept=".xml,text/xml,application/xml" style={{ display: 'none' }} onChange={(e) => lerArquivo(e.target.files?.[0])} />
-        </label>
-        <textarea
-          value={xml}
-          onChange={(e) => setXml(e.target.value)}
-          rows={6}
-          placeholder="<?xml version=&quot;1.0&quot;?> … cole aqui o XML da nota"
-          style={{ width: '100%', padding: 10, borderRadius: 8, border: '1px solid var(--bd-1)', background: 'var(--bg-0)', color: 'var(--fg-0)', fontSize: 12, fontFamily: 'var(--mono, monospace)', resize: 'vertical' }}
-        />
-        <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>
-          PDF/foto e WhatsApp chegam na próxima fase (extração por IA). Por ora, XML da NF-e ou cadastro manual.
+  // ── Etapa 1: upload/colar XML ──
+  if (!preview) {
+    return (
+      <Modal open onClose={onClose} title="Receber documento de compra" subtitle="XML da NF-e — você confere os dados antes de gravar" width={560}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <label style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '20px 16px', border: '1.5px dashed var(--bd-2)', borderRadius: 8, background: 'var(--bg-0)', cursor: 'pointer', textAlign: 'center' }}>
+            <Icons.download size={20} />
+            <span style={{ fontSize: 12.5, fontWeight: 500 }}>Selecionar arquivo XML da NF-e</span>
+            <span style={{ fontSize: 11, color: 'var(--fg-3)' }}>ou cole o conteúdo abaixo</span>
+            <input type="file" accept=".xml,text/xml,application/xml" style={{ display: 'none' }} onChange={(e) => lerArquivo(e.target.files?.[0])} />
+          </label>
+          <textarea
+            value={xml}
+            onChange={(e) => setXml(e.target.value)}
+            rows={6}
+            placeholder="<?xml version=&quot;1.0&quot;?> … cole aqui o XML da nota"
+            style={{ width: '100%', padding: 10, borderRadius: 8, border: '1px solid var(--bd-1)', background: 'var(--bg-0)', color: 'var(--fg-0)', fontSize: 12, fontFamily: 'var(--mono, monospace)', resize: 'vertical' }}
+          />
+          <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>PDF/foto e WhatsApp chegam na próxima fase. Por ora, XML da NF-e ou cadastro manual.</div>
+          {erro && <div style={{ background: 'var(--danger-soft)', color: 'var(--danger)', padding: '8px 10px', borderRadius: 7, fontSize: 12 }}>{erro}</div>}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <Button onClick={onClose}>Cancelar</Button>
+            <Button variant="primary" disabled={xml.trim().length < 40 || analisar.isPending} onClick={() => analisar.mutate()}>
+              {analisar.isPending ? 'Lendo…' : 'Analisar'}
+            </Button>
+          </div>
         </div>
+      </Modal>
+    );
+  }
+
+  // ── Etapa 2: preview/conferência (nada gravado ainda) ──
+  const p = preview;
+  return (
+    <Modal open onClose={onClose} title="Conferir antes de gravar" subtitle="Nada é salvo até você confirmar" width={760}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {p.avisos.length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {p.avisos.map((a, i) => (
+              <div key={i} style={{ display: 'flex', gap: 7, alignItems: 'flex-start', background: 'var(--warning-soft)', color: 'var(--warning)', padding: '7px 10px', borderRadius: 7, fontSize: 12 }}>
+                <Icons.bell size={13} style={{ flexShrink: 0, marginTop: 1 }} />{a}
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          {/* Bloco 1 — NF-e */}
+          <Bloco titulo="Nota Fiscal">
+            <Linha rotulo="Fornecedor" valor={p.nf.fornecedorNome ?? '—'} />
+            <Linha rotulo="CNPJ" valor={p.nf.fornecedorCnpj ?? '—'} />
+            <Linha rotulo="Número / Série" valor={`${p.nf.numeroNota ?? '—'} / ${p.nf.serie ?? '—'}`} />
+            <Linha rotulo="Emissão" valor={dt(p.nf.dataEmissao)} />
+            <Linha rotulo="Cadastro" valor={p.fornecedor.cadastrado ? (p.fornecedor.ativo ? '✅ fornecedor cadastrado' : '⚠️ inativo') : '⚠️ novo (será criado)'} />
+          </Bloco>
+
+          {/* Bloco 2 — Financeiro */}
+          <Bloco titulo="Financeiro">
+            <Linha rotulo="Valor bruto" valor={brl(p.financeiro.valorBruto ?? 0)} />
+            <Linha rotulo="Descontos" valor={`− ${brl(p.financeiro.desconto ?? 0)}`} />
+            <Linha rotulo="Frete" valor={brl(p.financeiro.frete)} />
+            <Linha rotulo="Outras desp." valor={brl(p.financeiro.outras)} />
+            <Linha rotulo="Valor líquido" valor={brl(p.financeiro.valorLiquido ?? 0)} forte />
+          </Bloco>
+        </div>
+
+        {/* Bloco 3 — Pagamento */}
+        <Bloco titulo="Pagamento">
+          {p.pagamento.aVista ? (
+            <div style={{ fontSize: 12.5, color: 'var(--fg-1)' }}>À vista (sem duplicatas na nota)</div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {p.pagamento.parcelas.map((pc) => (
+                <div key={pc.numero} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
+                  <span style={{ color: 'var(--fg-2)' }}>Parcela {pc.numero} · vence {dt(pc.vencimento)}</span>
+                  <span className="mono tabular">{brl(pc.valor)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Bloco>
+
+        {/* Bloco 4 — Itens */}
+        <div style={{ border: '1px solid var(--bd-1)', borderRadius: 8, overflow: 'hidden' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+            <thead>
+              <tr style={{ borderBottom: '1px solid var(--bd-1)', background: 'var(--bg-0)', color: 'var(--fg-3)', fontSize: 10.5, textTransform: 'uppercase' }}>
+                <th style={thStyle}>Produto</th>
+                <th style={{ ...thStyle, textAlign: 'right' }}>Qtd</th>
+                <th style={thStyle}>UN</th>
+                <th style={{ ...thStyle, textAlign: 'right' }}>Unit</th>
+                <th style={{ ...thStyle, textAlign: 'right' }}>Desc</th>
+                <th style={{ ...thStyle, textAlign: 'right' }}>Total</th>
+                <th style={{ ...thStyle, textAlign: 'right' }}>Estoque</th>
+              </tr>
+            </thead>
+            <tbody>
+              {p.itens.map((it, i) => (
+                <tr key={i} style={{ borderBottom: '1px solid var(--bd-1)' }}>
+                  <td style={tdStyle}>{it.descricaoNota}{it.gtin ? '' : <span style={{ color: 'var(--fg-3)' }}> · sem GTIN</span>}</td>
+                  <td style={{ ...tdStyle, textAlign: 'right' }} className="mono tabular">{it.quantidade}</td>
+                  <td style={tdStyle}>{it.unidade ?? '—'}</td>
+                  <td style={{ ...tdStyle, textAlign: 'right' }} className="mono tabular">{brl(it.valorUnitario)}</td>
+                  <td style={{ ...tdStyle, textAlign: 'right' }} className="mono tabular">{it.desconto ? brl(it.desconto) : '—'}</td>
+                  <td style={{ ...tdStyle, textAlign: 'right' }} className="mono tabular">{brl(it.valorLiquido)}</td>
+                  <td style={{ ...tdStyle, textAlign: 'right' }}>
+                    {!it.jaCadastrado
+                      ? <Badge tone="warning">novo</Badge>
+                      : it.statusVinculo === 'vinculado'
+                        ? <Badge tone="success">✓ cadastrado</Badge>
+                        : <Badge tone="info">≈ sugerido {it.confianca}%</Badge>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
         {erro && <div style={{ background: 'var(--danger-soft)', color: 'var(--danger)', padding: '8px 10px', borderRadius: 7, fontSize: 12 }}>{erro}</div>}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <Button onClick={onClose}>Cancelar</Button>
-          <Button variant="primary" disabled={xml.trim().length < 40 || enviar.isPending} onClick={() => { setErro(null); enviar.mutate(); }}>
-            {enviar.isPending ? 'Processando…' : 'Processar documento'}
-          </Button>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+          <Button onClick={() => { setPreview(null); setErro(null); }}>← Voltar</Button>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Button onClick={onClose}>Cancelar</Button>
+            <Button variant="primary" disabled={confirmar.isPending} onClick={() => confirmar.mutate()}>
+              {confirmar.isPending ? 'Gravando…' : 'Confirmar e gravar'}
+            </Button>
+          </div>
         </div>
       </div>
     </Modal>
+  );
+}
+
+function Bloco({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <div style={{ border: '1px solid var(--bd-1)', borderRadius: 8, padding: 12 }}>
+      <div style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>{titulo}</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>{children}</div>
+    </div>
+  );
+}
+function Linha({ rotulo, valor, forte }: { rotulo: string; valor: string; forte?: boolean }) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12.5 }}>
+      <span style={{ color: 'var(--fg-3)' }}>{rotulo}</span>
+      <span style={{ color: 'var(--fg-0)', fontWeight: forte ? 700 : 400, textAlign: 'right' }}>{valor}</span>
+    </div>
   );
 }
 
