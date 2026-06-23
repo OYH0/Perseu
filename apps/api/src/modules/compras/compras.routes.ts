@@ -121,6 +121,8 @@ const comprasRoutes: FastifyPluginAsync = async (app) => {
       serie: null,
       dataEmissao: input.dataEmissao ? new Date(input.dataEmissao) : null,
       valorTotal: input.itens.reduce((s, i) => s + i.quantidade * i.valorUnitario, 0),
+      valorBruto: input.itens.reduce((s, i) => s + i.quantidade * i.valorUnitario, 0),
+      desconto: null, // cadastro manual não tem desconto por item (por ora)
       condicaoPagamento: input.condicaoPagamento ?? null,
       parcelas: [],
       itens: input.itens.map((i) => ({
@@ -128,6 +130,7 @@ const comprasRoutes: FastifyPluginAsync = async (app) => {
         gtin: i.gtin ?? null, ncm: null,
         quantidade: i.quantidade, unidade: i.unidade ?? null,
         valorUnitario: i.valorUnitario, valorTotal: i.quantidade * i.valorUnitario,
+        desconto: 0, valorLiquido: i.quantidade * i.valorUnitario,
       })),
       bruto: null,
     };

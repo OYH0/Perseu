@@ -18,7 +18,9 @@ export interface ExtracaoItem {
   quantidade: number;
   unidade: string | null;
   valorUnitario: number;
-  valorTotal: number;
+  valorTotal: number;    // bruto (vProd)
+  desconto: number;      // vDesc do item
+  valorLiquido: number;  // vProd − vDesc
 }
 
 export interface ExtracaoDocumento {
@@ -29,7 +31,9 @@ export interface ExtracaoDocumento {
   chaveNfe: string | null;
   serie: string | null;
   dataEmissao: Date | null;
-  valorTotal: number | null;
+  valorTotal: number | null;   // líquido (vNF) — é o que vira conta a pagar
+  valorBruto: number | null;   // Σ itens antes do desconto
+  desconto: number | null;     // desconto total da nota
   condicaoPagamento: string | null;
   parcelas: NFeParcela[];
   itens: ExtracaoItem[];
@@ -55,6 +59,8 @@ export function extrairDeXml(xml: string): ExtracaoDocumento {
     serie: nfe.serie,
     dataEmissao: nfe.dataEmissao ? new Date(`${nfe.dataEmissao}T12:00:00`) : null,
     valorTotal: nfe.valorTotal,
+    valorBruto: nfe.valorBruto,
+    desconto: nfe.desconto,
     condicaoPagamento: nfe.parcelas.length > 1 ? `${nfe.parcelas.length}x (duplicatas)` : null,
     parcelas: nfe.parcelas,
     itens: nfe.itens.map((i) => ({
@@ -66,6 +72,8 @@ export function extrairDeXml(xml: string): ExtracaoDocumento {
       unidade: i.unidade,
       valorUnitario: i.valorUnitario,
       valorTotal: i.valorTotal,
+      desconto: i.desconto,
+      valorLiquido: i.valorLiquido,
     })),
     bruto: nfe,
   };

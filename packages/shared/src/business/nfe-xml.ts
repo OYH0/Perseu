@@ -18,7 +18,9 @@ export interface NFeItem {
   quantidade: number;
   unidade: string | null;
   valorUnitario: number;
-  valorTotal: number;
+  valorTotal: number;    // vProd — valor BRUTO do item (antes do desconto)
+  desconto: number;      // vDesc — desconto do item (0 se ausente)
+  valorLiquido: number;  // vProd − vDesc — é o que de fato compõe o total da nota
 }
 
 export interface NFeParcela {
@@ -34,7 +36,9 @@ export interface NFeDocumento {
   dataEmissao: string | null; // ISO
   emitenteNome: string | null;
   emitenteCnpj: string | null; // só dígitos
-  valorTotal: number | null;
+  valorTotal: number | null;   // vNF — total LÍQUIDO da nota (já com desconto)
+  valorBruto: number | null;   // Σ vProd dos itens (antes do desconto)
+  desconto: number | null;     // vDesc total da nota
   itens: NFeItem[];
   parcelas: NFeParcela[];
 }
@@ -113,8 +117,12 @@ export function parseNFeXml(xml: string): NFeDocumento | null {
   const cobr = /<(?:[\w-]+:)?cobr\b[\s\S]*?<\/(?:[\w-]+:)?cobr>/i.exec(infNfe)?.[0] ?? '';
 
   // Itens (det) — cada um tem um sub-bloco <prod>
+  const r2 = (n: number) => Math.round(n * 100) / 100;
   const itens: NFeItem[] = pegarTodos(infNfe, 'det').map((det) => {
     const prod = /<(?:[\w-]+:)?prod\b[\s\S]*?<\/(?:[\w-]+:)?prod>/i.exec(det)?.[0] ?? det;
+    const vProd = num(pegar(prod, 'vProd'));
+    // vDesc fica em <prod> (desconto do item). Sem ele, desconto = 0.
+    const vDesc = num(pegar(prod, 'vDesc'));
     return {
       descricao: (pegar(prod, 'xProd') ?? '').trim(),
       codigoFornecedor: pegar(prod, 'cProd'),
@@ -123,7 +131,9 @@ export function parseNFeXml(xml: string): NFeDocumento | null {
       quantidade: num(pegar(prod, 'qCom') ?? pegar(prod, 'qTrib')),
       unidade: pegar(prod, 'uCom') ?? pegar(prod, 'uTrib'),
       valorUnitario: num(pegar(prod, 'vUnCom') ?? pegar(prod, 'vUnTrib')),
-      valorTotal: num(pegar(prod, 'vProd')),
+      valorTotal: vProd,
+      desconto: vDesc,
+      valorLiquido: r2(vProd - vDesc),
     };
   }).filter((i) => i.descricao.length > 0);
 
@@ -134,7 +144,10 @@ export function parseNFeXml(xml: string): NFeDocumento | null {
     valor: num(pegar(dup, 'vDup')),
   }));
 
-  const valorTotal = num(pegar(total, 'vNF')) || itens.reduce((s, i) => s + i.valorTotal, 0) || null;
+  const valorBruto = r2(itens.reduce((s, i) => s + i.valorTotal, 0)) || null;
+  // desconto: prioriza o vDesc do total (ICMSTot); senão soma o desconto dos itens.
+  const descontoTotal = num(pegar(total, 'vDesc')) || r2(itens.reduce((s, i) => s + i.desconto, 0));
+  const valorTotal = num(pegar(total, 'vNF')) || itens.reduce((s, i) => s + i.valorLiquido, 0) || null;
 
   return {
     chave,
@@ -144,6 +157,8 @@ export function parseNFeXml(xml: string): NFeDocumento | null {
     emitenteNome: pegar(emit, 'xNome'),
     emitenteCnpj: soDigitos(pegar(emit, 'CNPJ')),
     valorTotal,
+    valorBruto,
+    desconto: descontoTotal || null,
     itens,
     parcelas,
   };
