@@ -142,6 +142,7 @@ interface PreviewCompra {
   pagamento: { aVista: boolean; parcelas: PreviewParcela[] };
   itens: PreviewItem[];
   jaImportado: boolean;
+  documentoExistenteId: string | null;
   avisos: string[];
 }
 
@@ -158,7 +159,10 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
   const confirmar = useMutation({
     mutationFn: async () => (await api.post('/compras/documentos/xml', { xml, empresaId })).data,
     onSuccess: (doc: { id: string }) => onCriado(doc.id),
-    onError: (e: unknown) => setErro((e as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Falha ao gravar.'),
+    onError: (e: unknown) => {
+      const data = (e as { response?: { data?: { error?: string; code?: string; documentoId?: string } } })?.response?.data;
+      setErro(data?.error ?? 'Falha ao gravar.');
+    },
   });
 
   async function lerArquivo(file: File | undefined) {
@@ -290,9 +294,13 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
           <Button onClick={() => { setPreview(null); setErro(null); }}>← Voltar</Button>
           <div style={{ display: 'flex', gap: 8 }}>
             <Button onClick={onClose}>Cancelar</Button>
-            <Button variant="primary" disabled={confirmar.isPending} onClick={() => confirmar.mutate()}>
-              {confirmar.isPending ? 'Gravando…' : 'Confirmar e gravar'}
-            </Button>
+            {p.jaImportado && p.documentoExistenteId ? (
+              <Button variant="primary" onClick={() => onCriado(p.documentoExistenteId!)}>Abrir documento existente</Button>
+            ) : (
+              <Button variant="primary" disabled={confirmar.isPending} onClick={() => confirmar.mutate()}>
+                {confirmar.isPending ? 'Gravando…' : 'Confirmar e gravar'}
+              </Button>
+            )}
           </div>
         </div>
       </div>

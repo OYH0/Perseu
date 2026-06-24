@@ -4,7 +4,7 @@ import { custoMedioPonderado } from '../src/modules/compras/custo.service.js';
 
 const XML = (numero: string) => `<?xml version="1.0"?>
 <nfeProc xmlns="http://www.portalfiscal.inf.br/nfe">
- <NFe><infNFe Id="NFe3526061234567800019055001000${numero.padStart(9, '0')}1000123456">
+ <NFe><infNFe Id="NFe3526061234567800019055001000${numero.padStart(9, '0')}1234567">
   <ide><nNF>${numero}</nNF><serie>1</serie><dhEmi>2026-06-13T10:00:00-03:00</dhEmi></ide>
   <emit><CNPJ>12345678000190</CNPJ><xNome>Frigorifico XYZ Ltda</xNome></emit>
   <det nItem="1"><prod><cProd>PIC</cProd><xProd>PICANHA BOV RESF</xProd><uCom>KG</uCom><qCom>25.0000</qCom><vUnCom>48.9000</vUnCom><vProd>1222.50</vProd></prod></det>
@@ -81,6 +81,30 @@ describe('#68 Compras como motor', () => {
     expect(Number(picanha!.custoUnitario)).toBe(45);    // inalterado
   });
 
+  it('P0: NF-e duplicada → confirm bloqueia (409 NFE_DUPLICADA) com o id do existente', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const empresaId = await empresaAtiva(token);
+    await seedProdutos(empresaId);
+    const app = await getApp();
+
+    const first = await app.inject({ method: 'POST', url: '/compras/documentos/xml', headers: { authorization: `Bearer ${token}` }, payload: { xml: XML('12345') } });
+    expect(first.statusCode).toBe(201);
+    const docId = first.json().id;
+
+    // re-importar a MESMA NF-e (mesma chave) → bloqueia
+    const dup = await app.inject({ method: 'POST', url: '/compras/documentos/xml', headers: { authorization: `Bearer ${token}` }, payload: { xml: XML('12345') } });
+    expect(dup.statusCode).toBe(409);
+    expect(dup.json().code).toBe('NFE_DUPLICADA');
+    expect(dup.json().documentoId).toBe(docId); // o front abre o existente
+    expect(await getPrisma().documentoCompra.count({ where: { empresaId } })).toBe(1); // não duplicou
+
+    // o preview da mesma NF avisa e devolve o id existente
+    const prev = await app.inject({ method: 'POST', url: '/compras/documentos/xml-preview', headers: { authorization: `Bearer ${token}` }, payload: { empresaId, xml: XML('12345') } });
+    expect(prev.json().jaImportado).toBe(true);
+    expect(prev.json().documentoExistenteId).toBe(docId);
+  });
+
   it('aprovar dispara a cascata: estoque + custo medio + despesas + pedido + fornecedor', async () => {
     const seed = await seedSimples();
     const token = await login(seed.master.email, seed.master.senha);
@@ -143,7 +167,7 @@ describe('#68 Compras como motor', () => {
     const refri = await p.itemEstoque.create({ data: { empresaId, tipoEstoque: 'bebidas', nome: 'Refrigerante Cola 2L', categoria: 'Bebidas', quantidadeAtual: 0, quantidadeMinima: 5, custoUnitario: 6 } });
     const app = await getApp();
 
-    const xmlRefri = (n: string) => `<?xml version="1.0"?><nfeProc xmlns="http://x"><NFe><infNFe Id="NFe${'1'.repeat(44)}">
+    const xmlRefri = (n: string) => `<?xml version="1.0"?><nfeProc xmlns="http://x"><NFe><infNFe Id="NFe${'1'.repeat(35) + n.padStart(9, '0')}">
       <ide><nNF>${n}</nNF><serie>1</serie><dhEmi>2026-06-13T10:00:00-03:00</dhEmi></ide>
       <emit><CNPJ>99999999000191</CNPJ><xNome>Distribuidora Bebidas</xNome></emit>
       <det><prod><cProd>R</cProd><xProd>REFRIG COLA PET 2000ML</xProd><uCom>UN</uCom><qCom>10</qCom><vUnCom>6.50</vUnCom><vProd>65.00</vProd></prod></det>

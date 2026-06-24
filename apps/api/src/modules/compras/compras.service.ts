@@ -17,7 +17,7 @@ import { sugerirVinculo, registrarAprendizado } from './matching.service.js';
 import { extrairDeXml, type ExtracaoDocumento } from './extrator.js';
 
 export class CompraError extends Error {
-  constructor(public statusCode: number, message: string, public code?: string) { super(message); }
+  constructor(public statusCode: number, message: string, public code?: string, public documentoId?: string) { super(message); }
 }
 
 const CATEGORIA_DESPESA_COMPRA = 'Compras';
@@ -28,6 +28,13 @@ export async function criarDocumento(
   ex: ExtracaoDocumento,
   arquivoUrl?: string | null,
 ) {
+  // Trava P0: não importa a MESMA NF-e duas vezes (evita documento/conferência
+  // duplicados e aprovação acidental). Manual (sem chave) não entra aqui.
+  if (ex.chaveNfe) {
+    const existente = await prisma.documentoCompra.findFirst({ where: { empresaId, chaveNfe: ex.chaveNfe }, select: { id: true } });
+    if (existente) throw new CompraError(409, 'Esta NF-e já foi importada anteriormente.', 'NFE_DUPLICADA', existente.id);
+  }
+
   // Matching em lote: busca os produtos da empresa uma vez só (com identificadores).
   const produtos = await prisma.itemEstoque.findMany({ where: { empresaId, deletedAt: null }, select: { id: true, nome: true, gtin: true, sku: true } });
   const matches = await Promise.all(
@@ -87,6 +94,7 @@ export interface PreviewCompra {
   pagamento: { aVista: boolean; parcelas: ExtracaoDocumento['parcelas'] };
   itens: Array<ExtracaoDocumento['itens'][number] & { jaCadastrado: boolean; produtoNome: string | null; confianca: number; statusVinculo: string }>;
   jaImportado: boolean;
+  documentoExistenteId: string | null;
   avisos: string[];
 }
 
@@ -112,9 +120,10 @@ export async function montarPreviewXml(empresaId: string, xml: string): Promise<
     return { ...it, jaCadastrado: m.produtoId != null, produtoNome: m.produtoNome, confianca: m.confianca, statusVinculo: m.statusVinculo };
   }));
 
-  const jaImportado = ex.chaveNfe
-    ? !!(await prisma.documentoCompra.findFirst({ where: { empresaId, chaveNfe: ex.chaveNfe }, select: { id: true } }))
-    : false;
+  const docExistente = ex.chaveNfe
+    ? await prisma.documentoCompra.findFirst({ where: { empresaId, chaveNfe: ex.chaveNfe }, select: { id: true } })
+    : null;
+  const jaImportado = !!docExistente;
 
   const avisos: string[] = [];
   if (jaImportado) avisos.push('Esta NF-e já foi importada anteriormente.');
@@ -136,6 +145,7 @@ export async function montarPreviewXml(empresaId: string, xml: string): Promise<
     pagamento: { aVista: ex.parcelas.length === 0, parcelas: ex.parcelas },
     itens,
     jaImportado,
+    documentoExistenteId: docExistente?.id ?? null,
     avisos,
   };
 }

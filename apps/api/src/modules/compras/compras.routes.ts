@@ -27,7 +27,11 @@ function resolverEmpresa(user: JwtPayload, request: FastifyRequest): string | nu
 
 function tratar(e: unknown, reply: FastifyReply): void {
   if (e instanceof CompraError || e instanceof ExtracaoError) {
-    reply.code(e.statusCode).send({ error: e.message, code: 'code' in e ? e.code : undefined });
+    reply.code(e.statusCode).send({
+      error: e.message,
+      code: 'code' in e ? e.code : undefined,
+      documentoId: (e as { documentoId?: string }).documentoId,
+    });
     return;
   }
   throw e;
