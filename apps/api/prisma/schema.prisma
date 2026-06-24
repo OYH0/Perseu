@@ -917,7 +917,9 @@ model ItemDocumentoCompra {
   quantidade          Decimal @db.Decimal(10, 3)
   unidade             String?
   valorUnitario       Decimal @db.Decimal(12, 4)
-  valorTotal          Decimal @db.Decimal(12, 2)
+  valorTotal          Decimal @db.Decimal(12, 2)  // bruto (vProd)
+  desconto            Decimal? @db.Decimal(12, 2) // vDesc do item
+  valorLiquido        Decimal? @db.Decimal(12, 2) // vProd − vDesc — base do custo médio
   // matching
   produtoId           String?
   produtoNomeSnapshot String?

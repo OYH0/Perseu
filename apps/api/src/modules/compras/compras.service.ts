@@ -70,6 +70,8 @@ export async function criarDocumento(
           unidade: it.unidade,
           valorUnitario: it.valorUnitario,
           valorTotal: it.valorTotal,
+          desconto: it.desconto,
+          valorLiquido: it.valorLiquido,
           produtoId: matches[i]!.produtoId,
           produtoNomeSnapshot: matches[i]!.produtoNome,
           confianca: matches[i]!.confianca,
@@ -351,7 +353,7 @@ export async function aprovarDocumento(
     }
 
     // 2) Pedido de compra ENTREGUE (a venda/financeiro/estoque nascem dele).
-    const valorTotal = Number(doc.valorTotal ?? aLancar.reduce((s, i) => s + Number(i.valorTotal), 0));
+    const valorTotal = Number(doc.valorTotal ?? aLancar.reduce((s, i) => s + Number(i.valorLiquido ?? i.valorTotal), 0));
     const pedido = await trx.pedido.create({
       data: {
         numero, empresaId, tipo: 'Compra', fornecedorId, data: dataDoc, status: 'Entregue',
@@ -369,11 +371,15 @@ export async function aprovarDocumento(
       const estoque = await trx.itemEstoque.findUnique({ where: { id: item.produtoId! } });
       if (!estoque) continue;
       const qEntrada = Number(item.quantidade);
-      const custoEntrada = Number(item.valorUnitario);
+      // Custo da entrada = valor LÍQUIDO por unidade (já com desconto). Fallback p/ o
+      // unitário bruto quando não há líquido (docs antigos) ou quantidade inválida.
+      const liquido = item.valorLiquido != null ? Number(item.valorLiquido) : null;
+      const custoEntrada = liquido != null && qEntrada > 0 ? liquido / qEntrada : Number(item.valorUnitario);
+      const subtotalLiquido = liquido != null ? liquido : Number(item.valorTotal);
       const custoNovo = custoMedioPonderado(Number(estoque.quantidadeAtual), Number(estoque.custoUnitario), qEntrada, custoEntrada);
 
       await trx.itemPedido.create({
-        data: { pedidoId: pedido.id, produtoId: estoque.id, produtoNome: estoque.nome, quantidade: qEntrada, precoUnitario: custoEntrada, subtotal: Number(item.valorTotal) },
+        data: { pedidoId: pedido.id, produtoId: estoque.id, produtoNome: estoque.nome, quantidade: qEntrada, precoUnitario: custoEntrada, subtotal: subtotalLiquido },
       });
       await trx.itemEstoque.update({
         where: { id: estoque.id },

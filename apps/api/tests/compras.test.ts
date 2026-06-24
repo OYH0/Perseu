@@ -143,6 +143,33 @@ describe('#68 Compras como motor', () => {
     expect(movs.length).toBe(2);
   });
 
+  it('P1: aprovar usa o custo LÍQUIDO (com desconto) no custo médio', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const empresaId = await empresaAtiva(token);
+    const p = getPrisma();
+    await p.itemEstoque.create({ data: { empresaId, tipoEstoque: 'geral', nome: 'Produto Alfa', categoria: 'X', quantidadeAtual: 0, quantidadeMinima: 1, custoUnitario: 0 } });
+    const app = await getApp();
+    // 10 un, bruto 100, desconto 20 → líquido 80 → custo unit. = 8 (NÃO 10)
+    const xml = `<?xml version="1.0"?><nfeProc xmlns="http://x"><NFe><infNFe Id="NFe${'7'.repeat(44)}">
+      <ide><nNF>5050</nNF><serie>1</serie><dhEmi>2026-06-13T10:00:00-03:00</dhEmi></ide>
+      <emit><CNPJ>11222333000181</CNPJ><xNome>Fornecedor Alfa</xNome></emit>
+      <det><prod><cProd>A</cProd><xProd>PRODUTO ALFA</xProd><uCom>UN</uCom><qCom>10</qCom><vUnCom>10.00</vUnCom><vProd>100.00</vProd><vDesc>20.00</vDesc></prod><imposto><ICMS><ICMSSN500><CSOSN>500</CSOSN><orig>0</orig></ICMSSN500></ICMS></imposto></det>
+      <total><ICMSTot><vDesc>20.00</vDesc><vNF>80.00</vNF></ICMSTot></total></infNFe></NFe></nfeProc>`;
+    const doc = (await app.inject({ method: 'POST', url: '/compras/documentos/xml', headers: { authorization: `Bearer ${token}` }, payload: { xml } })).json();
+    expect(doc.itens[0].statusVinculo).toBe('vinculado');     // casa por nome igual
+    expect(Number(doc.itens[0].valorLiquido)).toBe(80);       // persistido
+    expect(Number(doc.itens[0].desconto)).toBe(20);
+
+    const r = await app.inject({ method: 'POST', url: `/compras/documentos/${doc.id}/aprovar`, headers: { authorization: `Bearer ${token}` } });
+    expect(r.statusCode).toBe(200);
+    const prod = await p.itemEstoque.findFirst({ where: { empresaId, nome: 'Produto Alfa' } });
+    expect(Number(prod!.custoUnitario)).toBe(8);              // 80/10 (líquido), NÃO 10 (bruto)
+    expect(Number(prod!.quantidadeAtual)).toBe(10);
+    const mov = await p.movimentacaoEstoque.findFirst({ where: { motivo: 'entrada_nf' } });
+    expect(Number(mov!.custoUnitario)).toBe(8);               // movimentação com custo líquido
+  });
+
   it('aprovacao e idempotente - nao relanca', async () => {
     const seed = await seedSimples();
     const token = await login(seed.master.email, seed.master.senha);
