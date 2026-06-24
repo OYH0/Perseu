@@ -61,6 +61,26 @@ describe('#68 Compras como motor', () => {
     expect(doc.itens.every((i: { statusVinculo: string }) => i.statusVinculo === 'vinculado')).toBe(true);
   });
 
+  it('9.3A: IMPORTAR (confirmar) NÃO movimenta estoque nem cria conta a pagar', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const empresaId = await empresaAtiva(token);
+    await seedProdutos(empresaId);
+    const app = await getApp();
+
+    const r = await app.inject({ method: 'POST', url: '/compras/documentos/xml', headers: { authorization: `Bearer ${token}` }, payload: { xml: XML('12345') } });
+    expect(r.json().status).toBe('conferencia'); // pendente de conferência
+
+    const p = getPrisma();
+    // NADA de cascata até o "Aprovar": estoque, custo, movimentação, despesa e pedido intactos.
+    expect(await p.movimentacaoEstoque.count()).toBe(0);
+    expect(await p.despesa.count({ where: { empresaId } })).toBe(0);
+    expect(await p.pedido.count({ where: { empresaId, tipo: 'Compra' } })).toBe(0);
+    const picanha = await p.itemEstoque.findFirst({ where: { empresaId, nome: 'Picanha' } });
+    expect(Number(picanha!.quantidadeAtual)).toBe(120); // inalterado
+    expect(Number(picanha!.custoUnitario)).toBe(45);    // inalterado
+  });
+
   it('aprovar dispara a cascata: estoque + custo medio + despesas + pedido + fornecedor', async () => {
     const seed = await seedSimples();
     const token = await login(seed.master.email, seed.master.senha);
