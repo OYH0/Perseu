@@ -621,6 +621,38 @@ estoque, custo, financeiro, fornecedor e indicadores nascem dele.
 `apps/web/src/screens/Compras.tsx`. Testes: `packages/shared/.../nfe-xml.test.ts` +
 `produto-match.test.ts`, `apps/api/tests/compras.test.ts`.
 
+**Maturação do fluxo XML (pós-validação em NF-e reais).** Depois de auditar DANFEs/XMLs
+reais, fechamos os bloqueadores operacionais com teste de regressão para cada um:
+
+| Bloqueador | Status | Commit |
+| --- | --- | --- |
+| P0 — NF-e duplicada (chave) → bloqueio hard 409 | ✅ | `4e3bd49` |
+| P1 — desconto (vDesc) refletido no custo médio (líquido) | ✅ | `d7bd019` |
+| P2 — unidade incompatível (sinônimos + canônico) → trava aprovação 422 | ✅ | `cda72c6` |
+| Reconciliação Σ duplicatas (vDup) × vNF no preview | ✅ | `2110bc0` |
+
+Σ parcelas = vNF passou a ser **regra permanente do sistema** (`conferirParcelas`,
+aviso no preview), não checagem manual. As demais hipóteses de parcelamento dependem
+de **evidência real** e seguem abertas — ver backlog P0.1.
+
+**Backlog aberto:**
+
+```text
+P0.1 — Capturar 1 XML parcelado REAL (2x ou 30/60/90) e congelar como fixture.
+  Validar contra o emissor real:  ✓ dVenc  ✓ nDup  ✓ vDup  ✓ Σdup == vNF  ✓ estrutura <cobr>
+  Objetivo: confirmar datas de vencimento, estrutura de duplicatas e variações de
+  emissores (TOTVS, Winthor, Sankhya, SAP, Omie, Bling…) — hoje só temos fixtures
+  sintéticos + reconciliação automática, não a leitura de uma nota parcelada real.
+  Estado: "protegida por validação automática + aguardando evidência real".
+```
+
+**Decisão de negócio ABERTA (bloqueia código de rateio).** Frete (`vFrete`) e outras
+despesas acessórias (`vOutro`) hoje são lidos do XML mas **não rateados** (corretos
+porque nos XMLs reais analisados vinham 0). Antes de qualquer rateio, o cliente precisa
+decidir a política de custo: **frete compõe o CMV (custo do produto, rateado entre os
+itens)** ou **entra como despesa operacional separada**. A escolha muda custo médio,
+margem, DRE e CMV — é história própria, não correção técnica. Não codificar até a resposta.
+
 ---
 
 ## ADR-017 — Período financeiro global e unificado
