@@ -72,6 +72,24 @@ ${o.cobr ?? ''}</infNFe></NFe></nfeProc>`;
     const b = (await preview(seed.empresa.id, tk, xml)).json();
     expect(b.pagamento.aVista).toBe(false);
     expect(b.pagamento.parcelas).toHaveLength(3);
+    // Σ duplicatas (900) == vNF (900) → confere, sem aviso de divergência
+    expect(b.pagamento.conferem).toBe(true);
+    expect(b.avisos.some((a: string) => /Parcelas somam/i.test(a))).toBe(false);
+  });
+
+  it('NF parcelada com duplicata faltando: Σ parcelas ≠ vNF → aviso e conferem=false', async () => {
+    const seed = await seedSimples();
+    const tk = await login(seed.admin.email, seed.admin.senha);
+    // emissor diz 900 (vNF), mas só vieram 2 dups de 300 = 600
+    const cobr = '<cobr>' +
+      '<dup><nDup>001</nDup><dVenc>2026-03-12</dVenc><vDup>300.00</vDup></dup>' +
+      '<dup><nDup>002</nDup><dVenc>2026-04-11</dVenc><vDup>300.00</vDup></dup></cobr>';
+    const xml = nfe({ itens: item({ xProd: 'CAIXA', qCom: '3', vUn: '300.00', vProd: '900.00' }), vNF: '900.00', cobr });
+    const b = (await preview(seed.empresa.id, tk, xml)).json();
+    expect(b.pagamento.conferem).toBe(false);
+    expect(b.pagamento.somaParcelas).toBe(600);
+    expect(b.avisos.some((a: string) => /Parcelas somam.*confira as duplicatas/i.test(a))).toBe(true);
+    expect(await getPrisma().documentoCompra.count()).toBe(0); // segue sem gravar
   });
 
   it('NF derivada de cupom: gera aviso específico', async () => {

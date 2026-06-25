@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseNFeXml } from './nfe-xml';
+import { parseNFeXml, conferirParcelas } from './nfe-xml';
 
 /**
  * Cenários de regressão do parser de NF-e — fixtures ANONIMIZADAS (CNPJ/nomes/chaves
@@ -103,6 +103,51 @@ describe('NF-e — cenário: parcelamento (cobr/dup)', () => {
     expect(d.parcelas).toHaveLength(3);
     expect(d.parcelas.reduce((s, x) => s + x.valor, 0)).toBe(d.valorTotal); // 900 == vNF
     expect(d.parcelas.map((x) => x.vencimento)).toEqual(['2026-03-12', '2026-04-11', '2026-05-11']);
+  });
+});
+
+describe('NF-e — reconciliação Σ duplicatas × vNF (conferirParcelas)', () => {
+  it('3x que fecha com a nota → confere', () => {
+    const cobr = '<cobr>' +
+      '<dup><nDup>001</nDup><dVenc>2026-03-12</dVenc><vDup>300.00</vDup></dup>' +
+      '<dup><nDup>002</nDup><dVenc>2026-04-11</dVenc><vDup>300.00</vDup></dup>' +
+      '<dup><nDup>003</nDup><dVenc>2026-05-11</dVenc><vDup>300.00</vDup></dup>' +
+      '</cobr>';
+    const d = parseNFeXml(nfe({ itens: item({ cProd: 'X', xProd: 'ITEM', qCom: '3', vUn: '300.00', vProd: '900.00' }), vNF: '900.00', cobr }))!;
+    const c = conferirParcelas(d.parcelas, d.valorTotal);
+    expect(c).toMatchObject({ ok: true, aplicavel: true, soma: 900, diferenca: 0 });
+  });
+
+  it('DUPLICATA FALTANDO: 2 de 3 dups (Σ 600 ≠ vNF 900) → NÃO confere e acusa a diferença', () => {
+    // emissor mandou 3 parcelas de 300, mas o XML chegou com só 2 <dup> (perda/erro).
+    const cobr = '<cobr>' +
+      '<dup><nDup>001</nDup><dVenc>2026-03-12</dVenc><vDup>300.00</vDup></dup>' +
+      '<dup><nDup>002</nDup><dVenc>2026-04-11</dVenc><vDup>300.00</vDup></dup>' +
+      '</cobr>';
+    const d = parseNFeXml(nfe({ itens: item({ cProd: 'X', xProd: 'ITEM', qCom: '3', vUn: '300.00', vProd: '900.00' }), vNF: '900.00', cobr }))!;
+    expect(d.parcelas).toHaveLength(2);
+    const c = conferirParcelas(d.parcelas, d.valorTotal);
+    expect(c.ok).toBe(false);
+    expect(c.aplicavel).toBe(true);
+    expect(c.soma).toBe(600);
+    expect(c.diferenca).toBe(-300); // faltam 300
+  });
+
+  it('à vista (sem cobr) → não aplicável, não acusa nada', () => {
+    const d = parseNFeXml(nfe({ itens: item({ cProd: 'X', xProd: 'ITEM', qCom: '1', vUn: '90.00', vProd: '90.00' }), vNF: '90.00' }))!;
+    const c = conferirParcelas(d.parcelas, d.valorTotal);
+    expect(c).toMatchObject({ ok: true, aplicavel: false });
+  });
+
+  it('absorve arredondamento de rateio do emissor (100,00 / 3 = 33,33+33,33+33,34)', () => {
+    const cobr = '<cobr>' +
+      '<dup><nDup>001</nDup><dVenc>2026-03-12</dVenc><vDup>33.33</vDup></dup>' +
+      '<dup><nDup>002</nDup><dVenc>2026-04-11</dVenc><vDup>33.33</vDup></dup>' +
+      '<dup><nDup>003</nDup><dVenc>2026-05-11</dVenc><vDup>33.34</vDup></dup>' +
+      '</cobr>';
+    const d = parseNFeXml(nfe({ itens: item({ cProd: 'X', xProd: 'ITEM', qCom: '1', vUn: '100.00', vProd: '100.00' }), vNF: '100.00', cobr }))!;
+    const c = conferirParcelas(d.parcelas, d.valorTotal);
+    expect(c).toMatchObject({ ok: true, aplicavel: true, soma: 100 });
   });
 });
 

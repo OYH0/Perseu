@@ -139,7 +139,7 @@ interface PreviewCompra {
   nf: { fornecedorNome: string | null; fornecedorCnpj: string | null; numeroNota: string | null; serie: string | null; chaveNfe: string | null; dataEmissao: string | null };
   financeiro: { valorBruto: number | null; desconto: number | null; frete: number; outras: number; valorLiquido: number | null };
   fornecedor: { cadastrado: boolean; ativo: boolean; id: string | null; nome: string | null };
-  pagamento: { aVista: boolean; parcelas: PreviewParcela[] };
+  pagamento: { aVista: boolean; parcelas: PreviewParcela[]; conferem: boolean; somaParcelas: number };
   itens: PreviewItem[];
   jaImportado: boolean;
   documentoExistenteId: string | null;
@@ -249,6 +249,12 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
                   <span className="mono tabular">{brl(pc.valor)}</span>
                 </div>
               ))}
+              {!p.pagamento.conferem && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: 'var(--danger)', fontWeight: 600, borderTop: '1px solid var(--bd-1)', paddingTop: 4, marginTop: 2 }}>
+                  <span>⚠ Σ parcelas ≠ total da nota</span>
+                  <span className="mono tabular">{brl(p.pagamento.somaParcelas)}</span>
+                </div>
+              )}
             </div>
           )}
         </Bloco>

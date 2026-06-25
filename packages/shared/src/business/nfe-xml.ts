@@ -73,6 +73,9 @@ function num(s: string | null): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+/** Arredonda para 2 casas (centavo). */
+const r2 = (n: number): number => Math.round(n * 100) / 100;
+
 function soDigitos(s: string | null): string | null {
   if (!s) return null;
   const d = s.replace(/\D/g, '');
@@ -119,7 +122,6 @@ export function parseNFeXml(xml: string): NFeDocumento | null {
   const cobr = /<(?:[\w-]+:)?cobr\b[\s\S]*?<\/(?:[\w-]+:)?cobr>/i.exec(infNfe)?.[0] ?? '';
 
   // Itens (det) — cada um tem um sub-bloco <prod>
-  const r2 = (n: number) => Math.round(n * 100) / 100;
   const itens: NFeItem[] = pegarTodos(infNfe, 'det').map((det) => {
     const prod = /<(?:[\w-]+:)?prod\b[\s\S]*?<\/(?:[\w-]+:)?prod>/i.exec(det)?.[0] ?? det;
     const vProd = num(pegar(prod, 'vProd'));
@@ -166,6 +168,36 @@ export function parseNFeXml(xml: string): NFeDocumento | null {
     itens,
     parcelas,
   };
+}
+
+export interface ConferenciaParcelas {
+  ok: boolean;          // Σ duplicatas bate com vNF (dentro da tolerância)?
+  soma: number;         // Σ vDup
+  diferenca: number;    // soma − vNF (positivo = parcelas a mais; negativo = falta)
+  aplicavel: boolean;   // havia parcelas e vNF para conferir?
+}
+
+/**
+ * Reconcilia Σ das duplicatas (vDup) com o total da nota (vNF). A SEFAZ exige que
+ * o somatório das duplicatas seja igual ao vNF; se divergir, ou perdemos um <dup>
+ * no parse, ou o emissor está inconsistente — em ambos os casos NÃO se deve confiar
+ * cegamente nas parcelas extraídas.
+ *
+ * Sem parcelas (à vista) ou sem vNF → não há o que conferir (`aplicavel: false`).
+ * Tolerância de 1 centavo por parcela para absorver arredondamento de rateio do emissor
+ * (ex.: 100,00 / 3 = 33,33 + 33,33 + 33,34).
+ */
+export function conferirParcelas(
+  parcelas: Pick<NFeParcela, 'valor'>[],
+  valorTotal: number | null,
+): ConferenciaParcelas {
+  const soma = r2(parcelas.reduce((s, p) => s + p.valor, 0));
+  if (parcelas.length === 0 || valorTotal == null) {
+    return { ok: true, soma, diferenca: 0, aplicavel: false };
+  }
+  const diferenca = r2(soma - valorTotal);
+  const tolerancia = Math.max(0.01, parcelas.length * 0.01);
+  return { ok: Math.abs(diferenca) <= tolerancia, soma, diferenca, aplicavel: true };
 }
 
 // silencia o noUnusedLocals do helper exposto p/ futuros extratores

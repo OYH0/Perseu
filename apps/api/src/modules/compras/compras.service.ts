@@ -13,7 +13,7 @@ import { prisma } from '../../db/prisma.js';
 import { registrarAuditoria } from '../audit/audit.service.js';
 import { proximoNumeroPedido } from '../pedidos/pedidos.service.js';
 import { custoMedioPonderado } from './custo.service.js';
-import { unidadesCompativeis } from '@churrascaria/shared';
+import { unidadesCompativeis, conferirParcelas } from '@churrascaria/shared';
 import { sugerirVinculo, registrarAprendizado } from './matching.service.js';
 import { extrairDeXml, type ExtracaoDocumento } from './extrator.js';
 
@@ -94,7 +94,7 @@ export interface PreviewCompra {
   nf: { fornecedorNome: string | null; fornecedorCnpj: string | null; numeroNota: string | null; serie: string | null; chaveNfe: string | null; dataEmissao: string | null };
   financeiro: { valorBruto: number | null; desconto: number | null; frete: number; outras: number; valorLiquido: number | null };
   fornecedor: { cadastrado: boolean; ativo: boolean; id: string | null; nome: string | null };
-  pagamento: { aVista: boolean; parcelas: ExtracaoDocumento['parcelas'] };
+  pagamento: { aVista: boolean; parcelas: ExtracaoDocumento['parcelas']; conferem: boolean; somaParcelas: number };
   itens: Array<ExtracaoDocumento['itens'][number] & { jaCadastrado: boolean; produtoNome: string | null; confianca: number; statusVinculo: string; unidadeProduto: string | null; unidadeCompativel: boolean }>;
   jaImportado: boolean;
   documentoExistenteId: string | null;
@@ -146,6 +146,12 @@ export async function montarPreviewXml(empresaId: string, xml: string): Promise<
   if (semGtin > 0) avisos.push(`${semGtin} item(ns) sem GTIN.`);
   const incompat = itens.filter((i) => !i.unidadeCompativel);
   if (incompat.length > 0) avisos.push(`${incompat.length} item(ns) com UNIDADE INCOMPATÍVEL com o produto cadastrado — aprovação bloqueada até conferência.`);
+  // Reconciliação Σ duplicatas × vNF: se não fechar, perdemos um <dup> ou o emissor está inconsistente.
+  const confParc = conferirParcelas(ex.parcelas, ex.valorTotal);
+  if (confParc.aplicavel && !confParc.ok) {
+    const rs = (n: number) => `R$ ${n.toFixed(2).replace('.', ',')}`;
+    avisos.push(`Parcelas somam ${rs(confParc.soma)}, mas a nota é ${rs(ex.valorTotal ?? 0)} (diferença ${rs(confParc.diferenca)}) — confira as duplicatas antes de aprovar.`);
+  }
   // NF derivada de cupom fiscal: <NFref> (refere outro doc) ou tPag=90 (sem pagamento).
   if (/<(?:[\w-]+:)?NFref\b/i.test(xml) || /<(?:[\w-]+:)?tPag>\s*90\s*</i.test(xml)) {
     avisos.push('Documento derivado de cupom fiscal — verifique se o pagamento já ocorreu (risco de duplicar a conta a pagar).');
@@ -155,7 +161,7 @@ export async function montarPreviewXml(empresaId: string, xml: string): Promise<
     nf: { fornecedorNome: ex.fornecedorNome, fornecedorCnpj: ex.fornecedorCnpj, numeroNota: ex.numeroNota, serie: ex.serie, chaveNfe: ex.chaveNfe, dataEmissao: ex.dataEmissao ? ex.dataEmissao.toISOString().slice(0, 10) : null },
     financeiro: { valorBruto: ex.valorBruto, desconto: ex.desconto, frete: ex.frete, outras: ex.outras, valorLiquido: ex.valorTotal },
     fornecedor,
-    pagamento: { aVista: ex.parcelas.length === 0, parcelas: ex.parcelas },
+    pagamento: { aVista: ex.parcelas.length === 0, parcelas: ex.parcelas, conferem: confParc.ok, somaParcelas: confParc.soma },
     itens,
     jaImportado,
     documentoExistenteId: docExistente?.id ?? null,
