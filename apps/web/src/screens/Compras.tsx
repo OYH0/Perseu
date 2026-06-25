@@ -134,7 +134,7 @@ export function Compras() {
 
 /* ─── Modal: receber documento (XML) ─── */
 interface PreviewParcela { numero: string; vencimento: string | null; valor: number }
-interface PreviewItem { descricaoNota: string; quantidade: number; unidade: string | null; valorUnitario: number; desconto: number; valorLiquido: number; gtin: string | null; ncm: string | null; jaCadastrado: boolean; produtoNome: string | null; confianca: number; statusVinculo: string }
+interface PreviewItem { descricaoNota: string; quantidade: number; unidade: string | null; valorUnitario: number; desconto: number; valorLiquido: number; gtin: string | null; ncm: string | null; jaCadastrado: boolean; produtoNome: string | null; confianca: number; statusVinculo: string; unidadeProduto: string | null; unidadeCompativel: boolean }
 interface PreviewCompra {
   nf: { fornecedorNome: string | null; fornecedorCnpj: string | null; numeroNota: string | null; serie: string | null; chaveNfe: string | null; dataEmissao: string | null };
   financeiro: { valorBruto: number | null; desconto: number | null; frete: number; outras: number; valorLiquido: number | null };
@@ -272,7 +272,10 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
                 <tr key={i} style={{ borderBottom: '1px solid var(--bd-1)' }}>
                   <td style={tdStyle}>{it.descricaoNota}{it.gtin ? '' : <span style={{ color: 'var(--fg-3)' }}> · sem GTIN</span>}</td>
                   <td style={{ ...tdStyle, textAlign: 'right' }} className="mono tabular">{it.quantidade}</td>
-                  <td style={tdStyle}>{it.unidade ?? '—'}</td>
+                  <td style={tdStyle}>
+                    {it.unidade ?? '—'}
+                    {!it.unidadeCompativel && <span style={{ color: 'var(--danger)', fontWeight: 600 }} title={`Produto cadastrado em ${it.unidadeProduto}`}> ⚠≠{it.unidadeProduto}</span>}
+                  </td>
                   <td style={{ ...tdStyle, textAlign: 'right' }} className="mono tabular">{brl(it.valorUnitario)}</td>
                   <td style={{ ...tdStyle, textAlign: 'right' }} className="mono tabular">{it.desconto ? brl(it.desconto) : '—'}</td>
                   <td style={{ ...tdStyle, textAlign: 'right' }} className="mono tabular">{brl(it.valorLiquido)}</td>

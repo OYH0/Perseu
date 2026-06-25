@@ -13,6 +13,7 @@ import { prisma } from '../../db/prisma.js';
 import { registrarAuditoria } from '../audit/audit.service.js';
 import { proximoNumeroPedido } from '../pedidos/pedidos.service.js';
 import { custoMedioPonderado } from './custo.service.js';
+import { unidadesCompativeis } from '@churrascaria/shared';
 import { sugerirVinculo, registrarAprendizado } from './matching.service.js';
 import { extrairDeXml, type ExtracaoDocumento } from './extrator.js';
 
@@ -94,7 +95,7 @@ export interface PreviewCompra {
   financeiro: { valorBruto: number | null; desconto: number | null; frete: number; outras: number; valorLiquido: number | null };
   fornecedor: { cadastrado: boolean; ativo: boolean; id: string | null; nome: string | null };
   pagamento: { aVista: boolean; parcelas: ExtracaoDocumento['parcelas'] };
-  itens: Array<ExtracaoDocumento['itens'][number] & { jaCadastrado: boolean; produtoNome: string | null; confianca: number; statusVinculo: string }>;
+  itens: Array<ExtracaoDocumento['itens'][number] & { jaCadastrado: boolean; produtoNome: string | null; confianca: number; statusVinculo: string; unidadeProduto: string | null; unidadeCompativel: boolean }>;
   jaImportado: boolean;
   documentoExistenteId: string | null;
   avisos: string[];
@@ -116,10 +117,18 @@ export async function montarPreviewXml(empresaId: string, xml: string): Promise<
   }
 
   // Matching dos itens (mesmo motor da cascata) — sem gravar.
-  const produtos = await prisma.itemEstoque.findMany({ where: { empresaId, deletedAt: null }, select: { id: true, nome: true, gtin: true, sku: true } });
+  const produtos = await prisma.itemEstoque.findMany({ where: { empresaId, deletedAt: null }, select: { id: true, nome: true, gtin: true, sku: true, unidadeMedida: true } });
+  const unidadePorProduto = new Map(produtos.map((p) => [p.id, p.unidadeMedida]));
   const itens = await Promise.all(ex.itens.map(async (it) => {
     const m = await sugerirVinculo(empresaId, { descricaoNota: it.descricaoNota, gtin: it.gtin, codigoFornecedor: it.codigoFornecedor }, produtos, ex.fornecedorCnpj);
-    return { ...it, jaCadastrado: m.produtoId != null, produtoNome: m.produtoNome, confianca: m.confianca, statusVinculo: m.statusVinculo };
+    const unidadeProduto = m.produtoId ? (unidadePorProduto.get(m.produtoId) ?? null) : null;
+    return {
+      ...it,
+      jaCadastrado: m.produtoId != null, produtoNome: m.produtoNome, confianca: m.confianca, statusVinculo: m.statusVinculo,
+      unidadeProduto,
+      // só é "incompatível" quando há produto vinculado com unidade definida
+      unidadeCompativel: m.produtoId != null ? unidadesCompativeis(it.unidade, unidadeProduto) : true,
+    };
   }));
 
   const docExistente = ex.chaveNfe
@@ -135,6 +144,8 @@ export async function montarPreviewXml(empresaId: string, xml: string): Promise<
   if (novos > 0) avisos.push(`${novos} produto(s) sem vínculo no estoque (serão tratados na conferência/cascata).`);
   const semGtin = ex.itens.filter((i) => !i.gtin).length;
   if (semGtin > 0) avisos.push(`${semGtin} item(ns) sem GTIN.`);
+  const incompat = itens.filter((i) => !i.unidadeCompativel);
+  if (incompat.length > 0) avisos.push(`${incompat.length} item(ns) com UNIDADE INCOMPATÍVEL com o produto cadastrado — aprovação bloqueada até conferência.`);
   // NF derivada de cupom fiscal: <NFref> (refere outro doc) ou tPag=90 (sem pagamento).
   if (/<(?:[\w-]+:)?NFref\b/i.test(xml) || /<(?:[\w-]+:)?tPag>\s*90\s*</i.test(xml)) {
     avisos.push('Documento derivado de cupom fiscal — verifique se o pagamento já ocorreu (risco de duplicar a conta a pagar).');
@@ -329,6 +340,17 @@ export async function aprovarDocumento(
   }
   const aLancar = doc.itens.filter((i) => i.statusVinculo === 'vinculado' && i.produtoId);
   if (aLancar.length === 0) throw new CompraError(409, 'Nenhum item vinculado para lançar.', 'sem_itens');
+
+  // P2: trava HARD de unidade incompatível — antes de qualquer escrita. Vale p/ API,
+  // script ou front alterado (a UI já bloqueia visualmente; aqui é a fonte da verdade).
+  const prodsUnidade = await prisma.itemEstoque.findMany({ where: { id: { in: aLancar.map((i) => i.produtoId!) } }, select: { id: true, unidadeMedida: true } });
+  const unidadeProd = new Map(prodsUnidade.map((p) => [p.id, p.unidadeMedida]));
+  for (const item of aLancar) {
+    const uProd = unidadeProd.get(item.produtoId!);
+    if (!unidadesCompativeis(item.unidade, uProd)) {
+      throw new CompraError(422, `Unidade incompatível em "${item.descricaoNota}": nota "${item.unidade}" × produto "${uProd}". Resolva na conferência antes de aprovar.`, 'UNIDADE_INCOMPATIVEL');
+    }
+  }
 
   const dataDoc = doc.dataEmissao ?? new Date();
   const numero = await proximoNumeroPedido(dataDoc);

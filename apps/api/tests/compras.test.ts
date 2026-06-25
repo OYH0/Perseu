@@ -170,6 +170,57 @@ describe('#68 Compras como motor', () => {
     expect(Number(mov!.custoUnitario)).toBe(8);               // movimentação com custo líquido
   });
 
+  it('P2: unidade incompatível bloqueia a aprovação (422) e o preview avisa', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const empresaId = await empresaAtiva(token);
+    const p = getPrisma();
+    await p.itemEstoque.create({ data: { empresaId, tipoEstoque: 'geral', nome: 'Carvao Premium', categoria: 'X', unidadeMedida: 'KG', quantidadeAtual: 0, quantidadeMinima: 1, custoUnitario: 0 } });
+    const app = await getApp();
+    // produto é KG; a nota traz CX → incompatível
+    const xml = `<?xml version="1.0"?><nfeProc xmlns="http://x"><NFe><infNFe Id="NFe${'8'.repeat(44)}">
+      <ide><nNF>8001</nNF><serie>1</serie><dhEmi>2026-06-13T10:00:00-03:00</dhEmi></ide>
+      <emit><CNPJ>11222333000181</CNPJ><xNome>Forn</xNome></emit>
+      <det><prod><cProd>C</cProd><xProd>CARVAO PREMIUM</xProd><uCom>CX</uCom><qCom>5</qCom><vUnCom>20.00</vUnCom><vProd>100.00</vProd></prod><imposto><ICMS><ICMSSN500><CSOSN>500</CSOSN><orig>0</orig></ICMSSN500></ICMS></imposto></det>
+      <total><ICMSTot><vNF>100.00</vNF></ICMSTot></total></infNFe></NFe></nfeProc>`;
+
+    // preview marca o item e avisa
+    const prev = (await app.inject({ method: 'POST', url: '/compras/documentos/xml-preview', headers: { authorization: `Bearer ${token}` }, payload: { empresaId, xml } })).json();
+    expect(prev.itens[0].unidadeCompativel).toBe(false);
+    expect(prev.itens[0].unidadeProduto).toBe('KG');
+    expect(prev.avisos.some((a: string) => /UNIDADE INCOMPAT/i.test(a))).toBe(true);
+
+    // confirma (vai p/ conferência) — permitido; aprovar é que bloqueia
+    const doc = (await app.inject({ method: 'POST', url: '/compras/documentos/xml', headers: { authorization: `Bearer ${token}` }, payload: { xml } })).json();
+    expect(doc.itens[0].statusVinculo).toBe('vinculado');
+    const r = await app.inject({ method: 'POST', url: `/compras/documentos/${doc.id}/aprovar`, headers: { authorization: `Bearer ${token}` } });
+    expect(r.statusCode).toBe(422);
+    expect(r.json().code).toBe('UNIDADE_INCOMPATIVEL');
+    // nada movimentado (trava antes de qualquer escrita)
+    const prod = await p.itemEstoque.findFirst({ where: { empresaId, nome: 'Carvao Premium' } });
+    expect(Number(prod!.quantidadeAtual)).toBe(0);
+    expect(await p.movimentacaoEstoque.count()).toBe(0);
+  });
+
+  it('P2: unidades sinônimas (UN ↔ UND) aprovam normalmente', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const empresaId = await empresaAtiva(token);
+    const p = getPrisma();
+    await p.itemEstoque.create({ data: { empresaId, tipoEstoque: 'geral', nome: 'Refrigerante', categoria: 'X', unidadeMedida: 'UN', quantidadeAtual: 0, quantidadeMinima: 1, custoUnitario: 0 } });
+    const app = await getApp();
+    const xml = `<?xml version="1.0"?><nfeProc xmlns="http://x"><NFe><infNFe Id="NFe${'9'.repeat(44)}">
+      <ide><nNF>9001</nNF><serie>1</serie><dhEmi>2026-06-13T10:00:00-03:00</dhEmi></ide>
+      <emit><CNPJ>11222333000181</CNPJ><xNome>Forn</xNome></emit>
+      <det><prod><cProd>R</cProd><xProd>REFRIGERANTE</xProd><uCom>UND</uCom><qCom>10</qCom><vUnCom>5.00</vUnCom><vProd>50.00</vProd></prod><imposto><ICMS><ICMSSN500><CSOSN>500</CSOSN><orig>0</orig></ICMSSN500></ICMS></imposto></det>
+      <total><ICMSTot><vNF>50.00</vNF></ICMSTot></total></infNFe></NFe></nfeProc>`;
+    const doc = (await app.inject({ method: 'POST', url: '/compras/documentos/xml', headers: { authorization: `Bearer ${token}` }, payload: { xml } })).json();
+    const r = await app.inject({ method: 'POST', url: `/compras/documentos/${doc.id}/aprovar`, headers: { authorization: `Bearer ${token}` } });
+    expect(r.statusCode).toBe(200); // UND ≡ UN → compatível
+    const prod = await p.itemEstoque.findFirst({ where: { empresaId, nome: 'Refrigerante' } });
+    expect(Number(prod!.quantidadeAtual)).toBe(10);
+  });
+
   it('aprovacao e idempotente - nao relanca', async () => {
     const seed = await seedSimples();
     const token = await login(seed.master.email, seed.master.senha);
