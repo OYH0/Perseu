@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   normalizarValorMonetario, parseDataOFX, parseDataFlexivel, parseOFX, parseCSV,
-  chaveDedupe, sugerirConciliacao, ehConciliacaoAutomatica, type LancamentoCandidato,
+  chaveDedupe, sugerirConciliacao, ehConciliacaoAutomatica, planejarConciliacaoAutomatica,
+  type LancamentoCandidato, type TransacaoAuto,
 } from './conciliacao';
 
 describe('normalizarValorMonetario', () => {
@@ -133,5 +134,54 @@ describe('sugerirConciliacao', () => {
     const tx = { data: new Date(2026, 5, 25, 12), valor: -150, tipo: 'debito' as const };
     const s = sugerirConciliacao(tx, [base({ data: new Date(2026, 5, 1, 12) })]);
     if (s.length) expect(ehConciliacaoAutomatica(s[0]!)).toBe(false);
+  });
+});
+
+describe('planejarConciliacaoAutomatica — seguro decide, dúvida fica pro humano', () => {
+  const cand = (over: Partial<LancamentoCandidato>): LancamentoCandidato => ({
+    id: 'c1', tipo: 'receita', data: new Date(2026, 5, 10, 12), valor: 100, descricao: 'PIX cliente', ...over,
+  });
+  const tx = (over: Partial<TransacaoAuto>): TransacaoAuto => ({
+    id: 't1', data: new Date(2026, 5, 10, 12), valor: 100, tipo: 'credito', ...over,
+  });
+
+  it('match inequívoco (1 candidato exato) → conciliável com vínculo', () => {
+    const plano = planejarConciliacaoAutomatica([tx({})], [cand({ id: 'r1' })]);
+    expect(plano).toMatchObject({ conciliaveis: 1, ambiguas: 0, semMatch: 0 });
+    expect(plano.itens[0]).toMatchObject({ transacaoId: 't1', resultado: 'conciliavel' });
+    expect(plano.itens[0]!.vinculo).toMatchObject({ tipo: 'receita', id: 'r1', valor: 100 });
+  });
+
+  it('AMBIGUIDADE: 2 lançamentos exatos para a mesma transação → 0 conciliadas, 1 ambígua (anti falso-positivo)', () => {
+    const plano = planejarConciliacaoAutomatica([tx({})], [cand({ id: 'r1' }), cand({ id: 'r2' })]);
+    expect(plano).toMatchObject({ conciliaveis: 0, ambiguas: 1, semMatch: 0 });
+    expect(plano.itens[0]!.vinculo).toBeNull();
+  });
+
+  it('CONTENÇÃO: 2 transações idênticas disputando 1 lançamento → 1 conciliada + 1 semMatch (consumo guloso)', () => {
+    const plano = planejarConciliacaoAutomatica(
+      [tx({ id: 't1' }), tx({ id: 't2' })],
+      [cand({ id: 'r1' })],
+    );
+    expect(plano).toMatchObject({ conciliaveis: 1, semMatch: 1, ambiguas: 0 });
+    // determinístico: t1 (ordem por id) leva o candidato; t2 fica sem
+    const porId = Object.fromEntries(plano.itens.map((i) => [i.transacaoId, i.resultado]));
+    expect(porId).toEqual({ t1: 'conciliavel', t2: 'semMatch' });
+  });
+
+  it('valor divergente → semMatch (não força)', () => {
+    const plano = planejarConciliacaoAutomatica([tx({})], [cand({ id: 'r1', valor: 137.5 })]);
+    expect(plano).toMatchObject({ conciliaveis: 0, ambiguas: 0, semMatch: 1 });
+  });
+
+  it('lado errado (crédito × despesa) → semMatch', () => {
+    const plano = planejarConciliacaoAutomatica([tx({})], [cand({ id: 'd1', tipo: 'despesa' })]);
+    expect(plano).toMatchObject({ conciliaveis: 0, semMatch: 1 });
+  });
+
+  it('data fora da janela de auto (>3d) → semMatch mesmo com valor exato', () => {
+    const plano = planejarConciliacaoAutomatica([tx({})], [cand({ id: 'r1', data: new Date(2026, 5, 20, 12) })]);
+    expect(plano.conciliaveis).toBe(0);
+    expect(plano.semMatch).toBe(1);
   });
 });

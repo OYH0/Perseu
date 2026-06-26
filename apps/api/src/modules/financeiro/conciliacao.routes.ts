@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import {
-  parseOFX, parseCSV, chaveDedupe, sugerirConciliacao,
-  type TransacaoParseada, type LancamentoCandidato, type MapeamentoCSV,
+  parseOFX, parseCSV, chaveDedupe, sugerirConciliacao, planejarConciliacaoAutomatica,
+  type TransacaoParseada, type LancamentoCandidato, type MapeamentoCSV, type TipoTransacao,
 } from '@churrascaria/shared';
 import { prisma } from '../../db/prisma.js';
 import { ehDev, type JwtPayload } from '../../middleware/auth.js';
@@ -75,6 +75,34 @@ async function montarCandidatos(
     push({ id: r.id, tipo: 'receita', data, valor: Number(r.valor), descricao: r.descricao });
   }
   return out;
+}
+
+/**
+ * Coleta as transações PENDENTES + o pool de candidatos da empresa (mesma janela
+ * ±15d e exclusão de lançamentos já usados do GET /transacoes). Base comum do
+ * preview e da execução da auto-conciliação — garante preview == execução.
+ */
+async function coletarPendentesECandidatos(empresaId: string): Promise<{
+  pendentes: { id: string; data: Date; valor: number; tipo: TipoTransacao }[];
+  candidatos: LancamentoCandidato[];
+}> {
+  const rows = await prisma.transacaoBancaria.findMany({
+    where: { empresaId, status: 'pendente' },
+    select: { id: true, data: true, valor: true, tipo: true },
+  });
+  const pendentes = rows.map((t) => ({ id: t.id, data: t.data, valor: Number(t.valor), tipo: t.tipo as TipoTransacao }));
+  if (pendentes.length === 0) return { pendentes, candidatos: [] };
+
+  const datas = pendentes.map((t) => t.data.getTime());
+  const gte = new Date(Math.min(...datas) - 15 * MS_DIA);
+  const lte = new Date(Math.max(...datas) + 15 * MS_DIA);
+  const conciliadas = await prisma.transacaoBancaria.findMany({
+    where: { empresaId, status: 'conciliada', vinculoId: { not: null } },
+    select: { vinculoTipo: true, vinculoId: true },
+  });
+  const usados = new Set(conciliadas.map((c) => `${c.vinculoTipo}:${c.vinculoId}`));
+  const candidatos = await montarCandidatos(empresaId, gte, lte, usados);
+  return { pendentes, candidatos };
 }
 
 const conciliacaoRoutes: FastifyPluginAsync = async (app) => {
@@ -325,6 +353,49 @@ const conciliacaoRoutes: FastifyPluginAsync = async (app) => {
     if (!podeEmpresa(user, tx.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
     await prisma.transacaoBancaria.update({ where: { id }, data: { status: 'pendente', vinculoTipo: null, vinculoId: null, conciliadoPorId: null, conciliadoEm: null } });
     return reply.send({ ok: true });
+  });
+
+  // ── Auto-conciliação: preview (dry-run) e execução ──
+  const autoSchema = z.object({ empresaId: z.string().uuid() });
+
+  // POST /auto/preview — simula sem gravar: quantos seriam conciliados/ambíguos/sem match.
+  app.post('/auto/preview', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const user = request.user as JwtPayload;
+    const parsed = autoSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'Dados inválidos', detalhes: parsed.error.flatten() });
+    const { empresaId } = parsed.data;
+    if (!podeEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+
+    const { pendentes, candidatos } = await coletarPendentesECandidatos(empresaId);
+    const plano = planejarConciliacaoAutomatica(pendentes, candidatos);
+    return reply.send({ conciliaveis: plano.conciliaveis, ambiguas: plano.ambiguas, semMatch: plano.semMatch, itens: plano.itens });
+  });
+
+  // POST /auto — executa: grava APENAS os casos inequívocos (1 candidato seguro).
+  app.post('/auto', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const user = request.user as JwtPayload;
+    const parsed = autoSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'Dados inválidos', detalhes: parsed.error.flatten() });
+    const { empresaId } = parsed.data;
+    if (!podeEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+
+    const { pendentes, candidatos } = await coletarPendentesECandidatos(empresaId);
+    const plano = planejarConciliacaoAutomatica(pendentes, candidatos);
+
+    let conciliadas = 0;
+    for (const item of plano.itens) {
+      if (item.resultado !== 'conciliavel' || !item.vinculo) continue;
+      // updateMany com guarda de status: só age se ainda pendente (idempotente, anti-corrida).
+      const res = await prisma.transacaoBancaria.updateMany({
+        where: { id: item.transacaoId, empresaId, status: 'pendente' },
+        data: { status: 'conciliada', vinculoTipo: item.vinculo.tipo, vinculoId: item.vinculo.id, conciliadoPorId: user.sub, conciliadoEm: new Date() },
+      });
+      conciliadas += res.count;
+    }
+    if (conciliadas > 0) {
+      await registrarAuditoria({ req: request, acao: 'update', modulo: 'conciliacao', entidadeId: empresaId, empresaId, descricao: `Auto-conciliou ${conciliadas} transação(ões) bancária(s)` });
+    }
+    return reply.send({ conciliadas, ambiguas: plano.ambiguas, semMatch: plano.semMatch });
   });
 };
 

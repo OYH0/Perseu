@@ -257,3 +257,88 @@ export function sugerirConciliacao(
 export function ehConciliacaoAutomatica(s: SugestaoConciliacao): boolean {
   return s.valorExato && s.diffDias <= 3 && s.score >= 0.85;
 }
+
+// ── Plano de auto-conciliação (preview = execução, sem efeito colateral) ──
+
+export type ResultadoAuto = 'conciliavel' | 'ambigua' | 'semMatch';
+
+export interface TransacaoAuto {
+  id: string;
+  data: Date;
+  valor: number; // assinado
+  tipo: TipoTransacao;
+}
+
+export interface ItemPlanoAuto {
+  transacaoId: string;
+  resultado: ResultadoAuto;
+  // preenchido só quando 'conciliavel' (o lançamento que será vinculado)
+  vinculo: {
+    tipo: LancamentoCandidato['tipo'];
+    id: string;
+    descricao: string;
+    valor: number;
+    data: Date;
+    score: number;
+    diffDias: number;
+  } | null;
+}
+
+export interface PlanoAuto {
+  itens: ItemPlanoAuto[];
+  conciliaveis: number;
+  ambiguas: number;
+  semMatch: number;
+}
+
+/**
+ * Decide, para um conjunto de transações pendentes, quais podem ser conciliadas
+ * AUTOMÁTICAMENTE (seguro → sistema decide) e quais ficam para o humano (dúvida).
+ *
+ * Regra de segurança (estrita): só concilia quando existe EXATAMENTE UMA sugestão
+ * que passa `ehConciliacaoAutomatica` (valor exato + data ≤3d + score ≥0.85). Duas
+ * ou mais sugestões seguras → 'ambigua'. Nenhuma → 'semMatch'.
+ *
+ * Alocação GULOSA com consumo: um lançamento conciliado sai do pool, então duas
+ * transações idênticas disputando um único lançamento resultam em 1 conciliável +
+ * 1 semMatch (nunca dois vínculos para o mesmo lançamento → zero falso positivo).
+ * Processa em ordem determinística (data, depois id) para preview == execução.
+ */
+export function planejarConciliacaoAutomatica(
+  transacoes: TransacaoAuto[],
+  candidatos: LancamentoCandidato[],
+): PlanoAuto {
+  const usados = new Set<string>();
+  const chave = (c: { tipo: string; id: string }) => `${c.tipo}:${c.id}`;
+  const ordenadas = [...transacoes].sort(
+    (a, b) => a.data.getTime() - b.data.getTime() || a.id.localeCompare(b.id),
+  );
+
+  const itens: ItemPlanoAuto[] = [];
+  for (const t of ordenadas) {
+    const disponiveis = candidatos.filter((c) => !usados.has(chave(c)));
+    const seguras = sugerirConciliacao(t, disponiveis).filter(ehConciliacaoAutomatica);
+
+    if (seguras.length === 1) {
+      const s = seguras[0]!;
+      usados.add(chave(s.candidato));
+      itens.push({
+        transacaoId: t.id,
+        resultado: 'conciliavel',
+        vinculo: {
+          tipo: s.candidato.tipo, id: s.candidato.id, descricao: s.candidato.descricao,
+          valor: s.candidato.valor, data: s.candidato.data, score: s.score, diffDias: s.diffDias,
+        },
+      });
+    } else {
+      itens.push({ transacaoId: t.id, resultado: seguras.length >= 2 ? 'ambigua' : 'semMatch', vinculo: null });
+    }
+  }
+
+  return {
+    itens,
+    conciliaveis: itens.filter((i) => i.resultado === 'conciliavel').length,
+    ambiguas: itens.filter((i) => i.resultado === 'ambigua').length,
+    semMatch: itens.filter((i) => i.resultado === 'semMatch').length,
+  };
+}

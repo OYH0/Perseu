@@ -149,4 +149,58 @@ ${extraTxn}</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`;
     const res = await app.inject({ method: 'GET', url: `/financeiro/conciliacao/transacoes?empresaId=${seed.empresa.id}`, headers: { authorization: `Bearer ${tk}` } });
     expect(res.statusCode).toBe(403);
   });
+
+  // OFX com um único crédito (PIX +100) para os cenários de auto-conciliação.
+  const ofxPix = (valor = '100.00', fitid = 'P1') => `OFXHEADER:100
+<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS>
+<BANKACCTFROM><BANKID>260</BANKID><ACCTID>PIX-1</ACCTID></BANKACCTFROM>
+<BANKTRANLIST><DTSTART>20260601</DTSTART><DTEND>20260630</DTEND>
+<STMTTRN><TRNTYPE>CREDIT</TRNTYPE><DTPOSTED>20260610120000</DTPOSTED><TRNAMT>${valor}</TRNAMT><FITID>${fitid}</FITID><MEMO>PIX recebido</MEMO></STMTTRN>
+</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`;
+
+  it('AUTO: match inequívoco → preview prevê (sem gravar), execução concilia, e é reversível', async () => {
+    const seed = await seedSimples();
+    const p = getPrisma();
+    const app = await getApp();
+    const tk = await login(seed.admin.email, seed.admin.senha);
+    const Hh = { authorization: `Bearer ${tk}` };
+    await p.receita.create({ data: { empresaId: seed.empresa.id, descricao: 'Cliente PIX', categoria: 'Vendas', data: new Date('2026-06-10'), valor: 100, status: 'Recebida', dataRecebimento: new Date('2026-06-10') } });
+    await importarOFX(app, tk, seed.empresa.id, ofxPix());
+
+    // preview: prevê 1 conciliável e NÃO grava
+    const prev = (await app.inject({ method: 'POST', url: '/financeiro/conciliacao/auto/preview', headers: Hh, payload: { empresaId: seed.empresa.id } })).json();
+    expect(prev).toMatchObject({ conciliaveis: 1, ambiguas: 0, semMatch: 0 });
+    expect(await p.transacaoBancaria.count({ where: { empresaId: seed.empresa.id, status: 'conciliada' } })).toBe(0);
+
+    // executa: concilia o caso inequívoco
+    const exec = (await app.inject({ method: 'POST', url: '/financeiro/conciliacao/auto', headers: Hh, payload: { empresaId: seed.empresa.id } })).json();
+    expect(exec).toMatchObject({ conciliadas: 1, ambiguas: 0, semMatch: 0 });
+    const tx = await p.transacaoBancaria.findFirst({ where: { empresaId: seed.empresa.id, tipo: 'credito' } });
+    expect(tx!.status).toBe('conciliada');
+    expect(tx!.vinculoTipo).toBe('receita');
+    expect(tx!.vinculoId).toBeTruthy();
+
+    // reversível pelo /desfazer que já existia
+    await app.inject({ method: 'POST', url: `/financeiro/conciliacao/transacoes/${tx!.id}/desfazer`, headers: Hh });
+    expect((await p.transacaoBancaria.findUnique({ where: { id: tx!.id } }))!.status).toBe('pendente');
+  });
+
+  it('AUTO: 2 receitas idênticas → 0 conciliadas, 1 ambígua (impede falso positivo financeiro)', async () => {
+    const seed = await seedSimples();
+    const p = getPrisma();
+    const app = await getApp();
+    const tk = await login(seed.admin.email, seed.admin.senha);
+    const Hh = { authorization: `Bearer ${tk}` };
+    // duas receitas de 100,00 no mesmo dia: o sistema NÃO pode escolher sozinho
+    await p.receita.create({ data: { empresaId: seed.empresa.id, descricao: 'Cliente A', categoria: 'Vendas', data: new Date('2026-06-10'), valor: 100, status: 'Recebida', dataRecebimento: new Date('2026-06-10') } });
+    await p.receita.create({ data: { empresaId: seed.empresa.id, descricao: 'Cliente B', categoria: 'Vendas', data: new Date('2026-06-10'), valor: 100, status: 'Recebida', dataRecebimento: new Date('2026-06-10') } });
+    await importarOFX(app, tk, seed.empresa.id, ofxPix());
+
+    const prev = (await app.inject({ method: 'POST', url: '/financeiro/conciliacao/auto/preview', headers: Hh, payload: { empresaId: seed.empresa.id } })).json();
+    expect(prev).toMatchObject({ conciliaveis: 0, ambiguas: 1 });
+
+    const exec = (await app.inject({ method: 'POST', url: '/financeiro/conciliacao/auto', headers: Hh, payload: { empresaId: seed.empresa.id } })).json();
+    expect(exec).toMatchObject({ conciliadas: 0, ambiguas: 1 });
+    expect(await p.transacaoBancaria.count({ where: { empresaId: seed.empresa.id, status: 'conciliada' } })).toBe(0);
+  });
 });
