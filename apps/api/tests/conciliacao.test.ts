@@ -172,9 +172,9 @@ ${extraTxn}</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`;
     expect(prev).toMatchObject({ conciliaveis: 1, ambiguas: 0, semMatch: 0 });
     expect(await p.transacaoBancaria.count({ where: { empresaId: seed.empresa.id, status: 'conciliada' } })).toBe(0);
 
-    // executa: concilia o caso inequívoco
+    // executa: concilia o caso inequívoco (previstas == executadas, nada ignorado)
     const exec = (await app.inject({ method: 'POST', url: '/financeiro/conciliacao/auto', headers: Hh, payload: { empresaId: seed.empresa.id } })).json();
-    expect(exec).toMatchObject({ conciliadas: 1, ambiguas: 0, semMatch: 0 });
+    expect(exec).toMatchObject({ previstas: 1, executadas: 1, ignoradas: 0, ambiguas: 0, semMatch: 0 });
     const tx = await p.transacaoBancaria.findFirst({ where: { empresaId: seed.empresa.id, tipo: 'credito' } });
     expect(tx!.status).toBe('conciliada');
     expect(tx!.vinculoTipo).toBe('receita');
@@ -200,7 +200,7 @@ ${extraTxn}</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`;
     expect(prev).toMatchObject({ conciliaveis: 0, ambiguas: 1 });
 
     const exec = (await app.inject({ method: 'POST', url: '/financeiro/conciliacao/auto', headers: Hh, payload: { empresaId: seed.empresa.id } })).json();
-    expect(exec).toMatchObject({ conciliadas: 0, ambiguas: 1 });
+    expect(exec).toMatchObject({ previstas: 0, executadas: 0, ambiguas: 1 });
     expect(await p.transacaoBancaria.count({ where: { empresaId: seed.empresa.id, status: 'conciliada' } })).toBe(0);
   });
 });

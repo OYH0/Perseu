@@ -382,7 +382,8 @@ const conciliacaoRoutes: FastifyPluginAsync = async (app) => {
     const { pendentes, candidatos } = await coletarPendentesECandidatos(empresaId);
     const plano = planejarConciliacaoAutomatica(pendentes, candidatos);
 
-    let conciliadas = 0;
+    const previstas = plano.conciliaveis;
+    let executadas = 0;
     for (const item of plano.itens) {
       if (item.resultado !== 'conciliavel' || !item.vinculo) continue;
       // updateMany com guarda de status: só age se ainda pendente (idempotente, anti-corrida).
@@ -390,12 +391,13 @@ const conciliacaoRoutes: FastifyPluginAsync = async (app) => {
         where: { id: item.transacaoId, empresaId, status: 'pendente' },
         data: { status: 'conciliada', vinculoTipo: item.vinculo.tipo, vinculoId: item.vinculo.id, conciliadoPorId: user.sub, conciliadoEm: new Date() },
       });
-      conciliadas += res.count;
+      executadas += res.count;
     }
-    if (conciliadas > 0) {
-      await registrarAuditoria({ req: request, acao: 'update', modulo: 'conciliacao', entidadeId: empresaId, empresaId, descricao: `Auto-conciliou ${conciliadas} transação(ões) bancária(s)` });
+    if (executadas > 0) {
+      await registrarAuditoria({ req: request, acao: 'update', modulo: 'conciliacao', entidadeId: empresaId, empresaId, descricao: `Auto-conciliou ${executadas} transação(ões) bancária(s)` });
     }
-    return reply.send({ conciliadas, ambiguas: plano.ambiguas, semMatch: plano.semMatch });
+    // previstas − executadas = ignoradas por concorrência (outro usuário conciliou no meio).
+    return reply.send({ previstas, executadas, ignoradas: previstas - executadas, ambiguas: plano.ambiguas, semMatch: plano.semMatch });
   });
 };
 

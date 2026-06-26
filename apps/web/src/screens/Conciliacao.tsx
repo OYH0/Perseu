@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, Card, KPI, PageHeader, Select } from '../ui/primitives';
 import { Icons } from '../ui/icons';
@@ -10,6 +10,9 @@ interface ContaBancaria { id: string; nome: string; banco?: string | null }
 interface Sugestao { vinculoTipo: string; vinculoId: string; label: string; descricao: string; valor: number; data: string; score: number; valorExato: boolean; diffDias: number }
 interface Transacao { id: string; data: string; valor: number; tipo: 'credito' | 'debito'; descricao: string; documento?: string | null; status: string; sugestoes: Sugestao[] }
 interface ListaResp { transacoes: Transacao[]; resumo: { total: number; pendentes: number; conciliadas: number; ignoradas: number } }
+interface AutoResumo { conciliaveis: number; ambiguas: number; semMatch: number }
+interface AutoExec { previstas: number; executadas: number; ignoradas: number; ambiguas: number; semMatch: number }
+type AutoPreview = AutoResumo & { geradoEm: number };
 
 const STATUS_OPC = ['pendente', 'conciliada', 'ignorada', 'todas'];
 
@@ -47,6 +50,29 @@ export function Conciliacao() {
       (await api.post(`/financeiro/conciliacao/transacoes/${id}/${acao}`, body ?? {})).data,
     onSuccess: () => invalidar(),
     onError: (e: { response?: { data?: { error?: string } } }) => setFeedback({ tone: 'danger', texto: e.response?.data?.error ?? 'Falha na operação' }),
+  });
+
+  // Auto-conciliação: preview (dry-run) abre o modal; executar grava só os inequívocos.
+  const [autoPreview, setAutoPreview] = useState<AutoPreview | null>(null);
+  const previewMut = useMutation({
+    mutationFn: async () => (await api.post<AutoResumo>('/financeiro/conciliacao/auto/preview', { empresaId })).data,
+    onSuccess: (d) => setAutoPreview({ ...d, geradoEm: Date.now() }),
+    onError: (e: { response?: { data?: { error?: string } } }) => setFeedback({ tone: 'danger', texto: e.response?.data?.error ?? 'Falha ao gerar prévia' }),
+  });
+  const execMut = useMutation({
+    mutationFn: async () => (await api.post<AutoExec>('/financeiro/conciliacao/auto', { empresaId })).data,
+    onSuccess: (d) => {
+      setAutoPreview(null);
+      invalidar();
+      const divergiu = d.ignoradas > 0;
+      setFeedback({
+        tone: divergiu ? 'danger' : 'success',
+        texto: divergiu
+          ? `${d.executadas} de ${d.previstas} conciliadas — ${d.ignoradas} mudaram de estado durante a execução. Revise as restantes.`
+          : `${d.executadas} transação(ões) conciliada(s) · ${d.ambiguas} ambígua(s) · ${d.semMatch} sem correspondência.`,
+      });
+    },
+    onError: (e: { response?: { data?: { error?: string } } }) => setFeedback({ tone: 'danger', texto: e.response?.data?.error ?? 'Falha ao executar' }),
   });
 
   const resumo = listaQ.data?.resumo;
@@ -87,6 +113,15 @@ export function Conciliacao() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: '1px solid var(--bd-1)' }}>
           <span style={{ fontSize: 13, fontWeight: 600 }}>Transações</span>
           <div style={{ flex: 1 }} />
+          {podeEditar && (
+            <Button
+              icon={<Icons.activity size={13} />}
+              onClick={() => previewMut.mutate()}
+              disabled={previewMut.isPending || !(resumo && resumo.pendentes > 0)}
+            >
+              {previewMut.isPending ? 'Analisando…' : 'Conciliar automaticamente'}
+            </Button>
+          )}
           <Select value={status} options={STATUS_OPC} onChange={setStatus} />
         </div>
 
@@ -115,6 +150,62 @@ export function Conciliacao() {
           </table>
         )}
       </Card>
+
+      {autoPreview && (
+        <AutoConciliarModal
+          preview={autoPreview}
+          executando={execMut.isPending}
+          onCancel={() => setAutoPreview(null)}
+          onExecutar={() => execMut.mutate()}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Modal de confirmação da auto-conciliação. Mostra a prévia (== execução) e o tempo decorrido. */
+function AutoConciliarModal({ preview, executando, onCancel, onExecutar }: {
+  preview: AutoPreview; executando: boolean; onCancel: () => void; onExecutar: () => void;
+}) {
+  const [segundos, setSegundos] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setSegundos(Math.round((Date.now() - preview.geradoEm) / 1000)), 1000);
+    return () => clearInterval(t);
+  }, [preview.geradoEm]);
+
+  const linha = (n: number, label: string, cor: string) => (
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', padding: '6px 0' }}>
+      <span style={{ fontSize: 12.5, color: 'var(--fg-1)' }}>{label}</span>
+      <span className="mono tabular" style={{ fontSize: 18, fontWeight: 700, color: cor }}>{n}</span>
+    </div>
+  );
+
+  return (
+    <div onClick={onCancel} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: 'var(--bg-1)', border: '1px solid var(--bd-1)', borderRadius: 10, width: 420, maxWidth: '92vw', padding: 22 }}>
+        <h3 style={{ margin: '0 0 4px', fontSize: 15, fontWeight: 700 }}>Conciliação automática</h3>
+        <p style={{ margin: '0 0 14px', fontSize: 11.5, color: 'var(--fg-3)' }}>
+          Prévia gerada há {segundos}s · {preview.conciliaveis} {preview.conciliaveis === 1 ? 'operação será conciliada' : 'operações serão conciliadas'}
+        </p>
+
+        <div style={{ borderTop: '1px solid var(--bd-1)', borderBottom: '1px solid var(--bd-1)', padding: '6px 0', margin: '0 0 14px' }}>
+          {linha(preview.conciliaveis, 'Conciliáveis (correspondência única e segura)', 'var(--success)')}
+          {linha(preview.ambiguas, 'Ambíguas (mais de um lançamento possível)', 'var(--warning)')}
+          {linha(preview.semMatch, 'Sem correspondência', 'var(--fg-2)')}
+        </div>
+
+        <p style={{ margin: '0 0 16px', fontSize: 11.5, color: 'var(--fg-3)', lineHeight: 1.5 }}>
+          Somente transações com correspondência <strong>única e segura</strong> serão conciliadas automaticamente.
+          Ambíguas e sem correspondência permanecem para análise manual.
+        </p>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <Button variant="ghost" onClick={onCancel} disabled={executando}>Cancelar</Button>
+          <Button variant="primary" onClick={onExecutar} disabled={executando || preview.conciliaveis === 0}>
+            {executando ? 'Executando…' : `Executar (${preview.conciliaveis})`}
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }
