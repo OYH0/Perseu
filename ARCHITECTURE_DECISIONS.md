@@ -655,8 +655,10 @@ Política de frete (decisão de negócio — ver abaixo; bloqueia código)
   [ ] Implementar rateio somente após a resposta.
 
 Depois disso
-  [ ] Revisão final da cascata Compras → Estoque → Financeiro
-  [ ] Teste ponta a ponta com nota real
+  [x] Revisão final da cascata Compras → Estoque → Financeiro
+      → E2E sintético cobre happy path + idempotência + rastreabilidade
+        (apps/api/tests/compras-e2e.test.ts). Commit 96f6349.
+  [ ] Teste ponta a ponta com nota REAL (depende do XML parcelado real)
   [ ] Homologação operacional
 ```
 
