@@ -638,12 +638,26 @@ de **evidência real** e seguem abertas — ver backlog P0.1.
 **Backlog aberto:**
 
 ```text
-P0.1 — Capturar 1 XML parcelado REAL (2x ou 30/60/90) e congelar como fixture.
-  Validar contra o emissor real:  ✓ dVenc  ✓ nDup  ✓ vDup  ✓ Σdup == vNF  ✓ estrutura <cobr>
-  Objetivo: confirmar datas de vencimento, estrutura de duplicatas e variações de
-  emissores (TOTVS, Winthor, Sankhya, SAP, Omie, Bling…) — hoje só temos fixtures
-  sintéticos + reconciliação automática, não a leitura de uma nota parcelada real.
-  Estado: "protegida por validação automática + aguardando evidência real".
+Encerramento do módulo XML
+  [ ] Conseguir 1 NF-e parcelada real (2 parcelas)
+  [ ] Conseguir 1 NF-e parcelada real (3 parcelas — 30/60/90)
+  [ ] Anonimizar e congelar como fixture permanente
+  [ ] Rodar regressão completa do parser
+  Validar no emissor real:  ✓ dVenc  ✓ nDup  ✓ vDup  ✓ Σdup == vNF  ✓ estrutura <cobr>
+  Variações de emissor a confirmar: TOTVS, Winthor, Sankhya, SAP, Omie, Bling.
+  Hoje: fixtures sintéticos + reconciliação automática (Σdup×vNF) — falta a leitura
+  de uma nota parcelada REAL. Estado: "protegida por validação automática + aguardando evidência real".
+
+Política de frete (decisão de negócio — ver abaixo; bloqueia código)
+  [ ] Frete entra no CMV (custo) ou despesa operacional separada?
+  [ ] Rateio por valor (vProd) ou por peso/quantidade?
+  [ ] Fornecedores enviam CIF (frete embutido) ou FOB (destacado)?
+  [ ] Implementar rateio somente após a resposta.
+
+Depois disso
+  [ ] Revisão final da cascata Compras → Estoque → Financeiro
+  [ ] Teste ponta a ponta com nota real
+  [ ] Homologação operacional
 ```
 
 **Decisão de negócio ABERTA (bloqueia código de rateio).** Frete (`vFrete`) e outras
