@@ -35,6 +35,7 @@ import { Compras } from './screens/Compras';
 import { PainelMaster } from './screens/PainelMaster';
 import { PlataformaShell } from './screens/plataforma/Shell';
 import { Login } from './screens/Login';
+import { AceitarConvite } from './screens/AceitarConvite';
 
 type Theme = 'dark' | 'light';
 
@@ -43,6 +44,7 @@ export function App() {
     <AuthProvider>
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/aceitar-convite" element={<AceitarConvite />} />
         <Route path="/*" element={<Protected />} />
       </Routes>
     </AuthProvider>

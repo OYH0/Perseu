@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, Card, Input } from '../ui/primitives';
 import { Icons } from '../ui/icons';
 import { useAuth } from '../auth/AuthContext';
@@ -7,6 +7,9 @@ import { api } from '../lib/api';
 
 export function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
+  // Mensagem de sucesso vinda de outro fluxo (ex.: aceitar convite → /login).
+  const mensagem = (location.state as { mensagem?: string } | null)?.mensagem ?? null;
   const { signIn } = useAuth();
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
@@ -94,6 +97,12 @@ export function Login() {
             <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>Grupo Camerino — CRM</div>
           </div>
         </div>
+
+        {mensagem && (
+          <div style={{ fontSize: 12.5, color: 'var(--success)', background: 'var(--success-soft)', padding: '10px 12px', borderRadius: 6, marginBottom: 12 }}>
+            {mensagem}
+          </div>
+        )}
 
         <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <Label>E-mail</Label>
