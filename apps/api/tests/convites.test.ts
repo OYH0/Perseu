@@ -98,4 +98,29 @@ describe('Convites — aceitação ponta a ponta', () => {
     const r = await app.inject({ method: 'GET', url: '/convites/info/inexistente-aaaaaaaaaaaa' });
     expect(r.statusCode).toBe(404);
   });
+
+  it('E-MAIL JÁ EXISTENTE: aceite cria só o vínculo (não duplica usuário nem troca a senha)', async () => {
+    const seed = await seedSimples();
+    const p = getPrisma();
+    const masterTk = await login(seed.master.email, seed.master.senha); // master cobre A e B
+    const app = await getApp();
+
+    // convida o admin existente (que já tem empresa A) para a empresa B
+    const r = await criarConvite(seed.empresaB.id, masterTk, seed.admin.email);
+    expect(r.statusCode).toBe(201);
+    const token = await tokenDe(seed.admin.email);
+
+    const aceite = await app.inject({ method: 'POST', url: '/convites/aceitar', payload: { token, nome: 'Ignorado', senha: SENHA } });
+    expect(aceite.statusCode).toBe(200);
+
+    // continua sendo UM usuário; ganhou o vínculo da empresa B com o papel do convite
+    expect(await p.usuario.count({ where: { email: seed.admin.email } })).toBe(1);
+    const admin = await p.usuario.findUnique({ where: { email: seed.admin.email }, include: { empresas: true } });
+    expect(admin!.empresas).toHaveLength(2);
+    expect(admin!.empresas.some((e) => e.empresaId === seed.empresaB.id && e.papel === 'staff')).toBe(true);
+
+    // a senha original NÃO foi sobrescrita pela senha digitada no aceite
+    await expect(login(seed.admin.email, seed.admin.senha)).resolves.toBeTruthy();
+    await expect(login(seed.admin.email, SENHA)).rejects.toThrow();
+  });
 });

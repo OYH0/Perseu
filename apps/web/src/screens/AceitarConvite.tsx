@@ -29,6 +29,16 @@ export function AceitarConvite() {
   const [erroForm, setErroForm] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
+  // Espelha validarSenhaForte (packages/shared/business/senha.ts) — feedback ANTES do submit.
+  const regras = [
+    { ok: senha.length >= 8, label: '8+ caracteres' },
+    { ok: /[A-Z]/.test(senha), label: '1 maiúscula' },
+    { ok: /\d/.test(senha), label: '1 número' },
+    { ok: /[!@#$%^&*()+=\[\]{};:,.<>?/|~`'"\\\-]/.test(senha), label: '1 caractere especial' },
+  ];
+  const senhaForte = regras.every((r) => r.ok);
+  const podeEnviar = !!nome.trim() && senhaForte && senha === confirmar;
+
   useEffect(() => {
     if (!token) { setFase('invalido'); setErroPagina('Convite inválido — link sem token.'); return; }
     let vivo = true;
@@ -104,16 +114,30 @@ export function AceitarConvite() {
             <Input type="text" placeholder="Nome completo" value={nome} onChange={(e) => setNome(e.target.value)} required maxLength={120} style={{ width: '100%' }} />
 
             <Label>Senha</Label>
-            <Input type="password" placeholder="mín. 8 — maiúscula, número e símbolo" value={senha} onChange={(e) => setSenha(e.target.value)} required minLength={8} style={{ width: '100%' }} />
+            <Input type="password" placeholder="crie uma senha" value={senha} onChange={(e) => setSenha(e.target.value)} required minLength={8} style={{ width: '100%' }} />
+
+            {senha.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 12px', fontSize: 11, marginTop: -2 }}>
+                {regras.map((r) => (
+                  <span key={r.label} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: r.ok ? 'var(--success)' : 'var(--fg-3)' }}>
+                    <span aria-hidden style={{ width: 12, display: 'inline-flex' }}>{r.ok ? <Icons.check size={12} /> : '○'}</span>
+                    {r.label}
+                  </span>
+                ))}
+              </div>
+            )}
 
             <Label>Confirmar senha</Label>
             <Input type="password" placeholder="repita a senha" value={confirmar} onChange={(e) => setConfirmar(e.target.value)} required style={{ width: '100%' }} />
+            {confirmar.length > 0 && senha !== confirmar && (
+              <span style={{ fontSize: 11, color: 'var(--danger)' }}>As senhas não conferem.</span>
+            )}
 
             {erroForm && (
               <div style={{ fontSize: 12, color: 'var(--danger)', background: 'var(--danger-soft)', padding: '8px 10px', borderRadius: 6 }}>{erroForm}</div>
             )}
 
-            <Button type="submit" variant="primary" size="lg" disabled={enviando} style={{ marginTop: 6 }}>
+            <Button type="submit" variant="primary" size="lg" disabled={enviando || !podeEnviar} style={{ marginTop: 6 }}>
               {enviando ? 'Criando conta…' : 'Aceitar e criar conta'}
             </Button>
           </form>
