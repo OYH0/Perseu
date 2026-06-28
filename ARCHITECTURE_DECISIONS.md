@@ -705,3 +705,42 @@ KPIs fica fácil de plugar (o helper já entrega o anterior).
 relatorios routes), `packages/shared/.../validators/despesa.ts` (inicio/fim),
 `apps/web/src/periodo/PeriodoContext.tsx`, `apps/web/src/ui/PeriodFilter.tsx`, telas
 Dashboard/Despesas/Receitas/Relatorios. Testes: `apps/api/tests/periodo.test.ts`.
+
+---
+
+## ADR-018 — Off-boarding e revogação imediata de acesso (RBAC-02)
+
+**Status:** Aceito e implementado. Estende o [ADR-011](#adr-011--matriz-de-permissões-e-papéis-rbac).
+
+**Contexto.** O access token é **stateless** (JWT, TTL 8h) e carrega `empresaIds`/
+`permissoes` assados no login. Logo, remover o vínculo `UsuarioEmpresa` no banco **não**
+derrubava o token vigente — "remover usuário" ≠ "remover acesso" por até 8h.
+
+**Decisão (off-boarding).** `DELETE /admin/usuarios/:id/empresas/:empresaId` remove o
+**vínculo** (não o usuário — preserva conta e autoria histórica; ADR-007). Guardas:
+não remover o **último master** da empresa (`ULTIMO_MASTER`, inclui auto-remoção); só
+master remove master; cancela convites pendentes do e-mail+empresa; auditoria
+obrigatória com motivo opcional; `deleteMany` torna a operação idempotente sob
+concorrência.
+
+**Decisão (revogação imediata, POR EMPRESA).** Marca-se no Redis, por **(usuário,
+empresa)**, o instante da revogação (`auth:revogado:<user>:<empresa>`, TTL 8h). O
+`authenticate` faz um `mget` das empresas do token e **live-filtra** de
+`request.user.empresaIds`/`permissoes` aquelas revogadas após o `iat` — a enforcement a
+jusante (escopoEmpresa/requireModulo) passa a negar só aquela empresa. **Granularidade
+por empresa** (não por usuário): sair da empresa A não derruba o acesso a B nem força
+re-login. O `/auth/refresh` já reconstrói os claims do banco, então um refresh também
+não re-concede a empresa removida.
+
+**Custo operacional (consciente).** A revogação imediata adiciona **1 `mget` Redis por
+request autenticado**. Hoje é irrelevante, mas cresce com polling/abas/usuários — passa
+a existir em TODA rota autenticada. **Fail-open**: se o Redis cair, não filtra nem
+tranca (a janela máxima volta ao TTL do token). Caminho de evolução, se o custo pesar:
+cache em memória com TTL curto (revalida no Redis a cada N s) — troca GETs por uma
+janela de até N s na propagação da revogação. Não feito por antecipação.
+
+**Onde no código.** `apps/api/src/lib/revogacao.ts`, `apps/api/src/plugins/jwt.ts`
+(authenticate), `apps/api/src/modules/admin/admin.routes.ts` (DELETE vínculo),
+`apps/web/src/screens/Configuracoes.tsx` (botão "Remover acesso"). Testes:
+`apps/api/tests/rbac-offboarding.test.ts` (7 casos, incl. acesso cirúrgico multiempresa
+e concorrência).

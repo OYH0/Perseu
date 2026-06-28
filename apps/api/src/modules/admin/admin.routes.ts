@@ -4,7 +4,7 @@ import { prisma } from '../../db/prisma.js';
 import { type JwtPayload, requirePlataforma } from '../../middleware/auth.js';
 import { provisionarGrupo, listarGrupos, SETORES, ProvisioningError } from './provisioning.service.js';
 import { registrarAuditoria } from '../audit/audit.service.js';
-import { revogarAcessoUsuario } from '../../lib/revogacao.js';
+import { revogarAcessoEmpresa } from '../../lib/revogacao.js';
 import { publicarProdutoUpsert, publicarClienteUpsert, publicarEmpresaUpsert, publicarOperadorUpsert, produtoDeItem, clienteUpsertDe, empresaUpsertDe } from '../../eventos/publisher.js';
 
 // "Último deploy" do CRM = boot do processo (até existir pipeline de deploy real).
@@ -357,11 +357,13 @@ const adminRoutes: FastifyPluginAsync = async (app) => {
     }
 
     // Decisão #3: remove o VÍNCULO, preserva o usuário (pode estar em outras empresas).
-    await prisma.usuarioEmpresa.delete({ where: { usuarioId_empresaId: { usuarioId: id, empresaId } } });
+    // deleteMany (não delete): idempotente sob concorrência — dois admins removendo o
+    // mesmo vínculo não geram erro (o 2º apenas conta 0).
+    await prisma.usuarioEmpresa.deleteMany({ where: { usuarioId: id, empresaId } });
     // Guarda 2: cancela convites pendentes do usuário para esta empresa (evita retorno involuntário).
     const convitesCancelados = await prisma.conviteUsuario.deleteMany({ where: { email: alvo.email, empresaId, usadoEm: null } });
-    // Decisão #2: revogação IMEDIATA do acesso (derruba o access token vigente, 8h).
-    await revogarAcessoUsuario(id);
+    // Decisão #2: revogação IMEDIATA e POR EMPRESA (não afeta as outras empresas do usuário).
+    await revogarAcessoEmpresa(id, empresaId);
     // Decisão #4 / Guarda 3: auditoria preservada — a autoria histórica não é apagada, só o acesso some.
     await registrarAuditoria({
       req: request, acao: 'delete', modulo: 'usuario', entidadeId: id, empresaId,

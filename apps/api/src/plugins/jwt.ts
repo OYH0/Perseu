@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from 'fastify';
 import fp from 'fastify-plugin';
 import fastifyJwt from '@fastify/jwt';
-import { tokenRevogado } from '../lib/revogacao.js';
+import { empresasRevogadas } from '../lib/revogacao.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -26,10 +26,16 @@ const jwtPlugin: FastifyPluginAsync = async (app) => {
     } catch {
       return reply.code(401).send({ error: 'Sessão expirada ou inválida' });
     }
-    // RBAC-02: revogação imediata — token emitido antes de um offboarding é rejeitado.
-    const u = request.user as { sub: string; iat?: number };
-    if (await tokenRevogado(u.sub, u.iat)) {
-      return reply.code(401).send({ error: 'Sessão revogada. Faça login novamente.', code: 'sessao_revogada' });
+    // RBAC-02: revogação imediata POR EMPRESA — remove do token, só para este request,
+    // as empresas das quais o usuário foi desvinculado após a emissão. Cirúrgico: sair
+    // de A não derruba o acesso a B. A enforcement a jusante lê este `empresaIds` filtrado.
+    const u = request.user as { sub: string; iat?: number; empresaIds?: string[]; permissoes?: Record<string, unknown> };
+    if (u.empresaIds && u.empresaIds.length > 0) {
+      const revogadas = await empresasRevogadas(u.sub, u.empresaIds, u.iat);
+      if (revogadas.size > 0) {
+        u.empresaIds = u.empresaIds.filter((e) => !revogadas.has(e));
+        if (u.permissoes) for (const e of revogadas) delete u.permissoes[e];
+      }
     }
   });
 };

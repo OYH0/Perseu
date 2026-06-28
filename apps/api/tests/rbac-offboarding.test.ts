@@ -45,23 +45,36 @@ describe('RBAC-02 — Off-boarding de usuário', () => {
     expect(await p.usuarioEmpresa.findUnique({ where: { usuarioId_empresaId: { usuarioId: seed.master.id, empresaId: seed.empresa.id } } })).not.toBeNull();
   });
 
-  it('ACESSO IMEDIATO: token do removido passa a 401 (sessao_revogada) logo após a remoção', async () => {
+  it('ACESSO CIRÚRGICO (multiempresa): removido de A perde A na hora e MANTÉM B, sem re-login', async () => {
     const seed = await seedSimples();
+    const p = getPrisma();
     const app = await getApp();
-    const staffTk = await login(seed.staff.email, seed.staff.senha);
+    // admin já está em A; dá financeiro em A e vincula também à B (mesmo token cobre A e B)
+    await p.usuarioEmpresa.updateMany({ where: { usuarioId: seed.admin.id, empresaId: seed.empresa.id }, data: { permissoes: [{ modulo: 'financeiro', acoes: ['visualizar'] }] } });
+    await p.usuarioEmpresa.create({ data: { usuarioId: seed.admin.id, empresaId: seed.empresaB.id, papel: 'admin', permissoes: [{ modulo: 'financeiro', acoes: ['visualizar'] }] } });
+
+    const adminTk = await login(seed.admin.email, seed.admin.senha); // token com A e B assados
     const masterTk = await login(seed.master.email, seed.master.senha);
+    const desp = (emp: string, tk: string) => app.inject({ method: 'GET', url: `/despesas?empresaId=${emp}`, headers: H(tk) });
 
-    // antes: o token do staff é aceito pelo authenticate (RBAC bloqueia /admin/usuarios com 403, mas autenticou)
-    const antes = await app.inject({ method: 'GET', url: '/admin/usuarios', headers: H(staffTk) });
-    expect(antes.statusCode).toBe(403);
+    // antes: acessa A e B
+    expect((await desp(seed.empresa.id, adminTk)).statusCode).toBe(200);
+    expect((await desp(seed.empresaB.id, adminTk)).statusCode).toBe(200);
 
-    // remove o staff
-    expect((await del(masterTk, seed.staff.id, seed.empresa.id)).statusCode).toBe(200);
+    // remove o admin SÓ da empresa A
+    expect((await del(masterTk, seed.admin.id, seed.empresa.id)).statusCode).toBe(200);
 
-    // depois: o MESMO token agora é rejeitado já no authenticate → 401
-    const depois = await app.inject({ method: 'GET', url: '/admin/usuarios', headers: H(staffTk) });
-    expect(depois.statusCode).toBe(401);
-    expect(depois.json().code).toBe('sessao_revogada');
+    // depois, com o MESMO token: A cai na hora (403), B continua (200) — revogação cirúrgica
+    expect((await desp(seed.empresa.id, adminTk)).statusCode).toBe(403);
+    expect((await desp(seed.empresaB.id, adminTk)).statusCode).toBe(200);
+  });
+
+  it('CONCORRÊNCIA: remover o mesmo vínculo duas vezes não quebra (2ª → 404, sem 500)', async () => {
+    const seed = await seedSimples();
+    const tk = await login(seed.master.email, seed.master.senha);
+    expect((await del(tk, seed.staff.id, seed.empresa.id)).statusCode).toBe(200);
+    const segunda = await del(tk, seed.staff.id, seed.empresa.id);
+    expect(segunda.statusCode).toBe(404); // vínculo já não existe; nada de 500
   });
 
   it('AUDITORIA: a remoção registra trilha (decisão #4 / guarda 3)', async () => {
