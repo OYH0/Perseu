@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from 'fastify';
 import fp from 'fastify-plugin';
 import fastifyJwt from '@fastify/jwt';
+import { tokenRevogado } from '../lib/revogacao.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -23,7 +24,12 @@ const jwtPlugin: FastifyPluginAsync = async (app) => {
     try {
       await request.jwtVerify();
     } catch {
-      reply.code(401).send({ error: 'Sessão expirada ou inválida' });
+      return reply.code(401).send({ error: 'Sessão expirada ou inválida' });
+    }
+    // RBAC-02: revogação imediata — token emitido antes de um offboarding é rejeitado.
+    const u = request.user as { sub: string; iat?: number };
+    if (await tokenRevogado(u.sub, u.iat)) {
+      return reply.code(401).send({ error: 'Sessão revogada. Faça login novamente.', code: 'sessao_revogada' });
     }
   });
 };

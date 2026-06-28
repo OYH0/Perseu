@@ -356,6 +356,19 @@ function SecaoUsuarios() {
     onError: (e) => setFeedback({ tipo: 'erro', msg: (e as { response?: { data?: { error?: string } } }).response?.data?.error ?? 'Erro ao salvar' }),
   });
 
+  // Off-boarding (RBAC-02): remove o vínculo desta empresa; o acesso cai na hora.
+  const remover = useMutation({
+    mutationFn: async (motivo?: string) => (await api.delete(`/admin/usuarios/${selUser}/empresas/${selEmp}`, { data: motivo ? { motivo } : {} })).data,
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin', 'usuarios'] }); setSelUser(''); setSelEmp(''); setFeedback({ tipo: 'sucesso', msg: 'Acesso removido — o usuário perde o acesso imediatamente.' }); },
+    onError: (e) => setFeedback({ tipo: 'erro', msg: (e as { response?: { data?: { error?: string } } }).response?.data?.error ?? 'Erro ao remover acesso' }),
+  });
+  function confirmarRemocao() {
+    if (!userObj || !vinculo) return;
+    if (!window.confirm(`Remover ${userObj.nome} de ${vinculo.nome}?\nO acesso é revogado imediatamente.`)) return;
+    const motivo = window.prompt('Motivo (opcional):')?.trim();
+    remover.mutate(motivo || undefined);
+  }
+
   return (
     <>
       <Card padding={0}>
@@ -423,6 +436,7 @@ function SecaoUsuarios() {
           {userObj && vinculo && !ehMasterVinculo && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <Button variant="primary" onClick={() => salvar.mutate()} disabled={salvar.isPending}>{salvar.isPending ? 'Salvando…' : 'Salvar permissões'}</Button>
+              <Button variant="ghost" onClick={confirmarRemocao} disabled={remover.isPending} style={{ color: 'var(--danger)' }}>{remover.isPending ? 'Removendo…' : 'Remover acesso'}</Button>
               {feedback && <FeedbackPill {...feedback} />}
               <span style={{ fontSize: 11, color: 'var(--fg-3)', marginLeft: 'auto' }}>Marcar criar/editar/excluir inclui “ver” automaticamente.</span>
             </div>

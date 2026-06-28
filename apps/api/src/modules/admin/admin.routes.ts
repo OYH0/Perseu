@@ -4,6 +4,7 @@ import { prisma } from '../../db/prisma.js';
 import { type JwtPayload, requirePlataforma } from '../../middleware/auth.js';
 import { provisionarGrupo, listarGrupos, SETORES, ProvisioningError } from './provisioning.service.js';
 import { registrarAuditoria } from '../audit/audit.service.js';
+import { revogarAcessoUsuario } from '../../lib/revogacao.js';
 import { publicarProdutoUpsert, publicarClienteUpsert, publicarEmpresaUpsert, publicarOperadorUpsert, produtoDeItem, clienteUpsertDe, empresaUpsertDe } from '../../eventos/publisher.js';
 
 // "Último deploy" do CRM = boot do processo (até existir pipeline de deploy real).
@@ -322,6 +323,52 @@ const adminRoutes: FastifyPluginAsync = async (app) => {
       descricao: `Atualizou permissões de acesso (${empresaId.slice(0, 8)})`, antes: ue.permissoes, depois: { permissoes },
     });
     return reply.send({ ok: true, permissoes: updated.permissoes });
+  });
+
+  // DELETE /admin/usuarios/:id/empresas/:empresaId — off-boarding (RBAC-02):
+  // remove o VÍNCULO com a empresa (não o usuário). Bloqueia o último master, revoga
+  // o acesso na hora, cancela convites pendentes e registra auditoria. Admin/master.
+  app.delete('/usuarios/:id/empresas/:empresaId', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const user = request.user as JwtPayload;
+    if (user.papel === 'staff') return reply.code(403).send({ error: 'Acesso não autorizado' });
+    const { id, empresaId } = request.params as { id: string; empresaId: string };
+    const { motivo } = (request.body ?? {}) as { motivo?: string };
+
+    if (user.papel !== 'master' && !user.empresaIds.includes(empresaId)) {
+      return reply.code(403).send({ error: 'Empresa fora do seu escopo' });
+    }
+
+    const alvo = await prisma.usuario.findUnique({ where: { id }, select: { id: true, nome: true, email: true } });
+    if (!alvo) return reply.code(404).send({ error: 'Usuário não encontrado' });
+    const ue = await prisma.usuarioEmpresa.findUnique({ where: { usuarioId_empresaId: { usuarioId: id, empresaId } } });
+    if (!ue) return reply.code(404).send({ error: 'Vínculo usuário-empresa não encontrado' });
+
+    // Anti-escalada: só master remove outro master.
+    if (ue.papel === 'master' && user.papel !== 'master') {
+      return reply.code(403).send({ error: 'Apenas Master pode remover outro Master.' });
+    }
+    // Decisão #1 + Guarda 1: não deixar a empresa órfã — bloqueia remover o ÚLTIMO
+    // master (vale também para auto-remoção). Promova outro a Master antes.
+    if (ue.papel === 'master') {
+      const masters = await prisma.usuarioEmpresa.count({ where: { empresaId, papel: 'master' } });
+      if (masters <= 1) {
+        return reply.code(403).send({ error: 'Não é possível remover o último Master da empresa. Promova outro usuário a Master antes.', code: 'ULTIMO_MASTER' });
+      }
+    }
+
+    // Decisão #3: remove o VÍNCULO, preserva o usuário (pode estar em outras empresas).
+    await prisma.usuarioEmpresa.delete({ where: { usuarioId_empresaId: { usuarioId: id, empresaId } } });
+    // Guarda 2: cancela convites pendentes do usuário para esta empresa (evita retorno involuntário).
+    const convitesCancelados = await prisma.conviteUsuario.deleteMany({ where: { email: alvo.email, empresaId, usadoEm: null } });
+    // Decisão #2: revogação IMEDIATA do acesso (derruba o access token vigente, 8h).
+    await revogarAcessoUsuario(id);
+    // Decisão #4 / Guarda 3: auditoria preservada — a autoria histórica não é apagada, só o acesso some.
+    await registrarAuditoria({
+      req: request, acao: 'delete', modulo: 'usuario', entidadeId: id, empresaId,
+      descricao: `Removeu ${alvo.nome} (${alvo.email}) da empresa${motivo ? ` — motivo: ${motivo}` : ''}`,
+      antes: { papel: ue.papel, permissoes: ue.permissoes },
+    });
+    return reply.send({ ok: true, convitesCancelados: convitesCancelados.count });
   });
 
   // GET /admin/estrutura — estrutura do grupo (empresas, unidades, módulos, totais)
