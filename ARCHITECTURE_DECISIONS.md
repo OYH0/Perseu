@@ -739,6 +739,16 @@ tranca (a janela máxima volta ao TTL do token). Caminho de evolução, se o cus
 cache em memória com TTL curto (revalida no Redis a cada N s) — troca GETs por uma
 janela de até N s na propagação da revogação. Não feito por antecipação.
 
+**Hardening (revisão de prontidão para produção).** Dois pontos do mecanismo que roda
+em ~100% das rotas autenticadas: (1) **TTL da marca** = derivado de `JWT_EXPIRES_IN`
+(não mais `8h` hardcoded) — a marca tem de sobreviver a qualquer token ainda válido;
+se for menor, expira antes do token e abre janela de re-acesso. (2) **Redis Cluster:**
+as chaves usam hash-tag `auth:revogado:{<user>}:<empresa>` para o `MGET` cair sempre no
+mesmo slot (cross-slot falha em cluster, e o fail-open mascararia a falha — revogação
+silenciosamente inerte). Pontos ainda conscientes e NÃO alterados: **fail-open** (Redis
+fora → não filtra, janela volta ao TTL) e **edição de permissões** (matriz) continua
+valendo no próximo login/refresh — só a REMOÇÃO de empresa é imediata.
+
 **Onde no código.** `apps/api/src/lib/revogacao.ts`, `apps/api/src/plugins/jwt.ts`
 (authenticate), `apps/api/src/modules/admin/admin.routes.ts` (DELETE vínculo),
 `apps/web/src/screens/Configuracoes.tsx` (botão "Remover acesso"). Testes:

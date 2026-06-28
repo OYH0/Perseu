@@ -10,8 +10,22 @@ import { redis } from '../db/redis.js';
  * Custo: 1 `mget` por request autenticado (lote das empresas do token). Fail-open:
  * se o Redis estiver fora, NÃO trancamos nem filtramos (janela volta ao TTL do token).
  */
-const KEY = (usuarioId: string, empresaId: string) => `auth:revogado:${usuarioId}:${empresaId}`;
-const TTL_SEGUNDOS = 8 * 60 * 60; // = TTL do access token; depois disso o token expira sozinho
+// Hash-tag {usuarioId}: força TODAS as chaves de um usuário ao MESMO slot do Redis —
+// `MGET` cross-slot falha (CROSSSLOT) em Redis Cluster. Sem efeito em nó único.
+const KEY = (usuarioId: string, empresaId: string) => `auth:revogado:{${usuarioId}}:${empresaId}`;
+
+// TTL acoplado ao TTL do access token (JWT_EXPIRES_IN): a marca PRECISA sobreviver a
+// qualquer token ainda válido. Se for menor, a marca expira antes do token → janela de
+// re-acesso indevido. Hardcoded antes (8h) abria esse buraco se o env mudasse.
+function ttlSegundos(): number {
+  const raw = (process.env['JWT_EXPIRES_IN'] ?? '8h').trim();
+  const m = /^(\d+)\s*([smhd])?$/.exec(raw);
+  if (!m) return 8 * 60 * 60; // formato inesperado → fallback seguro
+  const n = Number(m[1]);
+  const mult = m[2] === 'd' ? 86400 : m[2] === 'h' ? 3600 : m[2] === 'm' ? 60 : 1;
+  return Math.max(n * mult, 60);
+}
+const TTL_SEGUNDOS = ttlSegundos();
 
 /** Marca o instante a partir do qual os tokens anteriores perdem acesso a ESTA empresa. */
 export async function revogarAcessoEmpresa(usuarioId: string, empresaId: string): Promise<void> {
