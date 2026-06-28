@@ -6,6 +6,7 @@ import { prisma } from '../../db/prisma.js';
 import type { JwtPayload } from '../../middleware/auth.js';
 import { type EmailInput } from '../notify/notify.service.js';
 import { enfileirarEmail } from '../notify/email.queue.js';
+import { registrarAuditoria } from '../audit/audit.service.js';
 
 const HORAS_VALIDADE = 48;
 
@@ -181,6 +182,29 @@ const conviteRoutes: FastifyPluginAsync = async (app) => {
     });
 
     return reply.send({ ok: true, usuarioId: usuario.id });
+  });
+
+  // DELETE /convites/:id — cancela um convite PENDENTE (RBAC-03). Admin/master,
+  // respeita o escopo. Não apaga histórico de usuários; a auditoria registra o
+  // cancelamento. Idempotente: cancelar um convite inexistente → 404 (nunca 500).
+  app.delete('/:id', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const user = request.user as JwtPayload;
+    if (user.papel === 'staff') return reply.code(403).send({ error: 'Acesso não autorizado' });
+    const { id } = request.params as { id: string };
+
+    const convite = await prisma.conviteUsuario.findUnique({ where: { id } });
+    if (!convite) return reply.code(404).send({ error: 'Convite não encontrado' });
+    if (user.papel !== 'master' && !user.empresaIds.includes(convite.empresaId)) {
+      return reply.code(403).send({ error: 'Empresa fora do seu escopo' });
+    }
+    if (convite.usadoEm) return reply.code(409).send({ error: 'Convite já utilizado não pode ser cancelado.', code: 'convite_usado' });
+
+    await prisma.conviteUsuario.delete({ where: { id } });
+    await registrarAuditoria({
+      req: request, acao: 'delete', modulo: 'convite', entidadeId: id, empresaId: convite.empresaId,
+      descricao: `Cancelou convite de ${convite.email} (papel ${convite.papel})`,
+    });
+    return reply.send({ ok: true });
   });
 };
 

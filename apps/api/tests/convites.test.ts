@@ -123,4 +123,51 @@ describe('Convites — aceitação ponta a ponta', () => {
     await expect(login(seed.admin.email, seed.admin.senha)).resolves.toBeTruthy();
     await expect(login(seed.admin.email, SENHA)).rejects.toThrow();
   });
+
+  // ── RBAC-03: cancelamento de convite ──
+  it('CANCELAR: master cancela convite pendente → 200 e ele some', async () => {
+    const seed = await seedSimples();
+    const tk = await login(seed.master.email, seed.master.senha);
+    const app = await getApp();
+    const id = (await criarConvite(seed.empresa.id, tk)).json().id;
+
+    const del = await app.inject({ method: 'DELETE', url: `/convites/${id}`, headers: H(tk) });
+    expect(del.statusCode).toBe(200);
+    expect(await getPrisma().conviteUsuario.findUnique({ where: { id } })).toBeNull();
+  });
+
+  it('CANCELADO não pode mais ser aceito (token deixa de existir)', async () => {
+    const seed = await seedSimples();
+    const tk = await login(seed.master.email, seed.master.senha);
+    const app = await getApp();
+    const id = (await criarConvite(seed.empresa.id, tk)).json().id;
+    const token = await tokenDe();
+    await app.inject({ method: 'DELETE', url: `/convites/${id}`, headers: H(tk) });
+
+    expect((await app.inject({ method: 'GET', url: `/convites/info/${token}` })).statusCode).toBe(404);
+    const aceite = await app.inject({ method: 'POST', url: '/convites/aceitar', payload: { token, nome: 'X', senha: SENHA } });
+    expect(aceite.statusCode).toBe(404);
+    expect(await getPrisma().usuario.count({ where: { email: EMAIL } })).toBe(0);
+  });
+
+  it('CANCELAR DUAS VEZES: a 2ª retorna 404, sem 500 (idempotente)', async () => {
+    const seed = await seedSimples();
+    const tk = await login(seed.master.email, seed.master.senha);
+    const app = await getApp();
+    const id = (await criarConvite(seed.empresa.id, tk)).json().id;
+    expect((await app.inject({ method: 'DELETE', url: `/convites/${id}`, headers: H(tk) })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'DELETE', url: `/convites/${id}`, headers: H(tk) })).statusCode).toBe(404);
+  });
+
+  it('RBAC: staff não pode cancelar convite → 403 (convite intacto)', async () => {
+    const seed = await seedSimples();
+    const masterTk = await login(seed.master.email, seed.master.senha);
+    const staffTk = await login(seed.staff.email, seed.staff.senha);
+    const app = await getApp();
+    const id = (await criarConvite(seed.empresa.id, masterTk)).json().id;
+
+    const del = await app.inject({ method: 'DELETE', url: `/convites/${id}`, headers: H(staffTk) });
+    expect(del.statusCode).toBe(403);
+    expect(await getPrisma().conviteUsuario.findUnique({ where: { id } })).not.toBeNull();
+  });
 });

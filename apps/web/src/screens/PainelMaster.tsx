@@ -35,6 +35,8 @@ interface EstruturaResp {
   };
 }
 
+interface ConvitePendente { id: string; email: string; papel: string; expiresAt: string }
+
 const PAPEL_TONE: Record<string, 'warning' | 'info' | 'neutral'> = {
   master: 'warning',
   admin: 'info',
@@ -88,12 +90,24 @@ export function PainelMaster() {
     enabled: podeAcessar,
   });
 
+  const convitesQuery = useQuery({
+    queryKey: ['admin', 'convites'],
+    queryFn: async () => (await api.get<ConvitePendente[]>('/convites')).data,
+    enabled: podeAcessar,
+  });
+  const cancelarConvite = useMutation({
+    mutationFn: async (id: string) => (await api.delete(`/convites/${id}`)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin'] }), // refaz usuários/estrutura(KPI)/convites
+    onError: (err) => { const e = err as { response?: { data?: { error?: string } } }; alert(e.response?.data?.error ?? 'Erro ao cancelar convite'); },
+  });
+
   // §19.1: bloqueado para staff — após todos os hooks
   if (!podeAcessar) {
     return <Navigate to="/" replace />;
   }
 
   const usuarios = usuariosQuery.data ?? [];
+  const convites = convitesQuery.data ?? [];
   const k = estruturaQuery.data?.kpis;
 
   return (
@@ -249,6 +263,39 @@ export function PainelMaster() {
           </div>
         </Card>
       </div>
+
+      {convites.length > 0 && (
+        <Card padding={0} style={{ marginTop: 10 }}>
+          <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--bd-1)' }}>
+            <div style={{ fontSize: 13, fontWeight: 600 }}>Convites pendentes</div>
+            <div style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>{convites.length} aguardando aceite</div>
+          </div>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+            <thead>
+              <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
+                <th style={thStyle}>E-mail</th>
+                <th style={thStyle}>Papel</th>
+                <th style={thStyle}>Expira</th>
+                <th style={{ ...thStyle, textAlign: 'right' }}>Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              {convites.map((c, i) => (
+                <tr key={c.id} style={{ borderBottom: i < convites.length - 1 ? '1px solid var(--bd-1)' : 'none' }}>
+                  <td style={tdStyle}>{c.email}</td>
+                  <td style={tdStyle}><Badge tone={PAPEL_TONE[c.papel] ?? 'neutral'}>{c.papel}</Badge></td>
+                  <td style={tdStyle}><span className="mono" style={{ color: 'var(--fg-3)', fontSize: 11.5 }}>{new Date(c.expiresAt).toLocaleDateString('pt-BR')}</span></td>
+                  <td style={{ ...tdStyle, textAlign: 'right' }}>
+                    <Button variant="ghost" onClick={() => { if (window.confirm(`Cancelar o convite de ${c.email}?`)) cancelarConvite.mutate(c.id); }} disabled={cancelarConvite.isPending} style={{ color: 'var(--danger)' }}>
+                      Cancelar
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
       </>}
 
       <Modal open={convidar} onClose={() => setConvidar(false)} title="Convidar usuário" subtitle="Enviar link de ativação (válido por 48h)">
