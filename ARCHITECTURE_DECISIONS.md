@@ -749,6 +749,13 @@ silenciosamente inerte). Pontos ainda conscientes e NÃO alterados: **fail-open*
 fora → não filtra, janela volta ao TTL) e **edição de permissões** (matriz) continua
 valendo no próximo login/refresh — só a REMOÇÃO de empresa é imediata.
 
+**Gap rastreado (observabilidade do fail-open — para a frente "Readiness de Produção").**
+O fail-open é silencioso: numa degradação de Redis a revogação para de agir e ninguém
+percebe. Instrumentar o caminho crítico (`empresasRevogadas`): (1) contador de falhas de
+lookup; (2) latência média do `mget`; (3) contagem de requests que caíram no fail-open.
+Coleta + exposição (pino estruturado / `/metrics`) + alerta — fazer dentro da estratégia
+de observabilidade, não como contador ad-hoc, para não construir duas vezes.
+
 **Onde no código.** `apps/api/src/lib/revogacao.ts`, `apps/api/src/plugins/jwt.ts`
 (authenticate), `apps/api/src/modules/admin/admin.routes.ts` (DELETE vínculo),
 `apps/web/src/screens/Configuracoes.tsx` (botão "Remover acesso"). Testes:
