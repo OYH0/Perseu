@@ -744,3 +744,28 @@ janela de até N s na propagação da revogação. Não feito por antecipação.
 `apps/web/src/screens/Configuracoes.tsx` (botão "Remover acesso"). Testes:
 `apps/api/tests/rbac-offboarding.test.ts` (7 casos, incl. acesso cirúrgico multiempresa
 e concorrência).
+
+**Estado da frente RBAC.** Ciclo de vida do usuário fechado e testado: convidar →
+aceitar → trabalhar → alterar permissões → remover acesso → cancelar convite pendente.
+Coberto por: RBAC-01 (aceite de convite, `convites.test.ts`), RBAC-02 (off-boarding +
+revogação, este ADR), RBAC-03 (cancelamento de convite, `convites.test.ts`), matriz e
+enforcement (`rbac.test.ts`, `auditoria-permissoes.test.ts`).
+
+**Deliberadamente FORA (governança, não engenharia) — só após decisão de negócio:**
+troca de papel (staff⇄admin⇄master) e delegação. Perguntas abertas que precisam de
+resposta ANTES de codar: admin pode promover admin? só master concede master? pode
+rebaixar o criador da empresa? downgrade preserva ou zera permissões customizadas? o
+plano limita nº de admins? o que acontece com convites pendentes do promovido/rebaixado?
+
+**Homologação do ciclo RBAC (checklist operacional — executar com usuários reais):**
+
+```text
+Convites
+  [ ] criar convite → abrir link do e-mail → aceitar → login → conferir permissões
+Multiempresa
+  [ ] usuário em A e B → remover de A → segue operando em B → A some do seletor
+Off-boarding
+  [ ] remover usuário → acesso cai na hora → auditoria registrada → convites pendentes cancelados
+Cancelamento de convite
+  [ ] criar convite → cancelar → abrir link antigo → mensagem de erro correta (convite inválido)
+```
