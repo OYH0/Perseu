@@ -176,6 +176,19 @@ transformam o backup de loteria em garantia.
 
 ---
 
+## 5.1 Correções aplicadas pós-auditoria (2026-07-04, testadas por execução)
+
+| Problema | Correção | Prova |
+| --- | --- | --- |
+| P1 (falha silenciosa) | `backup.ps1`: try/catch, valida dump > 0 KB, **remove pasta incompleta**, grava `backups/ultimo-status.json` (ok/erro) e sai com **exit 1** em falha | Simulação real: Postgres parado → exit 1, sem pasta órfã, status `ok:false` |
+| P1 (ninguém percebe) | **`verificar-backup.ps1`** (novo): alerta se não há dump válido < 26h **ou** se o último status foi falha; exit 1; `-Popup` mostra janela | Acusou a falha simulada (exit 1) e voltou a OK após recuperação |
+| P1 (03:00 perdida) | Tarefas re-registradas com **StartWhenAvailable** (execução perdida roda ao ligar) + tarefa diária de verificação 09:00 com popup | `Get-ScheduledTask`: `StartWhenAvailable=True` em ambas |
+| Edge case novo | Carimbo da pasta com **segundos** (duas execuções no mesmo minuto compartilhavam pasta; a limpeza de uma falha apagaria o backup bom) | Pasta `2026-07-04_104448` |
+| P2 (cópia única) | Mecanismo pronto: `registrar-backup-diario.ps1 -BackupDirExterno "<destino>"` persiste a env do usuário. **Destino pendente de decisão de hospedagem** | Aviso amarelo em toda execução até definir |
+
+P3/P4 (backup app-level dentro do Postgres; escopo do envelope) e a verificação automática
+de restore diário permanecem no roadmap — não corrigidos nesta rodada.
+
 ## 6. O que esta auditoria NÃO cobriu
 - Simulação real de máquina nova (Cenário B executado apenas como derivação lógica do A).
 - Restore com volume de produção (dumps atuais têm ~180KB; tempos crescerão).
