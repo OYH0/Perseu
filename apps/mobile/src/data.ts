@@ -578,3 +578,106 @@ export function useRecorrencias(empresaId?: string, tipo?: string) {
     select: (d) => (Array.isArray(d) ? d : (d.data ?? [])),
   });
 }
+
+/* ---------- Compras (motor de NF-e, ADR-016) ---------- */
+export interface DocumentoCompra {
+  id: string;
+  origem: string;
+  status: string;
+  fornecedorNome: string | null;
+  numeroNota: string | null;
+  dataEmissao: string | null;
+  valorTotal: number | null;
+  confiancaMedia: number | null;
+  recebidoEm: string;
+  _count?: { itens: number };
+}
+
+export function useDocumentosCompra(empresaId?: string, status?: string) {
+  return useQuery({
+    queryKey: ['compras', 'documentos', empresaId, status],
+    queryFn: async () =>
+      (await api.get<{ documentos: DocumentoCompra[] }>('/compras/documentos', { params: { empresaId, status } })).data
+        .documentos,
+    enabled: enabled(empresaId),
+  });
+}
+
+export interface ItemDocumento {
+  id: string;
+  descricaoNota: string;
+  quantidade: number;
+  unidade: string | null;
+  valorUnitario: number;
+  valorTotal: number;
+  valorLiquido: number | null;
+  statusVinculo: string;
+  confianca: number | null;
+  produtoNomeSnapshot: string | null;
+  produto?: { id: string; nome: string } | null;
+}
+export interface DocumentoDetalhe extends DocumentoCompra {
+  itens: ItemDocumento[];
+  despesas?: { id: string; valor: number; status: string; dataVencimento: string }[];
+  parcelas?: { numero: string; vencimento: string | null; valor: number }[];
+}
+
+export function useDocumentoCompra(id?: string, empresaId?: string) {
+  return useQuery({
+    queryKey: ['compras', 'documento', id],
+    queryFn: async () =>
+      (await api.get<DocumentoDetalhe>(`/compras/documentos/${id}`, { params: { empresaId } })).data,
+    enabled: !!id && !!empresaId,
+  });
+}
+
+/* ---------- Conciliação bancária ---------- */
+export interface SugestaoConc {
+  vinculoTipo: string; vinculoId: string; label: string; descricao: string;
+  valor: number; data: string; score: number; valorExato: boolean; diffDias: number;
+}
+export interface TransacaoBanco {
+  id: string; data: string; valor: number; tipo: 'credito' | 'debito';
+  descricao: string; documento?: string | null; status: string; sugestoes: SugestaoConc[];
+}
+export interface ConciliacaoResp {
+  transacoes: TransacaoBanco[];
+  resumo: { total: number; pendentes: number; conciliadas: number; ignoradas: number };
+}
+
+export function useConciliacao(empresaId?: string, status?: string) {
+  return useQuery({
+    queryKey: ['conciliacao', empresaId, status],
+    queryFn: async () =>
+      (await api.get<ConciliacaoResp>('/financeiro/conciliacao/transacoes', { params: { empresaId, status } })).data,
+    enabled: enabled(empresaId),
+  });
+}
+
+/* ---------- CRM comercial ---------- */
+export interface Lead {
+  id: string; nome: string; email: string | null; telefone: string | null;
+  origem: string; status: string; observacoes: string | null; createdAt: string;
+}
+export function useLeads(empresaId?: string, status?: string) {
+  return useQuery({
+    queryKey: ['leads', empresaId, status],
+    queryFn: async () =>
+      (await api.get<{ data: Lead[] }>('/leads', { params: { empresaId, status, pageSize: 100 } })).data.data,
+    enabled: enabled(empresaId),
+  });
+}
+
+export interface Oportunidade {
+  id: string; titulo: string; etapa: string; valorEstimado: number;
+  probabilidade: number; dataFechamentoPrevista: string | null;
+  lead?: { nome: string } | null; cliente?: { nome: string } | null;
+}
+export function useOportunidades(empresaId?: string) {
+  return useQuery({
+    queryKey: ['oportunidades', empresaId],
+    queryFn: async () =>
+      (await api.get<{ data: Oportunidade[] }>('/oportunidades', { params: { empresaId, pageSize: 200 } })).data.data,
+    enabled: enabled(empresaId),
+  });
+}

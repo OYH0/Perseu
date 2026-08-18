@@ -71,6 +71,7 @@ export default function Financeiro() {
             <ListRow icon={<Icons.barChart size={14} color={C.info} />} title="DRE" desc="Demonstrativo de resultado" tone="info" onPress={() => router.push('/dre')} right={<Icons.chevRight size={14} color={C.fg3} />} />
             <ListRow icon={<Icons.trending size={14} color={C.success} />} title="Fluxo de Caixa" desc="Projeção de entradas e saídas" tone="success" onPress={() => router.push('/fluxo-caixa')} right={<Icons.chevRight size={14} color={C.fg3} />} />
             <ListRow icon={<Icons.layers size={14} color={C.violet} />} title="Centros de Custo" desc="Rateio com rollup" tone="violet" onPress={() => router.push('/centros-custo')} right={<Icons.chevRight size={14} color={C.fg3} />} />
+            <ListRow icon={<Icons.link size={14} color={C.info} />} title="Conciliação" desc="Extrato × lançamentos" tone="info" onPress={() => router.push('/conciliacao')} right={<Icons.chevRight size={14} color={C.fg3} />} />
             <ListRow icon={<Icons.refresh size={14} color={C.fg2} />} title="Recorrências" desc="Lançamentos fixos" tone="neutral" onPress={() => router.push('/recorrencias')} right={<Icons.chevRight size={14} color={C.fg3} />} last />
           </Card>
         </Section>

@@ -62,6 +62,21 @@ export default function Estoque() {
           </View>
         </View>
 
+        {/* Compras: conferir e aprovar NF-e em campo (a importacao do XML fica na web). */}
+        <Section title="Entradas">
+          <Card style={{ padding: 0 }}>
+            <ListRow
+              icon={<Icons.receipt size={14} color={C.accent} />}
+              title="Compras / NF-e"
+              desc="Conferir e aprovar documentos"
+              tone="accent"
+              onPress={() => router.push('/compras')}
+              right={<Icons.chevRight size={14} color={C.fg3} />}
+              last
+            />
+          </Card>
+        </Section>
+
         <Section title="Estoques">
           <Card style={{ padding: 0 }}>
             {resumo.map((s, i, arr) => {

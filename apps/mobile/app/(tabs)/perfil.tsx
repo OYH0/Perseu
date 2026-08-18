@@ -75,6 +75,13 @@ export default function Perfil() {
           </Card>
         </Section>
 
+        <Section title="Comercial">
+          <Card style={{ padding: 0 }}>
+            <ListRow icon={<Icons.star size={14} color={C.info} />} title="Leads" desc="Prospects e primeiro contato" tone="info" onPress={() => router.push('/leads')} right={<Icons.chevRight size={14} color={C.fg3} />} />
+            <ListRow icon={<Icons.trending size={14} color={C.accent} />} title="Pipeline" desc="Funil de oportunidades" tone="accent" onPress={() => router.push('/pipeline')} right={<Icons.chevRight size={14} color={C.fg3} />} last />
+          </Card>
+        </Section>
+
         {/* Configurações */}
         <Section title="Configurações">
           <Card style={{ padding: 0 }}>
