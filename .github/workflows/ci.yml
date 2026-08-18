@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
 
 env:
   TEST_DATABASE_URL: postgresql://churrascaria:churrascaria_dev@localhost:5432/churrascaria_test?schema=public

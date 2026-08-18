@@ -1,0 +1,39 @@
+# Contexto de build — mantenha enxuto (o monorepo inteiro é o contexto).
+node_modules
+**/node_modules
+dist
+**/dist
+.turbo
+**/.turbo
+*.tsbuildinfo
+coverage
+**/coverage
+*.log
+
+# segredos e dados — NUNCA dentro da imagem
+.env
+.env.local
+.env.*.local
+!.env.example
+*.pem
+*.key
+secrets/
+backups/
+*.dump
+uploads/
+apps/api/uploads/
+
+# não são necessários para rodar os serviços
+.git
+.github
+.claude
+design
+# mobile/landing não rodam em container, mas o npm ci precisa dos manifests
+# para validar o lockfile do workspace → exclui o fonte, mantém o package.json
+apps/mobile
+!apps/mobile/package.json
+apps/landing
+!apps/landing/package.json
+playwright-report
+test-results
+**/*.test.ts

@@ -1,0 +1,111 @@
+# ============================================================================
+#  Perseu — stack de PRODUÇÃO. Suba com:
+#      docker compose -f docker-compose.prod.yml --env-file .env.producao up -d --build
+#  Ver DEPLOY.md para o procedimento completo (deploy, rollback, migrações).
+#
+#  Portas expostas ao host: 80 (CRM) e 8080 (PDV). As APIs NÃO são publicadas —
+#  só são alcançáveis pela rede interna, via proxy /api do nginx de cada front.
+# ============================================================================
+name: perseu
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?defina no .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env}
+      POSTGRES_DB: ${POSTGRES_DB:-churrascaria}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # cria o banco do PDV na 1ª subida (volume vazio)
+      - ./scripts/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  # Migrações do CRM: roda até o fim e sai. A API só sobe depois do sucesso.
+  api-migrate:
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    restart: 'no'
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-churrascaria}?schema=public
+    command: ['npx', 'prisma', 'migrate', 'deploy']
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-churrascaria}?schema=public
+      # ioredis usa REDIS_URL; BullMQ usa REDIS_HOST/REDIS_PORT — defina os três.
+      REDIS_URL: redis://redis:6379
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      JWT_SECRET: ${JWT_SECRET:?defina no .env}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?defina no .env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-30d}
+      BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-12}
+      FRONTEND_URL: ${FRONTEND_URL:?defina no .env}
+      LANDING_URL: ${LANDING_URL:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      PDV_API_URL: http://pdv-api:3002
+      PLATFORM_OWNER_EMAIL: ${PLATFORM_OWNER_EMAIL:-}
+      PLATFORM_OWNER_PASSWORD: ${PLATFORM_OWNER_PASSWORD:-}
+    volumes:
+      - api_uploads:/app/apps/api/uploads
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      api-migrate: { condition: service_completed_successfully }
+
+  pdv-api:
+    build: { context: ., dockerfile: apps/pdv-api/Dockerfile }
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/pdv?schema=public
+      REDIS_URL: redis://redis:6379
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      JWT_SECRET: ${JWT_SECRET:?defina no .env}
+      PDV_DESCONTO_LIMITE_PCT: ${PDV_DESCONTO_LIMITE_PCT:-10}
+      PDV_DIFERENCA_LIMITE: ${PDV_DIFERENCA_LIMITE:-20}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  web:
+    build: { context: ., dockerfile: apps/web/Dockerfile }
+    restart: unless-stopped
+    ports: ['${WEB_PORT:-80}:80']
+    depends_on: [api]
+
+  pdv-web:
+    build: { context: ., dockerfile: apps/pdv-web/Dockerfile }
+    restart: unless-stopped
+    ports: ['${PDV_WEB_PORT:-8080}:80']
+    depends_on: [pdv-api]
+
+volumes:
+  postgres_data:
+  redis_data:
+  api_uploads:
