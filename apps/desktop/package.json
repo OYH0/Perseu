@@ -1,0 +1,69 @@
+{
+  "name": "@churrascaria/desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Perseu Desktop — aplicativo Windows (shell Electron sobre o CRM web)",
+  "main": "src/main.js",
+  "scripts": {
+    "dev": "electron .",
+    "build:win": "electron-builder --win --publish never",
+    "build:win:portable": "electron-builder --win portable --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "app-builder-bin": "5.0.0-alpha.10"
+  },
+  "build": {
+    "appId": "com.perseu.desktop",
+    "productName": "Perseu",
+    "copyright": "© Perseu",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Perseu",
+      "installerLanguages": [
+        "pt_BR"
+      ],
+      "language": "1046"
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-portable.${ext}"
+    },
+    "electronVersion": "33.4.11",
+    "npmRebuild": false
+  },
+  "author": {
+    "name": "Perseu",
+    "email": "contato@perseu.local"
+  }
+}

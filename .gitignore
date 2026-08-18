@@ -24,6 +24,9 @@ apps/pdv-api/generated/
 uploads/
 apps/api/uploads/
 
+# artefatos do app desktop (instaladores .exe gerados pelo electron-builder)
+apps/desktop/release/
+
 # backups e dumps de banco
 backups/
 *.dump
