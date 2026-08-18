@@ -64,6 +64,17 @@ export default function Financeiro() {
           </Card>
         </Section>
 
+        {/* Paridade com a web: gestão financeira completa no celular. */}
+        <Section title="Gestão financeira">
+          <Card style={{ padding: 0 }}>
+            <ListRow icon={<Icons.chart size={14} color={C.accent} />} title="Visão Executiva" desc="Indicadores consolidados" tone="accent" onPress={() => router.push('/executivo')} right={<Icons.chevRight size={14} color={C.fg3} />} />
+            <ListRow icon={<Icons.barChart size={14} color={C.info} />} title="DRE" desc="Demonstrativo de resultado" tone="info" onPress={() => router.push('/dre')} right={<Icons.chevRight size={14} color={C.fg3} />} />
+            <ListRow icon={<Icons.trending size={14} color={C.success} />} title="Fluxo de Caixa" desc="Projeção de entradas e saídas" tone="success" onPress={() => router.push('/fluxo-caixa')} right={<Icons.chevRight size={14} color={C.fg3} />} />
+            <ListRow icon={<Icons.layers size={14} color={C.violet} />} title="Centros de Custo" desc="Rateio com rollup" tone="violet" onPress={() => router.push('/centros-custo')} right={<Icons.chevRight size={14} color={C.fg3} />} />
+            <ListRow icon={<Icons.refresh size={14} color={C.fg2} />} title="Recorrências" desc="Lançamentos fixos" tone="neutral" onPress={() => router.push('/recorrencias')} right={<Icons.chevRight size={14} color={C.fg3} />} last />
+          </Card>
+        </Section>
+
         <Section title="Despesas recentes" action={<Pressable onPress={() => setAddOpen(true)}><Text style={{ color: C.accent, fontSize: 12, fontWeight: '500' }}>+ Nova</Text></Pressable>}>
           <Card style={{ padding: 0 }}>
             {despesasQ.isLoading && <Hint text="Carregando…" />}

@@ -442,3 +442,139 @@ export function useAjustesPendentes(empresaId?: string) {
     enabled: enabled(empresaId),
   });
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   GESTÃO FINANCEIRA — paridade com a web (fluxo de caixa, DRE, executivo,
+   contas a pagar/receber). Mesmos endpoints do CRM: nada de regra duplicada.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ---------- Fluxo de caixa ---------- */
+export interface DiaFluxo {
+  data: string;
+  entradasPrevistas: number;
+  entradasRealizadas: number;
+  saidasPrevistas: number;
+  saidasRealizadas: number;
+  saldoAcumulado: number;
+}
+export interface FluxoCaixaResp {
+  saldoInicial: number;
+  dias: DiaFluxo[];
+  totais: {
+    entradasPrevistas: number; entradasRealizadas: number;
+    saidasPrevistas: number; saidasRealizadas: number; saldoPrevisto: number;
+  };
+}
+
+const iso = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** horizonte: '30' | '60' | '90' (dias à frente) | 'mes' | 'ano' */
+export function useFluxoCaixa(empresaId?: string, horizonte: string = '30', saldoInicial = 0) {
+  return useQuery({
+    queryKey: ['fluxo-caixa', empresaId, horizonte, saldoInicial],
+    queryFn: async () => {
+      const params: Record<string, string> = { empresaId: empresaId!, saldoInicial: String(saldoInicial) };
+      if (horizonte === 'mes' || horizonte === 'ano') params.periodo = horizonte;
+      else {
+        const fim = new Date();
+        fim.setDate(fim.getDate() + Number(horizonte));
+        params.periodo = 'personalizado';
+        params.inicio = iso(new Date());
+        params.fim = iso(fim);
+      }
+      return (await api.get<FluxoCaixaResp>('/financeiro/fluxo-caixa', { params })).data;
+    },
+    enabled: enabled(empresaId),
+  });
+}
+
+/* ---------- DRE ---------- */
+export interface LinhaDRE { rotulo: string; valor: number; tipo?: string; destaque?: boolean; nivel?: number }
+export interface DreResp {
+  periodo: { tipo: string; inicio: string; fim: string };
+  receitaLiquida: number;
+  lucroBruto: number;
+  ebitda: number;
+  resultadoLiquido: number;
+  margemBrutaPct: number;
+  margemEbitdaPct: number;
+  margemLiquidaPct: number;
+  avisoCentro: string | null;
+  linhas: LinhaDRE[];
+}
+
+export function useDre(empresaId?: string, periodo = 'mes') {
+  return useQuery({
+    queryKey: ['dre', empresaId, periodo],
+    queryFn: async () =>
+      (await api.get<DreResp>('/relatorios/dre', { params: { empresaId, periodo, grupo: 'false' } })).data,
+    enabled: enabled(empresaId),
+  });
+}
+
+/* ---------- Dashboard executivo ---------- */
+export interface ExecutivoResp {
+  receita: { atual: number; anterior: number };
+  despesa: { atual: number; anterior: number };
+  lucro: { atual: number; anterior: number };
+  margemPct: number;
+  ticketMedio?: number;
+  inadimplencia?: { valor: number; qtd: number };
+  topCategorias?: { nome: string; valor: number }[];
+  [k: string]: unknown;
+}
+
+export function useDashboardExecutivo(empresaId?: string, periodo = 'mes') {
+  return useQuery({
+    queryKey: ['executivo', empresaId, periodo],
+    queryFn: async () =>
+      (await api.get<ExecutivoResp>('/financeiro/dashboard-executivo', { params: { empresaId, periodo } })).data,
+    enabled: enabled(empresaId),
+  });
+}
+
+/* ---------- Centros de custo (rollup) ---------- */
+export interface CentroRollup {
+  centro: { id: string; nome: string; codigo: string | null };
+  nivel: number;
+  proprio: { despesas: number; receitas: number };
+  total: { despesas: number; receitas: number };
+  saldo: number;
+  filhos: CentroRollup[];
+}
+export interface RollupResp {
+  arvore: CentroRollup[];
+  semCentro: { despesas: number; receitas: number };
+}
+
+export function useCentrosCustoRollup(empresaId?: string, periodo = 'mes') {
+  return useQuery({
+    queryKey: ['centros-custo', 'rollup', empresaId, periodo],
+    queryFn: async () =>
+      (await api.get<RollupResp>('/financeiro/centros-custo/rollup', { params: { empresaId, periodo } })).data,
+    enabled: enabled(empresaId),
+  });
+}
+
+/* ---------- Recorrências ---------- */
+export interface Recorrencia {
+  id: string;
+  tipo: 'despesa' | 'receita';
+  descricao: string;
+  categoria: string;
+  valor: number;
+  diaVencimento: number;
+  ativa: boolean;
+  proximaGeracao: string;
+}
+
+export function useRecorrencias(empresaId?: string, tipo?: string) {
+  return useQuery({
+    queryKey: ['recorrencias', empresaId, tipo],
+    queryFn: async () =>
+      (await api.get<{ data: Recorrencia[] } | Recorrencia[]>('/recorrencias', { params: { empresaId, tipo } })).data,
+    enabled: enabled(empresaId),
+    select: (d) => (Array.isArray(d) ? d : (d.data ?? [])),
+  });
+}
