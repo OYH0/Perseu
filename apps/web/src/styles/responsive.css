@@ -1,0 +1,105 @@
+/* ============================================================================
+   Camada RESPONSIVA (PC / tablet / celular).
+
+   O código das telas usa estilos INLINE, que vencem CSS por especificidade —
+   por isso os seletores de atributo com !important abaixo: adaptam as 27 telas
+   sem reescrever cada uma. Onde o comportamento exige estado (drawer da
+   sidebar), o ajuste é feito no componente.
+
+   Breakpoints:  1024 tablet  ·  768 tablet pequeno  ·  520 celular
+   ============================================================================ */
+
+/* ── Grades de KPI/cards: 4-5 colunas → 2 → 1 ───────────────────────────── */
+@media (max-width: 1024px) {
+  [style*="repeat(4, 1fr)"],
+  [style*="repeat(5, 1fr)"] { grid-template-columns: repeat(2, 1fr) !important; }
+  /* layouts "conteúdo + coluna lateral" empilham */
+  [style*="1fr 280px"],
+  [style*="1fr 300px"],
+  [style*="1fr 320px"],
+  [style*="1fr 360px"] { grid-template-columns: 1fr !important; }
+}
+@media (max-width: 768px) {
+  [style*="repeat(3, 1fr)"] { grid-template-columns: repeat(2, 1fr) !important; }
+}
+@media (max-width: 520px) {
+  [style*="repeat(2, 1fr)"],
+  [style*="repeat(3, 1fr)"],
+  [style*="repeat(4, 1fr)"],
+  [style*="repeat(5, 1fr)"] { grid-template-columns: 1fr !important; }
+}
+
+/* ── Tabelas: rolam na horizontal em vez de estourar a viewport ─────────── */
+@media (max-width: 900px) {
+  table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    white-space: nowrap;
+  }
+}
+
+/* ── Cartões/modais de largura fixa viram fluidos ───────────────────────── */
+@media (max-width: 520px) {
+  [style*="width: 400px"],
+  [style*="width: 420px"],
+  [style*="width: 380px"],
+  [style*="width: 360px"],
+  [style*="width: 280px"],
+  [style*="width: 240px"],
+  [style*="width: 220px"],
+  [style*="minWidth: 240px"],
+  [style*="min-width: 240px"] {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  /* selects/inputs em filtros lado a lado */
+  select, input, button { max-width: 100%; }
+}
+
+/* ── Área de conteúdo: menos padding no celular ─────────────────────────── */
+@media (max-width: 768px) {
+  .app-content { padding: 12px !important; }
+}
+@media (max-width: 520px) {
+  .app-content { padding: 10px !important; }
+}
+
+/* ── Sidebar vira drawer (off-canvas) ───────────────────────────────────── */
+@media (max-width: 900px) {
+  .app-sidebar {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    z-index: 60;
+    width: 244px !important;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease !important;
+    box-shadow: 2px 0 16px rgb(0 0 0 / 0.35);
+  }
+  .app-sidebar[data-mobile-open='true'] { transform: translateX(0); }
+  .app-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: rgb(0 0 0 / 0.45);
+  }
+}
+/* botão hambúrguer: só existe no celular/tablet */
+.only-mobile { display: none !important; }
+@media (max-width: 900px) {
+  .only-mobile { display: inline-flex !important; }
+  .hide-mobile { display: none !important; }
+}
+
+/* ── Cabeçalhos de página e barras de ação empilham ─────────────────────── */
+@media (max-width: 640px) {
+  .page-header-actions { width: 100%; flex-wrap: wrap; }
+}
+
+/* ── Toque confortável: alvos mínimos em telas sensíveis ────────────────── */
+@media (hover: none) and (pointer: coarse) {
+  button, [role='button'], a { touch-action: manipulation; }
+}

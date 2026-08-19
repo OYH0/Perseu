@@ -9,13 +9,15 @@ import { useGrupo } from '../grupo/GrupoContext';
 import { api } from '../lib/api';
 
 interface TopbarProps {
+  /** Abre/fecha o drawer da sidebar (só aparece em telas pequenas). */
+  onOpenMenu?: () => void;
   userName: string;
   theme: 'dark' | 'light';
   onToggleTheme: () => void;
   onSignOut?: () => void;
 }
 
-export function Topbar({ userName, theme, onToggleTheme, onSignOut }: TopbarProps) {
+export function Topbar({ onOpenMenu, userName, theme, onToggleTheme, onSignOut }: TopbarProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const { usuario, empresaSelecionada, setEmpresa, podeModulo } = useAuth();
@@ -45,7 +47,28 @@ export function Topbar({ userName, theme, onToggleTheme, onSignOut }: TopbarProp
         flexShrink: 0,
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+      {/* Hambúrguer: abre o drawer da sidebar. Só existe em telas pequenas (CSS). */}
+      <button
+        className="only-mobile"
+        onClick={onOpenMenu}
+        aria-label="Abrir menu"
+        style={{
+          alignItems: 'center',
+          justifyContent: 'center',
+          width: 32,
+          height: 32,
+          marginLeft: -6,
+          borderRadius: 6,
+          border: '1px solid var(--bd-1)',
+          background: 'transparent',
+          color: 'var(--fg-1)',
+          cursor: 'pointer',
+          flexShrink: 0,
+        }}
+      >
+        <Icons.sidebar size={15} />
+      </button>
+      <div className="hide-mobile" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
         <span style={{ color: 'var(--fg-3)' }}>{group}</span>
         <span style={{ color: 'var(--fg-4)' }}>/</span>
         <span style={{ color: 'var(--fg-0)', fontWeight: 500 }}>{label}</span>

@@ -11,14 +11,19 @@ interface SidebarProps {
   collapsed: boolean;
   onToggle: () => void;
   userName: string;
+  /** Drawer aberto em telas pequenas (o CSS em responsive.css faz a transição). */
+  mobileOpen?: boolean;
+  /** Chamado ao navegar — fecha o drawer no celular. */
+  onNavigate?: () => void;
 }
 
-function SidebarItem({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
+function SidebarItem({ item, collapsed, onNavigate }: { item: NavItem; collapsed: boolean; onNavigate?: () => void }) {
   const IconC = Icons[item.icon];
   return (
     <NavLink
       to={item.path}
       end={item.path === '/'}
+      onClick={onNavigate}
       title={collapsed ? item.label : undefined}
       style={({ isActive }) => ({
         position: 'relative',
@@ -79,7 +84,7 @@ function SidebarItem({ item, collapsed }: { item: NavItem; collapsed: boolean })
   );
 }
 
-export function Sidebar({ collapsed, onToggle, userName }: SidebarProps) {
+export function Sidebar({ collapsed, onToggle, userName, mobileOpen = false, onNavigate }: SidebarProps) {
   const { usuario, empresaSelecionada, podeModulo } = useAuth();
   const { grupo } = useGrupo();
 
@@ -121,6 +126,8 @@ export function Sidebar({ collapsed, onToggle, userName }: SidebarProps) {
 
   return (
     <aside
+      className="app-sidebar"
+      data-mobile-open={mobileOpen}
       style={{
         width,
         flexShrink: 0,

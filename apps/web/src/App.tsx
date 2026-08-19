@@ -104,6 +104,8 @@ function Shell() {
   const { usuario, signOut } = useAuth();
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('theme') as Theme) ?? 'dark');
   const [collapsed, setCollapsed] = useState<boolean>(() => localStorage.getItem('sidebar-collapsed') === 'true');
+  // drawer da sidebar em telas pequenas (CSS controla a exibição)
+  const [menuAberto, setMenuAberto] = useState(false);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -117,19 +119,24 @@ function Shell() {
   return (
     <div style={{ display: 'flex', height: '100vh', overflow: 'hidden' }}>
       <CommandPalette />
+      {/* Em telas pequenas a sidebar vira drawer: o overlay fecha ao tocar fora. */}
+      {menuAberto && <div className="app-overlay" onClick={() => setMenuAberto(false)} />}
       <Sidebar
         collapsed={collapsed}
         onToggle={() => setCollapsed((c) => !c)}
         userName={usuario!.nome}
+        mobileOpen={menuAberto}
+        onNavigate={() => setMenuAberto(false)}
       />
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <Topbar
+          onOpenMenu={() => setMenuAberto((v) => !v)}
           userName={usuario!.nome}
           theme={theme}
           onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
           onSignOut={signOut}
         />
-        <div style={{ flex: 1, overflow: 'auto', padding: 18 }}>
+        <div className="app-content" style={{ flex: 1, overflow: 'auto', padding: 18 }}>
           <Routes>
             <Route path="/" element={<RotaInicial />} />
             <Route path="/despesas" element={<Despesas />} />
