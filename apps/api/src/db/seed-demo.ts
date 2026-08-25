@@ -16,10 +16,15 @@
 import { PrismaClient, Prisma } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { provisionarGrupo } from '../modules/admin/provisioning.service.js';
+import {
+  publicarEmpresaUpsert, publicarProdutoUpsert, publicarClienteUpsert, publicarOperadorUpsert,
+  produtoDeItem, clienteUpsertDe, empresaUpsertDe,
+} from '../eventos/publisher.js';
 
 const prisma = new PrismaClient();
 
 const SENHA = 'Perseu@2026';
+const PIN_PDV = '1234';
 const PERM_TOTAL = [{ modulo: '*', acoes: ['visualizar', 'criar', 'editar', 'excluir', 'exportar'] }];
 /** Staff propositalmente limitado — serve para testar o RBAC de verdade. */
 const PERM_STAFF = [
@@ -44,6 +49,8 @@ interface Nicho {
   empresa: string;
   slug: string;
   accent: string;
+  /** base do código de login no PDV (o operador recebe base+0 e base+1) */
+  codigoOperador: number;
   lojas: { nome: string; codigo: string; cidade: string }[];
   produtos: { nome: string; tipo: string; categoria: string; custo: number; venda: number; qtd: number; min: number; unidade: string }[];
   fornecedores: { nome: string; categoria: string; cnpj: string }[];
@@ -61,6 +68,7 @@ const NICHOS: Nicho[] = [
     empresa: 'TechCell Eletrônicos',
     slug: 'techcell',
     accent: '#3B82F6',
+    codigoOperador: 2001,
     lojas: [
       { nome: 'TechCell Shopping Centro', codigo: 'TC-CTR', cidade: 'Fortaleza' },
       { nome: 'TechCell Av. Norte', codigo: 'TC-NRT', cidade: 'Fortaleza' },
@@ -118,6 +126,7 @@ const NICHOS: Nicho[] = [
     empresa: 'Moda Viva Confecções',
     slug: 'modaviva',
     accent: '#EC4899',
+    codigoOperador: 3001,
     lojas: [
       { nome: 'Moda Viva Iguatemi', codigo: 'MV-IGU', cidade: 'Fortaleza' },
       { nome: 'Moda Viva Centro', codigo: 'MV-CTR', cidade: 'Sobral' },
@@ -175,6 +184,7 @@ const NICHOS: Nicho[] = [
     empresa: 'Mercado Bom Preço',
     slug: 'bompreco',
     accent: '#22C55E',
+    codigoOperador: 4001,
     lojas: [
       { nome: 'Bom Preço Bairro Novo', codigo: 'BP-BNV', cidade: 'Caucaia' },
       { nome: 'Bom Preço Praia', codigo: 'BP-PRA', cidade: 'Fortaleza' },
@@ -241,6 +251,33 @@ async function garantirDev() {
     data: { nome: 'Dev Plataforma', email, senhaHash, papelSistema: 'dev', forcarTrocaSenha: false },
   });
   console.log('  DEV       ' + email);
+}
+
+/**
+ * Operadores de caixa (login do PDV: código + PIN). Idempotente pelo código —
+ * pode rodar em grupo novo ou já existente. Sem operador não há como entrar no
+ * PDV, e sem entrar no PDV o catálogo nunca aparece.
+ */
+async function garantirOperadores(n: Nicho, empresaId: string, grupoId: string) {
+  const pinHash = await bcrypt.hash(PIN_PDV, 10);
+  for (let i = 0; i < 2; i++) {
+    const codigo = String(n.codigoOperador + i);
+    const papel = i === 0 ? 'gerente' : 'operador';
+    const dados = {
+      grupoId,
+      nome: (i === 0 ? 'Gerente ' : 'Caixa ') + n.empresa.split(' ')[0],
+      pinHash,
+      papel,
+      supervisor: papel !== 'operador',
+      empresasAutorizadas: [empresaId],
+      ativo: true,
+    };
+    await prisma.operadorCaixa.upsert({
+      where: { codigo },
+      update: dados,
+      create: { codigo, ...dados },
+    });
+  }
 }
 
 async function popular(n: Nicho, empresaId: string, grupoId: string) {
@@ -446,6 +483,8 @@ async function popular(n: Nicho, empresaId: string, grupoId: string) {
     });
   }
 
+  await garantirOperadores(n, empresaId, grupoId);
+
   // ── Conciliação bancária: conta + extrato + transações ──
   const conta = await prisma.contaBancaria.create({
     data: { empresaId, nome: 'Conta PJ ' + n.empresa.split(' ')[0], banco: '341', agencia: '1234', numero: '56789-0', ativo: true },
@@ -547,9 +586,51 @@ async function popular(n: Nicho, empresaId: string, grupoId: string) {
     ],
   });
 
-  void grupoId;
   return { unidades: unidades.length, produtos: produtos.length, clientes: clientes.length };
 }
+
+/**
+ * Publica o catalogo dos grupos demo para o PDV (ADR-002/003: o PDV tem banco
+ * proprio e so conhece o que chega por evento). Sem isto o caixa abre vazio.
+ * Roda SEMPRE - inclusive quando os grupos ja existiam.
+ */
+async function sincronizarPdv() {
+  const empresas = await prisma.empresa.findMany({
+    where: { nome: { in: NICHOS.map((n) => n.empresa) } },
+    include: { grupo: { select: { id: true, nome: true } }, config: { select: { automacoes: true } } },
+  });
+  if (empresas.length === 0) return;
+
+  const ids = empresas.map((e) => e.id);
+  const grupoIds = [...new Set(empresas.map((e) => e.grupoId).filter((g): g is string => !!g))];
+
+  for (const e of empresas) {
+    await publicarEmpresaUpsert(
+      empresaUpsertDe({ id: e.id, nome: e.nome, grupoNome: e.grupo?.nome ?? null, automacoes: e.config?.automacoes }),
+    );
+  }
+  const produtos = await prisma.itemEstoque.findMany({ where: { empresaId: { in: ids }, deletedAt: null } });
+  for (const i of produtos) await publicarProdutoUpsert(produtoDeItem(i));
+
+  const clientes = await prisma.cliente.findMany({ where: { empresaId: { in: ids }, deletedAt: null } });
+  for (const c of clientes) await publicarClienteUpsert(clienteUpsertDe(c));
+
+  const nomePorEmpresa = new Map(empresas.map((e) => [e.id, e.nome]));
+  const operadores = await prisma.operadorCaixa.findMany({ where: { grupoId: { in: grupoIds } } });
+  for (const o of operadores) {
+    await publicarOperadorUpsert({
+      id: o.id, grupoId: o.grupoId, nome: o.nome, codigo: o.codigo, pinHash: o.pinHash,
+      ativo: o.ativo, papel: o.papel as 'operador', supervisor: o.supervisor,
+      empresas: o.empresasAutorizadas.map((id) => ({ id, nome: nomePorEmpresa.get(id) ?? id })),
+    });
+  }
+
+  console.log(
+    '  SYNC PDV  ' + empresas.length + ' empresas - ' + produtos.length + ' produtos - ' +
+      clientes.length + ' clientes - ' + operadores.length + ' operadores publicados',
+  );
+}
+
 
 async function main() {
   console.log('\n╔══════════════════════════════════════════════════════╗');
@@ -563,7 +644,10 @@ async function main() {
     const masterEmail = 'master@' + n.slug + '.test';
     const jaExiste = await prisma.usuario.findUnique({ where: { email: masterEmail } });
     if (jaExiste) {
-      console.log('  PULADO    ' + n.grupo + ' (master ' + masterEmail + ' já existe)');
+      // grupo já existe: não recria nada, mas garante o que pode faltar
+      const emp = await prisma.empresa.findFirst({ where: { nome: n.empresa }, select: { id: true, grupoId: true } });
+      if (emp?.grupoId) await garantirOperadores(n, emp.id, emp.grupoId);
+      console.log('  EXISTE    ' + n.grupo + ' (operadores de PDV conferidos)');
       continue;
     }
 
@@ -584,6 +668,9 @@ async function main() {
     );
   }
 
+  console.log('');
+  await sincronizarPdv();
+
   console.log('\n────────────────────────── ACESSOS ──────────────────────────');
   console.log('  Senha para TODOS os usuários:  ' + SENHA + '\n');
   console.log('  Plataforma (DEV):   dev@perseu.test');
@@ -592,6 +679,7 @@ async function main() {
     console.log('    master@' + n.slug + '.test    acesso total ao grupo');
     console.log('    admin@' + n.slug + '.test     administra a empresa');
     console.log('    staff@' + n.slug + '.test     só estoque/pedidos (testa RBAC)');
+    console.log('    PDV: codigo ' + n.codigoOperador + ' (gerente) / ' + (n.codigoOperador + 1) + ' (caixa) - PIN ' + PIN_PDV);
   }
   console.log('\n─────────────────────────────────────────────────────────────\n');
 }
@@ -601,4 +689,8 @@ main()
     console.error('\nFALHOU:', e);
     process.exit(1);
   })
-  .finally(() => prisma.$disconnect());
+  .finally(async () => {
+    await prisma.$disconnect();
+    // a fila do BullMQ mantem o event loop vivo - encerra explicitamente
+    setTimeout(() => process.exit(0), 1500);
+  });
