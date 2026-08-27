@@ -3,7 +3,7 @@
 Monorepo Turborepo com:
 - `apps/api` — Fastify + Prisma + Postgres + Redis + BullMQ
 - `apps/web` — Vite + React 18 + TypeScript + TanStack Query
-- `packages/shared` — funções puras de negócio (validadas por 97 testes Vitest)
+- `packages/shared` — funções puras de negócio (validadas por 209 testes Vitest)
 - `packages/config` — tsconfigs compartilhados
 
 ## Setup inicial (uma vez)
@@ -57,12 +57,25 @@ cd apps/web && npm run dev    # Web em :5173
 ## Testes
 
 ```bash
-npm run -w @churrascaria/shared test     # 97 testes unit
-npm run -w @churrascaria/api test        # 27 testes integração
-npm run -w @churrascaria/web test:e2e    # 7 testes E2E Playwright
+npm run -w @churrascaria/shared test     # 209 testes unit (21 arquivos) — sem banco
+npm run -w @churrascaria/api test        # 242 testes integração (37 arquivos)
+npm run -w @churrascaria/pdv-api test    #  65 testes integração PDV (9 arquivos)
+npm run -w @churrascaria/web test        #   9 testes unit do front (1 arquivo)
+npm run -w @churrascaria/web test:e2e    #   7 testes E2E Playwright (exige API :3001 + web :5173 no ar)
 ```
 
-Banco de teste: `churrascaria_test` (separado do dev). Configurado em `tests/setup.ts`.
+Contagens conferidas em 2026-08-27 (suítes acima executadas, todas verdes; a E2E precisa
+dos serviços no ar). Rodar um arquivo ou um caso:
+
+```bash
+npm run -w @churrascaria/api test -- tests/compras.test.ts
+npm run -w @churrascaria/api test -- -t "trecho do nome do caso"
+```
+
+Bancos de teste: `churrascaria_test` (CRM) e `pdv_test` (PDV), separados do dev e criados
+manualmente (`CREATE DATABASE`) + `npx prisma migrate deploy` apontando para eles.
+Configurado em `tests/setup.ts`, que **aborta** se o banco alvo não tiver `test` no nome.
+Os testes de integração rodam em processo único (serial) — não rode duas suítes em paralelo.
 
 ## Estrutura multi-empresa
 
@@ -74,4 +87,6 @@ A **empresa ativa** aparece no topbar e pode ser trocada via dropdown — a pref
 
 ## Specs
 
-`spec-driven-system.md` na raiz tem a especificação completa. Os arquivos de teste em `packages/shared/src/**/*.test.ts` referenciam as seções (§4.1, §13.1, etc).
+Os arquivos de teste em `packages/shared/src/**/*.test.ts` referenciam seções de uma spec
+(§4.1, §13.1, etc) que **não está versionada** neste repositório. As fontes de verdade em uso
+são `ARCHITECTURE_DECISIONS.md` (ADRs), `PROJECT_MASTER_CONTEXT.md` (mapa técnico) e `CLAUDE.md`.

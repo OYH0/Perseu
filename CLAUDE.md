@@ -1,4 +1,8 @@
-# CLAUDE.md — Contexto permanente do projeto Perseu
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Contexto permanente do projeto Perseu
 
 > Guia operacional para uma IA desenvolvedora (Claude Code) atuar como **Tech Lead**, não
 > como gerador de código. Leitura obrigatória no início de cada sessão.
@@ -28,9 +32,29 @@ qualquer segmento (estoque/produto são universais).
 | `apps/pdv-web` (PDV) | 5174 | — | React 18 + Vite |
 | `apps/landing` | 5175 | — | Vite (estático) |
 | `apps/mobile` | — | — | Expo / React Native |
-| `packages/{shared,contracts,config}` | — | — | libs (ui é vestigial) |
+| `apps/desktop` | — | — | Electron (shell Windows sobre o CRM web) |
+| `packages/{shared,contracts,config}` | — | — | libs (regra pura / contratos / tsconfig+eslint) |
 
 Testes usam bancos `churrascaria_test` / `pdv_test`.
+
+**Mapa de código (o que só se entende lendo vários arquivos):**
+
+- `apps/api/src/server.ts` — `buildServer()` monta plugins + registra cada `*.routes.ts` sob um
+  prefixo, envolvido por `comModulo(rotas, 'financeiro'|'estoque'|…)` = **é aqui que o RBAC de
+  módulo é amarrado**, não dentro da rota. `start()` (boot real) faz o resto: seed do DEV/planos,
+  Swagger e `iniciarJobs()`. **Os testes chamam só `buildServer()`** (`tests/helpers.ts::getApp`),
+  por isso não abrem Redis.
+- Ciclo de uma request: `plugins/jwt.ts` (`app.authenticate`) → `middleware/auth.ts`
+  (`escopoEmpresa`/`authorizeEmpresa`/`requireModulo`/`ehDev`) + `lib/revogacao.ts` (mget no Redis,
+  fail-open) → `modules/<feature>/*.routes.ts` (Zod) → `*.service.ts` → Prisma → `registrarAuditoria`.
+- Eventos (ADR-002): `eventos/publisher.ts` publica na `FILA_CRM_PARA_PDV` (**no-op quando
+  `NODE_ENV=test`**, fila criada sob demanda); `eventos/consumer.ts` é um Worker BullMQ que
+  consome `FILA_PDV_PARA_CRM` e despacha para `aplicar-*.ts` (venda/cancelada/devolvida/cliente),
+  com DLQ. Tipos e nomes de fila vêm de `packages/contracts/src/events.ts`.
+- Workers vivem **dentro do processo da API** (`jobs/index.ts`: alertas, inadimplência,
+  recorrências, e-mail + o consumidor do PDV). `SKIP_JOBS=1` sobe a API sem Redis (dev offline).
+- Regra de negócio pura fica em `packages/shared/src/business/*.ts` com o teste **ao lado**
+  (`*.test.ts`); testes de integração da API ficam em `apps/api/tests/*.test.ts`.
 
 ---
 
@@ -59,7 +83,82 @@ Testes usam bancos `churrascaria_test` / `pdv_test`.
 
 ---
 
-## 3. Stack Oficial
+## 3. Comandos
+
+Tudo é **npm workspaces + Turborepo** a partir da raiz (`-w <pacote>` roda no workspace).
+
+**Infra (obrigatória antes de qualquer coisa):**
+```bash
+docker compose up -d          # postgres:5432 (user/pass churrascaria/churrascaria_dev) + redis:6379
+# 1ª vez: o PDV usa banco próprio e os testes usam bancos *_test — criar à mão:
+docker exec churrascaria-postgres psql -U churrascaria -d churrascaria \
+  -c "CREATE DATABASE pdv;" -c "CREATE DATABASE churrascaria_test;" -c "CREATE DATABASE pdv_test;"
+# e aplicar as migrations em CADA banco (dev e teste, CRM e PDV):
+cd apps/api     && DATABASE_URL=".../churrascaria_test?schema=public" npx prisma migrate deploy
+cd apps/pdv-api && DATABASE_URL=".../pdv_test?schema=public"          npx prisma migrate deploy
+```
+
+**Dev (cada app em seu terminal; portas na tabela do §1):**
+```bash
+npm run dev -w @churrascaria/api        # CRM API :3001 (Swagger em /docs, só fora de produção)
+npm run dev -w @churrascaria/web        # CRM Web :5173
+npm run dev -w @churrascaria/pdv-api    # PDV API :3002
+npm run dev -w @churrascaria/pdv-web    # PDV Web :5174
+npm run dev -w @churrascaria/landing    # Landing :5175 (opcional)
+npm run dev                              # turbo dev — sobe todos juntos (logs entrelaçados)
+```
+Os scripts `start-dev.ps1` / `start-tudo.ps1` (ecossistema inteiro, inclui mobile e desktop) /
+`stop-dev.ps1` / `scripts/*.ps1` (backup) são **Windows/PowerShell**; em Linux suba os apps
+pelos comandos acima.
+
+**Banco (Prisma — dois schemas independentes, `apps/api/prisma` e `apps/pdv-api/prisma`):**
+```bash
+npm run db:migrate  -w @churrascaria/api      # prisma migrate dev (cria migration)
+npm run db:generate -w @churrascaria/api      # prisma generate (rode após mudar schema)
+npm run db:seed     -w @churrascaria/api      # dados demo (3 empresas, volume realista)
+npm run db:seed:demo -w @churrascaria/api     # demo multi-nicho: 3 tenants x 2 lojas (ADITIVO; --reset recria só os demos)
+npm run db:seed:vazio -w @churrascaria/api    # 1 empresa + 1 master (interativo)
+npm run db:reset    -w @churrascaria/api      # APAGA TUDO + reaplica migrations
+cd apps/pdv-api && npx prisma migrate deploy && npx prisma generate   # PDV não tem migrate dev
+```
+
+**Testes:**
+```bash
+npm run -w @churrascaria/shared test          # unit, funções puras (rápido, sem banco)
+npm run -w @churrascaria/api test             # integração — precisa de churrascaria_test + Redis
+npm run -w @churrascaria/pdv-api test         # integração PDV — precisa de pdv_test
+npm run -w @churrascaria/web test             # unit do front (poucos; passWithNoTests)
+npm run -w @churrascaria/web test:e2e         # Playwright — exige API :3001 e Web :5173 NO AR
+
+# Um arquivo / um caso:
+npm run -w @churrascaria/api test -- tests/compras.test.ts
+npm run -w @churrascaria/api test -- -t "nome do caso"
+npm run -w @churrascaria/shared test -- src/business/dre.test.ts
+npm run -w @churrascaria/shared test:watch     # watch (só shared tem esse script)
+```
+`tests/setup.ts` aponta `DATABASE_URL` para `TEST_DATABASE_URL` (default `churrascaria_test`) e
+**aborta** se o nome do banco não contiver `test` — a suíte faz `deleteMany()` em tudo.
+
+**Produção (containers — ver `DEPLOY.md`, runbook validado em 2026-08-18):**
+```bash
+cp .env.producao.example .env.producao
+docker compose -f docker-compose.prod.yml --env-file .env.producao up -d --build
+# web :80 e pdv-web :8080 no host; APIs só na rede interna (proxy /api de cada front).
+# `api-migrate` roda `prisma migrate deploy` e sai; `scripts/postgres-init/` cria o banco `pdv`
+# APENAS na 1ª subida do volume — no compose de DEV isso continua sendo manual.
+```
+
+**Typecheck / lint / build:**
+```bash
+npx tsc --noEmit                 # dentro de apps/api, apps/web, ... (api e web são o mínimo)
+npm run lint -w @churrascaria/api    # eslint src (api, pdv-api, web, pdv-web, shared, contracts)
+npm run build -w @churrascaria/web   # tsc -b + vite build
+npm run format                       # prettier na raiz
+```
+
+---
+
+## 4. Stack Oficial
 
 **Permitido (estabelecido — use isto):**
 - Backend: **Fastify 4**, **Prisma 6**, **Zod**, **BullMQ + ioredis**, **@fastify/{jwt,helmet,cors,rate-limit,multipart,static,swagger}**, **bcryptjs**, **otplib** (2FA), **pdfkit**.
@@ -74,7 +173,7 @@ Testes usam bancos `churrascaria_test` / `pdv_test`.
 
 ---
 
-## 4. Convenções de Código
+## 5. Convenções de Código
 
 ### Backend (`apps/api/src`)
 - **Módulo por feature** em `modules/<feature>/`: `*.routes.ts` (HTTP + Zod schema inline), `*.service.ts` (orquestração/IO), reusa regra **pura** de `@churrascaria/shared`.
@@ -94,7 +193,7 @@ Testes usam bancos `churrascaria_test` / `pdv_test`.
 
 ---
 
-## 5. Padrões de Banco de Dados (Prisma / Postgres)
+## 6. Padrões de Banco de Dados (Prisma / Postgres)
 
 - **Multi-tenant**: quase toda tabela tem `empresaId` (ou `grupoId`); **sempre** filtre por escopo. Nunca query sem escopo de empresa em dado sensível.
 - **Soft-delete**: `deletedAt DateTime?` em Despesa/Receita/ItemEstoque/Pedido/Cliente/Fornecedor/Funcionario/Lead/Oportunidade → filtrar `deletedAt: null`.
@@ -105,7 +204,7 @@ Testes usam bancos `churrascaria_test` / `pdv_test`.
 
 ---
 
-## 6. Regras de Segurança
+## 7. Regras de Segurança
 
 - **JWT** access 8h **stateless** (CI 15m) + refresh 30d em `Sessao`. `/auth/refresh` reconstrói claims do banco. JWT_SECRET com fail-fast em produção.
 - **2FA TOTP** (otplib) + backup codes; gate de plataforma exige 2FA.
@@ -118,7 +217,7 @@ Testes usam bancos `churrascaria_test` / `pdv_test`.
 
 ---
 
-## 7. Checklist ANTES de alterar código
+## 8. Checklist ANTES de alterar código
 
 1. **Ler** os arquivos relacionados (módulo, service, rota, tela) — não edite às cegas.
 2. **Identificar impactos**: quem chama? quem depende? há blast radius (middleware/auth/contratos)?
@@ -126,7 +225,7 @@ Testes usam bancos `churrascaria_test` / `pdv_test`.
 4. **Procurar testes** que cobrem a área (`apps/api/tests/*`, `packages/shared/**/*.test.ts`).
 5. **Procurar a ADR** relacionada (`ARCHITECTURE_DECISIONS.md`) — não viole decisão consolidada.
 
-## 8. Checklist ANTES de criar código novo
+## 9. Checklist ANTES de criar código novo
 
 - Já existe algo parecido (helper/serviço/regra pura em `shared`)?
 - Já existe o **endpoint** (cheque `server.ts` + `*.routes.ts`)?
@@ -135,7 +234,7 @@ Testes usam bancos `churrascaria_test` / `pdv_test`.
 - Já existe a **tabela/campo** no `schema.prisma`?
 - A regra é pura? → vai para `packages/shared`. É cross-app? → `packages/contracts`.
 
-## 9. Checklist ANTES de alterar o banco
+## 10. Checklist ANTES de alterar o banco
 
 - Impacto em **migration** (gerar com `prisma migrate dev`; em prod `migrate deploy`).
 - Impacto no **Prisma Client** (`prisma generate`) e nos tipos consumidos.
@@ -143,7 +242,7 @@ Testes usam bancos `churrascaria_test` / `pdv_test`.
 - Impacto em **contratos/eventos** (se o campo trafega CRM↔PDV).
 - ⚠️ **Windows**: pare o dev server antes de `prisma migrate` (tsx segura o `query_engine` DLL → `EPERM`).
 
-## 10. Checklist ANTES de commit
+## 11. Checklist ANTES de commit
 
 - `npm run -w @churrascaria/shared test` (unit) e `npm run -w @churrascaria/api test` (integração).
 - `npx tsc --noEmit` no app afetado (typecheck) — web e api.
@@ -153,7 +252,7 @@ Testes usam bancos `churrascaria_test` / `pdv_test`.
 
 ---
 
-## 11. Estratégia de Implementação
+## 12. Estratégia de Implementação
 
 **Sempre:** Entender → Planejar → Validar (com o usuário, se houver decisão de negócio) → Implementar → Testar → Documentar (ADR se for decisão; atualizar PROJECT_MASTER_CONTEXT/CLAUDE se mudar contexto).
 
@@ -161,7 +260,7 @@ Testes usam bancos `churrascaria_test` / `pdv_test`.
 
 ---
 
-## 12. Áreas Sensíveis (alto cuidado, alto blast radius)
+## 13. Áreas Sensíveis (alto cuidado, alto blast radius)
 
 - **Auth / `middleware/auth.ts` / `plugins/jwt.ts`**: roda em ~100% das rotas. Mudança aqui afeta tudo. Revogação depende de Redis (fail-open).
 - **RBAC** (os dois sistemas): bug = vazamento cross-tenant ou bypass de permissão.
@@ -173,23 +272,23 @@ Testes usam bancos `churrascaria_test` / `pdv_test`.
 
 ---
 
-## 13. Dívidas Técnicas Conhecidas
+## 14. Dívidas Técnicas Conhecidas
 
-Fonte completa e priorizada: **`PROJECT_MASTER_CONTEXT.md` §15**. Resumo:
-- **Alta:** CI dispara só em `main` (trabalho é em `develop` → não roda CI); sem Dockerfile/deploy/rollback dos apps; restore de backup não comprovadamente testado.
-- **Média:** `/export` sem RBAC de módulo (bypass intra-tenant de financeiro); fail-open da revogação sem observabilidade (ADR-018); retenção/pruning de tabelas append-only; `montarCandidatos` (conciliação) sem filtro de data; Redis no caminho autenticado (latência global); README com contagens de teste desatualizadas + referência órfã a `spec-driven-system.md`; `packages/ui` sem `package.json` (vestigial).
+Fonte completa e priorizada: **`PROJECT_MASTER_CONTEXT.md` §15** — que ainda **não** reflete os commits de deploy/CI/desktop de ago/2026; confie no resumo abaixo e no código. Resumo:
+- **Alta:** backup mora **em um disco só** — a cópia externa existe mas só liga se `BACKUP_DIR_EXTERNO` estiver definido (`scripts/registrar-backup-diario.ps1 -BackupDirExterno ...`), P2 do `BACKUP_AUDIT.md`. (~~CI só em `main`~~ → resolvido: dispara em `main` **e** `develop`. ~~Sem Dockerfile/deploy/rollback~~ → resolvido: Dockerfiles + `docker-compose.prod.yml` + `DEPLOY.md`. ~~Restore não testado~~ → resolvido: DR provado por execução em 2026-07-04, `BACKUP_AUDIT.md` §3.)
+- **Média:** `/export` sem RBAC de módulo (bypass intra-tenant de financeiro); fail-open da revogação sem observabilidade (ADR-018); retenção/pruning de tabelas append-only; `montarCandidatos` (conciliação) sem filtro de data; Redis no caminho autenticado (latência global). (~~README desatualizado~~ → resolvido em 2026-08-27: contagens reais e referência órfã removida.)
 - **Baixa:** matriz RBAC da UI não expõe `exportar`; edição de permissão só no próximo login (consciente).
 
-## 14. Roadmap Atual
+## 15. Roadmap Atual
 
 Fonte completa: **`PROJECT_MASTER_CONTEXT.md` §16**. Resumo:
-- **Curto:** corrigir CI p/ `develop`; homologar (checklist ADR-018 + XML/extrato reais); testar restore; fechar achados Médios baratos.
-- **Médio:** observabilidade (logs+métricas+alertas+tracing); Dockerfile + pipeline deploy/rollback; retenção de append-only; conciliação operacional real (PIX/cartão N→1/boleto).
+- **Curto:** homologar (checklist ADR-018 + XML/extrato reais); ligar a cópia externa do backup (`BACKUP_DIR_EXTERNO`); fechar achados Médios baratos.
+- **Médio:** observabilidade (logs+métricas+alertas+tracing); pipeline de deploy automatizado (o runbook manual já existe em `DEPLOY.md`); retenção de append-only; conciliação operacional real (PIX/cartão N→1/boleto).
 - **Longo:** governança (troca de papel/delegação); gateway de pagamento; frete no CMV; amadurecer PDV-web e Mobile.
 
 ---
 
-## 15. Modo de Trabalho Obrigatório (agir como Tech Lead)
+## 16. Modo de Trabalho Obrigatório (agir como Tech Lead)
 
 Ao receber uma tarefa, percorra as 5 fases — **explicitamente**:
 
@@ -205,5 +304,5 @@ O Claude é **Tech Lead**: questiona, audita, prioriza e protege a arquitetura �
 - **Testes de API rodam SERIAL e contra `churrascaria_test`**: nunca rode dois processos vitest de API em paralelo (colidem no `resetDb`). Rode a suíte isolada.
 - **Redis precisa estar de pé** para login/auth (rate-limit + revogação); se cair, requests degradam (fail-open, mas lento).
 - **Windows + Prisma migrate**: pare o `tsx`/dev server antes (lock do `query_engine` DLL → `EPERM`).
-- **Infra dev**: `docker compose up -d` (postgres + redis). PDV usa banco `pdv` (criar manualmente — ver COMO_RODAR.md).
-- **Branch de trabalho:** `develop` (remoto `OYH0/Perseu`). **CI só roda em `main`** — confirme verde localmente antes do push.
+- **Infra dev**: `docker compose up -d` (postgres + redis). O compose de **dev** não roda `scripts/postgres-init/` — crie `pdv`, `churrascaria_test` e `pdv_test` à mão e rode `prisma migrate deploy` apontando para cada um (§3).
+- **Branch de trabalho:** `develop` (remoto `OYH0/Perseu`). O CI roda em `main` e `develop` — ainda assim confirme verde localmente antes do push.
