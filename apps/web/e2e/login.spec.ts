@@ -19,8 +19,10 @@ test.describe('Fluxo de login → dashboard', () => {
 
     await expect(page).toHaveURL('/');
     await expect(page.getByRole('heading', { name: 'Visão Geral' })).toBeVisible();
-    // KPI cards
-    await expect(page.getByText(/Receita hoje/i)).toBeVisible();
+    // KPI cards. O rótulo é "Receita" (não "Receita hoje"): desde os KPIs por
+    // período (ADR-017) o card segue o PeriodoContext, não o dia. `exact` evita
+    // casar com "Receitas" do menu e cair no strict mode do Playwright.
+    await expect(page.getByText('Receita', { exact: true })).toBeVisible();
     await expect(page.getByText(/Pedidos abertos/i)).toBeVisible();
   });
 

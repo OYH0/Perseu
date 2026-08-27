@@ -110,6 +110,9 @@ jobs:
           --health-interval 5s --health-timeout 3s --health-retries 10
     env:
       DATABASE_URL: postgresql://churrascaria:churrascaria_dev@localhost:5432/churrascaria?schema=public
+      # A suíte E2E loga a cada teste e estoura os 5 logins/min do anti-brute-force,
+      # derrubando testes que não têm relação com auth. Ignorado em produção.
+      LOGIN_RATE_LIMIT_MAX: '1000'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

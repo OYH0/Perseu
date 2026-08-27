@@ -17,7 +17,21 @@ import { prisma } from '../../db/prisma.js';
 import { registrarAuditoria } from '../audit/audit.service.js';
 
 // Rate limit estrito p/ rotas de credencial (#63). Frouxo em testes (suíte loga muito).
-const LIMITE_CREDENCIAL = { rateLimit: { max: process.env['NODE_ENV'] === 'test' ? 1000 : 5, timeWindow: '1 minute' } };
+/**
+ * Rotas de credencial: 5 tentativas/min por IP (anti brute force); 1000 sob
+ * NODE_ENV=test. `LOGIN_RATE_LIMIT_MAX` afrouxa o limite onde há muitos logins
+ * legítimos em sequência — é o caso do E2E, em que cada teste loga de novo e a
+ * suíte estoura os 5/min, derrubando testes que nada têm a ver com auth.
+ * O override é IGNORADO em produção: lá o limite é sempre 5.
+ */
+const OVERRIDE_CREDENCIAL = Number(process.env['LOGIN_RATE_LIMIT_MAX']);
+const MAX_CREDENCIAL =
+  process.env['NODE_ENV'] !== 'production' && Number.isFinite(OVERRIDE_CREDENCIAL) && OVERRIDE_CREDENCIAL > 0
+    ? OVERRIDE_CREDENCIAL
+    : process.env['NODE_ENV'] === 'test'
+      ? 1000
+      : 5;
+const LIMITE_CREDENCIAL = { rateLimit: { max: MAX_CREDENCIAL, timeWindow: '1 minute' } };
 
 const HORAS_RESET = 1;
 
