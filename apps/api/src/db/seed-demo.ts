@@ -7,9 +7,10 @@
  * estoque, pedidos, financeiro, compras/NF-e, conciliação bancária, centros de
  * custo, CRM comercial e RH.
  *
- * ADITIVO: não apaga nada do banco. Se um grupo demo já existir (detectado pelo
+ * ADITIVO por padrão: não apaga nada. Se um grupo demo já existir (detectado pelo
  * e-mail do master), ele é PULADO — rode `npm run db:seed:demo -- --reset` para
- * recriar apenas os grupos de demonstração.
+ * apagar e recriar apenas os grupos de demonstração (ver `limparDemo`). O --reset
+ * NÃO limpa a réplica do PDV (ADR-001) — o comando para isso é impresso na saída.
  *
  * Senha de todos os usuários: Perseu@2026
  */
@@ -25,6 +26,8 @@ const prisma = new PrismaClient();
 
 const SENHA = 'Perseu@2026';
 const PIN_PDV = '1234';
+/** `npm run db:seed:demo -- --reset`: apaga os grupos de demonstração antes de recriá-los. */
+const RESET = process.argv.includes('--reset');
 const PERM_TOTAL = [{ modulo: '*', acoes: ['visualizar', 'criar', 'editar', 'excluir', 'exportar'] }];
 /** Staff propositalmente limitado — serve para testar o RBAC de verdade. */
 const PERM_STAFF = [
@@ -237,6 +240,90 @@ const NICHOS: Nicho[] = [
     centros: { nome: 'Unidades', filhos: ['Bairro Novo', 'Praia'] },
   },
 ];
+
+/**
+ * `--reset`: apaga SOMENTE os grupos de demonstração (os de NICHOS) e recria tudo.
+ * Dados de qualquer outro tenant ficam intactos — por isso o escopo é sempre
+ * `grupoId in (...)` / `empresaId in (...)`, nunca `deleteMany()` sem filtro.
+ *
+ * A ordem espelha `apps/api/tests/helpers.ts::resetDb` (reversa de FK). O que o
+ * schema já derruba por cascata NÃO aparece aqui: PagamentoDespesa/RecebimentoReceita
+ * (via Despesa/Receita), ItemDocumentoCompra (via DocumentoCompra), EmpresaConfig
+ * (via Empresa) e TipoEstoque/Categoria (via Grupo).
+ *
+ * OperadorCaixa.grupoId é String solta (sem FK) — não cascateia, então é apagado
+ * explicitamente; senão sobrariam operadores órfãos com o código já em uso.
+ */
+async function limparDemo() {
+  if (process.env['NODE_ENV'] === 'production') {
+    throw new Error('[SEGURANÇA] --reset não roda com NODE_ENV=production.');
+  }
+
+  const grupos = await prisma.grupo.findMany({
+    where: { nome: { in: NICHOS.map((n) => n.grupo) } },
+    select: { id: true, nome: true, empresas: { select: { id: true } } },
+  });
+  if (grupos.length === 0) {
+    console.log('  RESET     nenhum grupo de demonstração encontrado — nada a apagar');
+    return;
+  }
+
+  const grupoIds = grupos.map((g) => g.id);
+  const empresaIds = grupos.flatMap((g) => g.empresas.map((e) => e.id));
+  // Usuários da demo são exatamente estes e-mails; assim nunca apagamos um
+  // usuário real que porventura tenha vínculo com uma empresa de demonstração.
+  const emails = NICHOS.flatMap((n) => ['master', 'admin', 'staff'].map((p) => p + '@' + n.slug + '.test'));
+
+  const emEmpresa = { empresaId: { in: empresaIds } };
+
+  await prisma.auditLog.deleteMany({ where: emEmpresa });
+  await prisma.backup.deleteMany({ where: emEmpresa });
+  // Compras-motor (antes de pedido/estoque/empresa por causa das FKs):
+  await prisma.vinculoProdutoFornecedor.deleteMany({ where: emEmpresa });
+  await prisma.documentoCompra.deleteMany({ where: emEmpresa });
+  // Conciliação bancária (transação → extrato → conta):
+  await prisma.transacaoBancaria.deleteMany({ where: emEmpresa });
+  await prisma.extratoBancario.deleteMany({ where: emEmpresa });
+  await prisma.contaBancaria.deleteMany({ where: emEmpresa });
+  await prisma.recorrenciaFinanceira.deleteMany({ where: emEmpresa });
+  await prisma.leadHistorico.deleteMany({ where: { lead: emEmpresa } });
+  await prisma.oportunidade.deleteMany({ where: emEmpresa });
+  await prisma.lead.deleteMany({ where: emEmpresa });
+  await prisma.movimentacaoEstoque.deleteMany({ where: { item: emEmpresa } });
+  await prisma.descongelamento.deleteMany({ where: { item: emEmpresa } });
+  // Transferencia.itemId é String solta (sem FK): o escopo vem pelas unidades.
+  await prisma.transferencia.deleteMany({ where: { OR: [{ origem: emEmpresa }, { destino: emEmpresa }] } });
+  await prisma.pedidoHistorico.deleteMany({ where: { pedido: emEmpresa } });
+  await prisma.itemPedido.deleteMany({ where: { pedido: emEmpresa } });
+  await prisma.pedido.deleteMany({ where: emEmpresa });
+  await prisma.alerta.deleteMany({ where: emEmpresa });
+  await prisma.itemEstoque.deleteMany({ where: emEmpresa });
+  await prisma.despesa.deleteMany({ where: emEmpresa });
+  await prisma.receita.deleteMany({ where: emEmpresa });
+  await prisma.centroCusto.deleteMany({ where: emEmpresa }); // após despesa/receita
+  await prisma.cliente.deleteMany({ where: emEmpresa });
+  await prisma.fornecedor.deleteMany({ where: emEmpresa });
+  await prisma.funcionario.deleteMany({ where: emEmpresa });
+  await prisma.operadorCaixa.deleteMany({ where: { grupoId: { in: grupoIds } } });
+  await prisma.userPreference.deleteMany({ where: { usuario: { email: { in: emails } } } });
+  await prisma.sessao.deleteMany({ where: { usuario: { email: { in: emails } } } });
+  await prisma.conviteUsuario.deleteMany({ where: emEmpresa });
+  await prisma.usuarioEmpresa.deleteMany({ where: emEmpresa });
+  await prisma.usuario.deleteMany({ where: { email: { in: emails } } });
+  await prisma.unidade.deleteMany({ where: emEmpresa });
+  await prisma.assinatura.deleteMany({ where: { grupoId: { in: grupoIds } } });
+  await prisma.empresa.deleteMany({ where: { id: { in: empresaIds } } });
+  // Grupo por último: cascateia TipoEstoque + Categoria.
+  await prisma.grupo.deleteMany({ where: { id: { in: grupoIds } } });
+
+  console.log('  RESET     ' + grupos.map((g) => g.nome).join(', ') + ' (apagados)');
+  // ADR-001: o CRM não escreve no banco do PDV — nem para limpar. Como as empresas
+  // recriadas ganham ids novos, a réplica antiga vira órfã (invisível no PDV, pois o
+  // operador só enxerga as empresas autorizadas, mas acumula a cada --reset).
+  console.log('  AVISO     a réplica do PDV NÃO é limpa aqui (ADR-001). Para zerá-la:');
+  console.log('            docker exec churrascaria-postgres psql -U churrascaria -d pdv \\');
+  console.log('              -c \'TRUNCATE "ProdutoPdv","ClientePdv","OperadorPdv","EmpresaPdv","EventoProcessado" CASCADE\'');
+}
 
 async function garantirDev() {
   const email = 'dev@perseu.test';
@@ -636,6 +723,11 @@ async function main() {
   console.log('\n╔══════════════════════════════════════════════════════╗');
   console.log('║   PERSEU — seed de demonstração (3 nichos)           ║');
   console.log('╚══════════════════════════════════════════════════════╝\n');
+
+  if (RESET) {
+    await limparDemo();
+    console.log('');
+  }
 
   await garantirDev();
   console.log('');
