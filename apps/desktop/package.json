@@ -2,12 +2,14 @@
   "name": "@churrascaria/desktop",
   "version": "1.0.0",
   "private": true,
-  "description": "Perseu Desktop — aplicativo Windows (shell Electron sobre o CRM web)",
+  "description": "Perseu Desktop — aplicativo Windows/Linux (shell Electron sobre o CRM web)",
   "main": "src/main.js",
   "scripts": {
     "dev": "electron .",
     "build:win": "electron-builder --win --publish never",
-    "build:win:portable": "electron-builder --win portable --publish never"
+    "build:win:portable": "electron-builder --win portable --publish never",
+    "build:linux": "electron-builder --linux AppImage --publish never",
+    "build:linux:deb": "electron-builder --linux deb --publish never"
   },
   "devDependencies": {
     "electron": "^33.2.1",
@@ -42,6 +44,20 @@
         }
       ],
       "icon": "build/icon.ico",
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "Office",
+      "synopsis": "Perseu — CRM/ERP white-label",
       "artifactName": "${productName}-${version}-${arch}.${ext}"
     },
     "nsis": {
