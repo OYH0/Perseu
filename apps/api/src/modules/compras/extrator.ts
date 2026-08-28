@@ -39,6 +39,13 @@ export interface ExtracaoDocumento {
   condicaoPagamento: string | null;
   parcelas: NFeParcela[];
   itens: ExtracaoItem[];
+  /**
+   * NF que refere outro documento (<NFref>) ou sem pagamento (tPag=90) — em geral
+   * derivada de cupom fiscal, com risco de duplicar a conta a pagar. É propriedade
+   * do DOCUMENTO, não do formato: por isso vive aqui, e não numa regex sobre o XML
+   * lá no preview (que agora também atende extração por IA).
+   */
+  derivadoDeCupom: boolean;
   bruto: unknown; // payload original (auditoria / reprocesso)
 }
 
@@ -66,6 +73,7 @@ export function extrairDeXml(xml: string): ExtracaoDocumento {
     frete: nfe.frete,
     outras: nfe.outras,
     condicaoPagamento: nfe.parcelas.length > 1 ? `${nfe.parcelas.length}x (duplicatas)` : null,
+    derivadoDeCupom: /<(?:[\w-]+:)?NFref\b/i.test(xml) || /<(?:[\w-]+:)?tPag>\s*90\s*</i.test(xml),
     parcelas: nfe.parcelas,
     itens: nfe.itens.map((i) => ({
       descricaoNota: i.descricao,
@@ -83,15 +91,5 @@ export function extrairDeXml(xml: string): ExtracaoDocumento {
   };
 }
 
-/**
- * Extração por IA (PDF / imagem / foto / WhatsApp). Seam para a Fase 2: aqui entra
- * o OCR + LLM (Claude vision) que devolve o mesmo `ExtracaoDocumento`. Enquanto a
- * credencial/serviço não estiver configurado, falha de forma clara — sem fingir.
- */
-export async function extrairPorIa(_arquivo: Buffer, _mime: string): Promise<ExtracaoDocumento> {
-  throw new ExtracaoError(
-    501,
-    'Extração por IA (PDF/imagem) ainda não configurada. Por ora, envie o XML da NF-e ou cadastre manualmente.',
-    'ia_indisponivel',
-  );
-}
+/* A extração por IA (NFS-e, foto) vive em `ia-extrator.ts` — este arquivo fica com
+   o contrato e o caminho determinístico, sem depender do SDK do modelo. */

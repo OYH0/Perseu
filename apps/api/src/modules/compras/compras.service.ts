@@ -104,8 +104,18 @@ export interface PreviewCompra {
 const soDig = (s: string | null | undefined): string => (s ?? '').replace(/\D/g, '');
 
 export async function montarPreviewXml(empresaId: string, xml: string): Promise<PreviewCompra> {
-  const ex = extrairDeXml(xml); // lança ExtracaoError se inválido — a rota traduz
-  if (ex.itens.length === 0) throw new CompraError(422, 'NF-e sem itens legíveis.', 'sem_itens');
+  return montarPreview(empresaId, extrairDeXml(xml)); // lança ExtracaoError se inválido — a rota traduz
+}
+
+/**
+ * Preview a partir de uma extração já pronta, venha ela de onde vier (XML, IA).
+ *
+ * O motor conhece `ExtracaoDocumento`, não a origem — é o que permite a leitura por
+ * IA cair exatamente na mesma conferência do XML, com o mesmo matching e os mesmos
+ * avisos, sem um segundo caminho de aprovação para manter.
+ */
+export async function montarPreview(empresaId: string, ex: ExtracaoDocumento): Promise<PreviewCompra> {
+  if (ex.itens.length === 0) throw new CompraError(422, 'Documento sem itens legíveis.', 'sem_itens');
 
   // Fornecedor: casa por CNPJ (dígitos), pois o banco pode ter máscara.
   let fornecedor: PreviewCompra['fornecedor'] = { cadastrado: false, ativo: false, id: null, nome: null };
@@ -152,8 +162,7 @@ export async function montarPreviewXml(empresaId: string, xml: string): Promise<
     const rs = (n: number) => `R$ ${n.toFixed(2).replace('.', ',')}`;
     avisos.push(`Parcelas somam ${rs(confParc.soma)}, mas a nota é ${rs(ex.valorTotal ?? 0)} (diferença ${rs(confParc.diferenca)}) — confira as duplicatas antes de aprovar.`);
   }
-  // NF derivada de cupom fiscal: <NFref> (refere outro doc) ou tPag=90 (sem pagamento).
-  if (/<(?:[\w-]+:)?NFref\b/i.test(xml) || /<(?:[\w-]+:)?tPag>\s*90\s*</i.test(xml)) {
+  if (ex.derivadoDeCupom) {
     avisos.push('Documento derivado de cupom fiscal — verifique se o pagamento já ocorreu (risco de duplicar a conta a pagar).');
   }
 

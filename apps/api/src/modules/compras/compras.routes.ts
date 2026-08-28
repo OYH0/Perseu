@@ -10,8 +10,9 @@ import { prisma } from '../../db/prisma.js';
 import { extrairDeXml, ExtracaoError, type ExtracaoDocumento } from './extrator.js';
 import { buscarXmlPorChave, buscaSefazDisponivel } from './sefaz.service.js';
 import { acharChaveNoPdf } from './pdf-chave.js';
+import { extrairPorIa, iaDisponivel } from './ia-extrator.js';
 import {
-  criarDocumento, montarPreviewXml, listarDocumentos, obterDocumento, revincularItem,
+  criarDocumento, montarPreviewXml, montarPreview, listarDocumentos, obterDocumento, revincularItem,
   aprovarDocumento, historicoFornecedor, criarProdutoEVincular, rastreabilidadeDocumento, CompraError,
 } from './compras.service.js';
 
@@ -127,6 +128,25 @@ async function identificarPorChave(empresaId: string, chave: string) {
   };
 }
 
+/**
+ * Lê o documento por IA e devolve o mesmo envelope da chave, para a tela não
+ * precisar saber de onde veio. Os avisos de confiança entram JUNTO com os avisos
+ * do preview: quem confere vê tudo num lugar só.
+ */
+async function lerPorIa(empresaId: string, arquivo: Buffer, mime: string) {
+  const { extracao, avisos } = await extrairPorIa(arquivo, mime);
+  const preview = await montarPreview(empresaId, extracao);
+  return {
+    identificacao: null,
+    jaImportado: false,
+    documentoExistenteId: null,
+    preview: { ...preview, avisos: [...avisos, ...preview.avisos] },
+    extracao,
+    origem: 'ia' as const,
+    buscaIndisponivel: null,
+  };
+}
+
 const comprasRoutes: FastifyPluginAsync = async (app) => {
   // GET /compras/documentos?status=
   app.get('/documentos', { onRequest: [app.authenticate] }, async (request, reply) => {
@@ -199,7 +219,7 @@ const comprasRoutes: FastifyPluginAsync = async (app) => {
   app.get('/capacidades', { onRequest: [app.authenticate] }, async (request, reply) => {
     const empresaId = resolverEmpresa(request.user as JwtPayload, request);
     if (!empresaId) return reply.code(400).send({ error: SEM_EMPRESA });
-    return reply.send({ xml: true, chave: true, buscaSefaz: buscaSefazDisponivel(empresaId), ocr: false });
+    return reply.send({ xml: true, chave: true, buscaSefaz: buscaSefazDisponivel(empresaId), ocr: iaDisponivel() });
   });
 
   // POST /compras/documentos/xml — CONFIRMA: extrai e grava (após o preview).
@@ -240,6 +260,7 @@ const comprasRoutes: FastifyPluginAsync = async (app) => {
       outras: 0,
       condicaoPagamento: input.condicaoPagamento ?? null,
       parcelas: [],
+      derivadoDeCupom: false,
       itens: input.itens.map((i) => ({
         descricaoNota: i.descricaoNota, codigoFornecedor: i.codigoFornecedor ?? null,
         gtin: i.gtin ?? null, ncm: null,
@@ -275,7 +296,11 @@ const comprasRoutes: FastifyPluginAsync = async (app) => {
     }
 
     const chave = acharChaveNoPdf(buf);
-    if (!chave) {
+    if (chave) return reply.send(await identificarPorChave(empresaId, chave));
+
+    // Sem chave: é NFS-e, scan ou foto. Só aqui a IA entra — depois de esgotar o
+    // que é determinístico e de graça (ADR-016).
+    if (!iaDisponivel()) {
       return reply.code(422).send({
         error:
           'Não foi possível ler a chave de acesso neste PDF — ele pode ser uma imagem escaneada ' +
@@ -283,7 +308,27 @@ const comprasRoutes: FastifyPluginAsync = async (app) => {
         code: 'chave_nao_encontrada',
       });
     }
-    return reply.send(await identificarPorChave(empresaId, chave));
+    try {
+      return reply.send(await lerPorIa(empresaId, buf, 'application/pdf'));
+    } catch (e) { return tratar(e, reply); }
+  });
+
+  // POST /compras/documentos/foto — imagem (NFS-e fotografada, print, scan).
+  //
+  // Imagem não tem camada de texto: aqui a IA é o único caminho. A saída é a MESMA
+  // `ExtracaoDocumento` do XML, então cai na mesma conferência, com o mesmo matching
+  // e a mesma aprovação — não existe atalho para o dado entrar sem passar por olho
+  // humano (ADR-016/007).
+  app.post('/documentos/foto', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const empresaId = resolverEmpresa(request.user as JwtPayload, request);
+    if (!empresaId) return reply.code(400).send({ error: SEM_EMPRESA });
+
+    const arquivo = await request.file();
+    if (!arquivo) return reply.code(400).send({ error: 'Envie uma imagem.', code: 'sem_arquivo' });
+
+    try {
+      return reply.send(await lerPorIa(empresaId, await arquivo.toBuffer(), arquivo.mimetype));
+    } catch (e) { return tratar(e, reply); }
   });
 
   // PATCH /compras/itens/:id — vincular/ignorar/marcar como novo.

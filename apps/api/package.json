@@ -19,6 +19,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.122.0",
     "@churrascaria/contracts": "*",
     "@churrascaria/shared": "*",
     "@fastify/cookie": "^9.4.0",

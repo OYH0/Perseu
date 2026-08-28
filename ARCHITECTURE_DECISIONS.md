@@ -696,10 +696,29 @@ entradas, da mais confiável para a menos, é decisão consolidada:
    Nunca fica pior que antes da rota existir. Se a taxa de acerto em notas reais
    decepcionar, aquele arquivo é o ponto de troca por uma biblioteca completa:
    nada mais no motor depende de como o texto foi obtido.
-4. **OCR/LLM** (`extrairPorIa`) — último recurso: foto, scan sem texto e NFS-e
-   municipal, que não tem chave nacional nem trafega no DFe da SEFAZ. Aqui a
-   conferência é **obrigatória** e a confiança por campo (`confiancaMedia`) é
-   parte do dado, não enfeite.
+4. **Leitura por IA** (`ia-extrator.ts`) — último recurso: foto, scan sem texto e
+   NFS-e municipal, que não tem chave nacional nem trafega no DFe da SEFAZ.
+   Implementado com Claude (`claude-opus-5`) via SDK oficial, usando
+   **structured outputs**: o modelo é obrigado pelo schema a devolver a forma
+   esperada, com números como números — não é "peça JSON e torça". O prompt manda
+   devolver `null` no que não estiver legível, porque campo vazio é melhor que
+   número inventado quando o destino é estoque e conta a pagar.
+
+   Duas defesas, e as duas são o ponto:
+   - **Confiança por campo** (0-100) vem na mesma resposta; abaixo de 80 o campo
+     vira AVISO no preview, com o percentual e o que fazer. O usuário vê o que
+     está fraco *antes* de aprovar.
+   - **Conferência obrigatória**: a saída é a mesma `ExtracaoDocumento` do XML, e
+     por isso cai na mesma tela, com o mesmo matching e a mesma aprovação. Não há
+     caminho curto para o dado entrar sem passar por olho humano.
+
+   Sem `ANTHROPIC_API_KEY` a rota recusa dizendo o porquê e aponta os caminhos
+   determinísticos — nunca finge que leu. `GET /compras/capacidades` expõe isso,
+   e a UI só oferece o envio de foto quando está ligado.
+
+   Custo é decisão de operação, não de código: cada documento lido é uma chamada
+   paga, e é por isso que a IA fica DEPOIS de XML, chave e PDF-por-texto na
+   ordem — quando um deles resolve, a IA nem é alcançada.
 
 **Por que a ordem importa, e não é preferência de custo.** A cascata alimenta
 estoque, custo médio e conta a pagar. Um erro de leitura não produz "texto

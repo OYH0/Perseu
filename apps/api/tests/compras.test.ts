@@ -568,4 +568,63 @@ describe('#68 Compras como motor', () => {
     expect(r.statusCode).toBe(422);
     expect(r.json().code).toBe('nao_e_pdf');
   });
+
+  /* ── Leitura por IA: NFS-e e foto (ADR-016 fase 4) ────────────────────────── */
+
+  it('FOTO sem ANTHROPIC_API_KEY: recusa dizendo o porquê, sem fingir leitura', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const app = await getApp();
+
+    const form = new FormData();
+    form.append('arquivo', new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: 'image/jpeg' }), 'nota.jpg');
+
+    const r = await app.inject({
+      method: 'POST', url: '/compras/documentos/foto',
+      headers: { authorization: `Bearer ${token}` },
+      payload: form,
+    });
+    expect(r.statusCode).toBe(501);
+    expect(r.json().code).toBe('ia_indisponivel');
+    expect(r.json().error).toMatch(/XML da NF-e|chave de acesso|manualmente/i);
+  });
+
+  it('CAPACIDADES: ocr reflete a credencial da IA', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const app = await getApp();
+    const r = await app.inject({ method: 'GET', url: '/compras/capacidades', headers: { authorization: `Bearer ${token}` } });
+    expect(r.json().ocr).toBe(false); // suíte roda sem ANTHROPIC_API_KEY
+  });
+
+  it('CONFIANÇA: campo abaixo do piso vira aviso legível para quem confere', async () => {
+    const { avisosDeConfianca } = await import('../src/modules/compras/ia-extrator.js');
+
+    expect(avisosDeConfianca({ fornecedor: 95, numeroNota: 90, valorTotal: 88, itens: 92 })).toEqual([]);
+
+    const avisos = avisosDeConfianca({ fornecedor: 42, numeroNota: 90, valorTotal: 61, itens: 95 });
+    expect(avisos).toHaveLength(2);
+    expect(avisos[0]).toMatch(/fornecedor.*42%/i);
+    expect(avisos[1]).toMatch(/valor total.*61%/i);
+    // O aviso tem de dizer o que fazer, não só que está ruim.
+    expect(avisos[0]).toMatch(/confira/i);
+  });
+
+  it('PDF sem chave e sem IA: mensagem manda digitar a chave (não erro genérico)', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const app = await getApp();
+
+    const pdf = await gerarDanfePdf(null);
+    const form = new FormData();
+    form.append('arquivo', new Blob([new Uint8Array(pdf)], { type: 'application/pdf' }), 'scan.pdf');
+
+    const r = await app.inject({
+      method: 'POST', url: '/compras/documentos/upload',
+      headers: { authorization: `Bearer ${token}` },
+      payload: form,
+    });
+    expect(r.statusCode).toBe(422);
+    expect(r.json().code).toBe('chave_nao_encontrada');
+  });
 });

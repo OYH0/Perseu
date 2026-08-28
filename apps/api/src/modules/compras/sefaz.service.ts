@@ -35,7 +35,7 @@
  *
  * 4. **Cobre NF-e, não NFS-e.** Nota de serviço é municipal e não trafega no DFe
  *    da SEFAZ. Para NFS-e o caminho continua sendo XML da prefeitura ou OCR
- *    (`extrator.ts::extrairPorIa`).
+ *    (`ia-extrator.ts::extrairPorIa`).
  */
 
 export type ResultadoBusca =

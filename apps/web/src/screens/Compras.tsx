@@ -154,7 +154,8 @@ interface IdentificacaoChave {
   modelo: string; serie: string; numero: string; competencia: string;
 }
 interface RespostaChave {
-  identificacao: IdentificacaoChave;
+  /** null quando o documento veio por leitura de IA (NFS-e/foto não têm chave). */
+  identificacao: IdentificacaoChave | null;
   jaImportado: boolean;
   documentoExistenteId: string | null;
   preview: PreviewCompra | null;
@@ -178,6 +179,23 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
   // antes de qualquer conferência.
   // PDF: a chave sai da camada de texto no servidor — mesmo destino da chave
   // digitada, só muda por onde ela chegou.
+  const capacidades = useQuery({
+    queryKey: ['compras', 'capacidades', empresaId],
+    queryFn: async () => (await api.get<{ xml: boolean; chave: boolean; buscaSefaz: boolean; ocr: boolean }>('/compras/capacidades', { params: { empresaId } })).data,
+  });
+
+  // Foto/print: sem camada de texto, só a IA lê. Só aparece se estiver configurada
+  // — prometer um caminho que responde 501 seria pior que não oferecer.
+  const porFoto = useMutation({
+    mutationFn: async (arquivo: File) => {
+      const fd = new FormData();
+      fd.append('arquivo', arquivo);
+      return (await api.post<RespostaChave>(`/compras/documentos/foto?empresaId=${empresaId}`, fd)).data;
+    },
+    onSuccess: (r) => { setErro(null); if (r.preview) setPreview(r.preview); },
+    onError: (e: unknown) => setErro((e as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Falha ao ler a imagem.'),
+  });
+
   const porPdf = useMutation({
     mutationFn: async (arquivo: File) => {
       const fd = new FormData();
@@ -185,7 +203,7 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
       return (await api.post<RespostaChave>(`/compras/documentos/upload?empresaId=${empresaId}`, fd)).data;
     },
     onSuccess: (r) => {
-      setErro(null); setRespChave(r); setChave(r.identificacao.chave);
+      setErro(null); setRespChave(r); if (r.identificacao) setChave(r.identificacao.chave);
       if (r.preview) { setPreview(r.preview); setXml(r.xml ?? ''); }
     },
     onError: (e: unknown) => setErro((e as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Falha ao ler o PDF.'),
@@ -291,7 +309,7 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
                 />
               </label>
 
-              {respChave && (
+              {respChave?.identificacao && (
                 <div style={{ border: '1px solid var(--bd-1)', borderRadius: 8, padding: 12, background: 'var(--bg-0)', fontSize: 14 }}>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
                     <Campo label="Emitente (CNPJ)"><span style={{ fontSize: 14, color: 'var(--fg-0)' }}>{respChave.identificacao.emitenteCnpjFormatado}</span></Campo>
@@ -322,9 +340,26 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
                 </div>
               )}
 
+              {capacidades.data?.ocr && (
+                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '12px 14px', border: '1.5px dashed var(--bd-2)', borderRadius: 8, background: 'var(--bg-0)', cursor: porFoto.isPending ? 'progress' : 'pointer', textAlign: 'center' }}>
+                  <Icons.eye size={16} />
+                  <span style={{ fontSize: 14 }}>
+                    {porFoto.isPending ? 'Lendo o documento…' : 'ou envie uma foto / NFS-e — leitura assistida, com conferência'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    disabled={porFoto.isPending}
+                    onChange={(e) => { const f = e.target.files?.[0]; if (f) { setErro(null); setRespChave(null); porFoto.mutate(f); } }}
+                  />
+                </label>
+              )}
+
               <div style={{ fontSize: 13, color: 'var(--fg-3)', lineHeight: 1.5 }}>
                 A chave identifica a nota na hora. Com a busca automática ligada, o XML
                 oficial vem da SEFAZ — sem digitar valor nenhum.
+                {capacidades.data?.ocr && ' Foto e NFS-e são lidas por IA: os campos incertos aparecem como aviso na conferência.'}
               </div>
             </>
           )}
