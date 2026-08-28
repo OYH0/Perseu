@@ -47,6 +47,11 @@ const manualSchema = z.object({
   fornecedorNome: z.string().min(2).max(120),
   fornecedorCnpj: z.string().max(20).optional().nullable(),
   numeroNota: z.string().max(40).optional().nullable(),
+  // Chave conhecida (lida do QR/DANFE) mesmo sem o XML: GRAVAR é o que faz a
+  // trava de duplicata funcionar depois, e é o que liga este lançamento manual
+  // à mesma nota se o XML aparecer mais tarde.
+  chaveNfe: z.string().max(60).optional().nullable(),
+  serie: z.string().max(10).optional().nullable(),
   dataEmissao: z.string().datetime().optional().nullable(),
   condicaoPagamento: z.string().max(60).optional().nullable(),
   itens: z.array(z.object({
@@ -215,13 +220,19 @@ const comprasRoutes: FastifyPluginAsync = async (app) => {
     const empresaId = resolverEmpresa(request.user as JwtPayload, request);
     if (!empresaId) return reply.code(400).send({ error: SEM_EMPRESA });
     const input = manualSchema.parse(request.body);
+    // Se veio chave, ela tem de ser válida — senão a trava de duplicata passaria a
+    // comparar lixo, e um erro de digitação viraria uma nota "diferente".
+    const chaveNormalizada = input.chaveNfe ? extrairChaveNFe(input.chaveNfe) : null;
+    if (input.chaveNfe && !chaveNormalizada) {
+      return reply.code(422).send({ error: 'Chave de acesso inválida.', code: 'chave_invalida' });
+    }
     const ex: ExtracaoDocumento = {
       origem: 'manual',
       fornecedorNome: input.fornecedorNome,
       fornecedorCnpj: input.fornecedorCnpj ?? null,
       numeroNota: input.numeroNota ?? null,
-      chaveNfe: null,
-      serie: null,
+      chaveNfe: chaveNormalizada,
+      serie: input.serie ?? null,
       dataEmissao: input.dataEmissao ? new Date(input.dataEmissao) : null,
       valorTotal: input.itens.reduce((s, i) => s + i.quantidade * i.valorUnitario, 0),
       valorBruto: input.itens.reduce((s, i) => s + i.quantidade * i.valorUnitario, 0),

@@ -447,4 +447,45 @@ describe('#68 Compras como motor', () => {
     expect(r.statusCode).toBe(200);
     expect(r.json()).toMatchObject({ xml: true, chave: true, buscaSefaz: false, ocr: false });
   });
+
+  it('MANUAL com chave: grava a chave e a duplicata passa a valer', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const app = await getApp();
+
+    const criar = () => app.inject({
+      method: 'POST', url: '/compras/documentos/manual',
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        fornecedorNome: 'Frigorifico XYZ Ltda', fornecedorCnpj: '12345678000190',
+        numeroNota: '1', serie: '1', chaveNfe: CHAVE_VALIDA,
+        itens: [{ descricaoNota: 'PICANHA BOV RESF', quantidade: 25, unidade: 'KG', valorUnitario: 48.9 }],
+      },
+    });
+
+    const r1 = await criar();
+    expect(r1.statusCode).toBe(201);
+    expect(r1.json().chaveNfe).toBe(CHAVE_VALIDA);
+
+    // Sem gravar a chave, o mesmo papel entraria duas vezes.
+    const r2 = await criar();
+    expect(r2.statusCode).toBe(409);
+    expect(r2.json().code).toBe('NFE_DUPLICADA');
+  });
+
+  it('MANUAL: chave com DV errado é recusada (não vira duplicata falsa)', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const app = await getApp();
+    const r = await app.inject({
+      method: 'POST', url: '/compras/documentos/manual',
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        fornecedorNome: 'Fornecedor X', chaveNfe: '35260612345678000190550010000000000011234567',
+        itens: [{ descricaoNota: 'item', quantidade: 1, valorUnitario: 10 }],
+      },
+    });
+    expect(r.statusCode).toBe(422);
+    expect(r.json().code).toBe('chave_invalida');
+  });
 });

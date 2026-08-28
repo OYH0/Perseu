@@ -4,6 +4,7 @@ import { api, type Paginated } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
 import { useGrupo } from '../grupo/GrupoContext';
 import { Badge, Button, Card, Input, PageHeader, thStyle, tdStyle } from '../ui/primitives';
+import { formatarMoeda } from '@churrascaria/shared';
 import { Modal } from '../ui/Modal';
 import { Segmented } from '../ui/Segmented';
 import { ScannerNota } from '../ui/ScannerNota';
@@ -162,7 +163,9 @@ interface RespostaChave {
 }
 
 function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; onClose: () => void; onCriado: (id: string) => void }) {
-  const [modo, setModo] = useState<'xml' | 'chave'>('xml');
+  const [modo, setModo] = useState<'xml' | 'chave' | 'manual'>('xml');
+  // Pré-preenchimento vindo da chave: o que os 44 dígitos já revelam.
+  const [prefill, setPrefill] = useState<IdentificacaoChave | null>(null);
   const [xml, setXml] = useState('');
   const [chave, setChave] = useState('');
   const [scanner, setScanner] = useState(false);
@@ -216,6 +219,7 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
             segmentos={[
               { id: 'xml', label: 'XML da NF-e' },
               { id: 'chave', label: 'Chave de acesso' },
+              { id: 'manual', label: 'Manual' },
             ]}
             valor={modo}
             onChange={(m) => { setModo(m); setErro(null); setRespChave(null); }}
@@ -272,6 +276,16 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
                   {respChave.buscaIndisponivel && !respChave.jaImportado && (
                     <div style={{ marginTop: 10, color: 'var(--fg-2)', lineHeight: 1.5 }}>
                       {respChave.buscaIndisponivel}
+                      <div style={{ marginTop: 8 }}>
+                        {/* A chave já deu emitente, número, série e competência —
+                            resta digitar os itens, não a nota inteira. */}
+                        <Button
+                          icon={<Icons.edit size={13} />}
+                          onClick={() => { setPrefill(respChave.identificacao); setModo('manual'); }}
+                        >
+                          Cadastrar manualmente com estes dados
+                        </Button>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -284,8 +298,19 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
             </>
           )}
 
+          {modo === 'manual' && (
+            <FormularioManual
+              empresaId={empresaId}
+              prefill={prefill}
+              onCancelar={onClose}
+              onCriado={onCriado}
+              onErro={setErro}
+            />
+          )}
+
           {erro && <div style={{ background: 'var(--danger-soft)', color: 'var(--danger)', padding: '8px 10px', borderRadius: 7, fontSize: 14 }}>{erro}</div>}
 
+          {modo !== 'manual' && (
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
             <Button onClick={onClose}>Cancelar</Button>
             {modo === 'xml' ? (
@@ -300,6 +325,7 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
               </Button>
             )}
           </div>
+          )}
         </div>
       </Modal>
       {scanner && (
@@ -720,6 +746,124 @@ function Campo({ label, children, style }: { label: string; children: React.Reac
     <div style={{ display: 'flex', flexDirection: 'column', gap: 5, ...style }}>
       <label style={{ fontSize: 13, color: 'var(--fg-3)', fontWeight: 600 }}>{label}</label>
       {children}
+    </div>
+  );
+}
+
+/* ─── Cadastro manual (com ou sem chave) ───────────────────────────────────
+ *
+ * O backend já tinha `POST /compras/documentos/manual`, mas nenhuma tela o usava:
+ * a UI prometia "cadastre manualmente" e não havia onde. Quando vem da chave, o
+ * cabeçalho da nota chega pronto — resta digitar os ITENS, que é o único dado que
+ * nem a chave nem o QR carregam.
+ */
+interface LinhaManual { descricaoNota: string; quantidade: string; unidade: string; valorUnitario: string }
+
+const LINHA_VAZIA: LinhaManual = { descricaoNota: '', quantidade: '', unidade: '', valorUnitario: '' };
+
+function FormularioManual({
+  empresaId, prefill, onCancelar, onCriado, onErro,
+}: {
+  empresaId: string;
+  prefill: IdentificacaoChave | null;
+  onCancelar: () => void;
+  onCriado: (id: string) => void;
+  onErro: (e: string | null) => void;
+}) {
+  const [fornecedorNome, setFornecedorNome] = useState('');
+  const [fornecedorCnpj, setFornecedorCnpj] = useState(prefill?.emitenteCnpj ?? '');
+  const [numeroNota, setNumeroNota] = useState(prefill?.numero ?? '');
+  const [serie, setSerie] = useState(prefill?.serie ?? '');
+  const [linhas, setLinhas] = useState<LinhaManual[]>([{ ...LINHA_VAZIA }]);
+
+  const num = (v: string) => Number(v.replace(',', '.')) || 0;
+  const total = linhas.reduce((s, l) => s + num(l.quantidade) * num(l.valorUnitario), 0);
+  const validas = linhas.filter((l) => l.descricaoNota.trim() && num(l.quantidade) > 0);
+  const podeGravar = fornecedorNome.trim().length >= 2 && validas.length > 0;
+
+  const gravar = useMutation({
+    mutationFn: async () =>
+      (await api.post<{ id: string }>('/compras/documentos/manual', {
+        empresaId,
+        fornecedorNome: fornecedorNome.trim(),
+        fornecedorCnpj: fornecedorCnpj.replace(/\D/g, '') || null,
+        numeroNota: numeroNota || null,
+        serie: serie || null,
+        chaveNfe: prefill?.chave ?? null,
+        itens: validas.map((l) => ({
+          descricaoNota: l.descricaoNota.trim(),
+          quantidade: num(l.quantidade),
+          unidade: l.unidade || null,
+          valorUnitario: num(l.valorUnitario),
+        })),
+      })).data,
+    onSuccess: (d) => onCriado(d.id),
+    onError: (e: unknown) =>
+      onErro((e as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Falha ao gravar.'),
+  });
+
+  const editar = (i: number, patch: Partial<LinhaManual>) =>
+    setLinhas((ls) => ls.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {prefill && (
+        <div style={{ background: 'var(--success-soft)', color: 'var(--success)', padding: '8px 10px', borderRadius: 7, fontSize: 13 }}>
+          Cabeçalho preenchido pela chave — confira o fornecedor e digite os itens.
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
+        <Campo label="Fornecedor">
+          <Input value={fornecedorNome} onChange={(e) => setFornecedorNome(e.target.value)} placeholder="Razão social" style={{ width: '100%' }} />
+        </Campo>
+        <Campo label="CNPJ">
+          <Input value={fornecedorCnpj} onChange={(e) => setFornecedorCnpj(e.target.value)} placeholder="só dígitos" style={{ width: '100%' }} />
+        </Campo>
+        <Campo label="Nota nº">
+          <Input value={numeroNota} onChange={(e) => setNumeroNota(e.target.value)} style={{ width: '100%' }} />
+        </Campo>
+        <Campo label="Série">
+          <Input value={serie} onChange={(e) => setSerie(e.target.value)} style={{ width: '100%' }} />
+        </Campo>
+      </div>
+
+      <div>
+        <div style={{ fontSize: 13, color: 'var(--fg-3)', fontWeight: 600, marginBottom: 6 }}>Itens da nota</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {linhas.map((l, i) => (
+            <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(120px, 2fr) 68px 62px 84px 30px', gap: 6, alignItems: 'center' }}>
+              <Input value={l.descricaoNota} onChange={(e) => editar(i, { descricaoNota: e.target.value })} placeholder="Descrição como está na nota" style={{ width: '100%' }} />
+              <Input value={l.quantidade} onChange={(e) => editar(i, { quantidade: e.target.value })} placeholder="Qtd" inputMode="decimal" style={{ width: '100%' }} />
+              <Input value={l.unidade} onChange={(e) => editar(i, { unidade: e.target.value })} placeholder="UN" style={{ width: '100%' }} />
+              <Input value={l.valorUnitario} onChange={(e) => editar(i, { valorUnitario: e.target.value })} placeholder="Unitário" inputMode="decimal" style={{ width: '100%' }} />
+              <Button
+                size="iconSm"
+                variant="ghost"
+                title="Remover item"
+                onClick={() => setLinhas((ls) => (ls.length === 1 ? [{ ...LINHA_VAZIA }] : ls.filter((_, idx) => idx !== i)))}
+              >
+                <Icons.trash size={13} />
+              </Button>
+            </div>
+          ))}
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, flexWrap: 'wrap', gap: 8 }}>
+          <Button size="sm" icon={<Icons.plus size={13} />} onClick={() => setLinhas((ls) => [...ls, { ...LINHA_VAZIA }])}>
+            Adicionar item
+          </Button>
+          <div style={{ fontSize: 14, color: 'var(--fg-2)' }}>
+            Total: <strong className="mono tabular" style={{ color: 'var(--fg-0)' }}>{formatarMoeda(total)}</strong>
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+        <Button onClick={onCancelar}>Cancelar</Button>
+        <Button variant="primary" disabled={!podeGravar || gravar.isPending} onClick={() => { onErro(null); gravar.mutate(); }}>
+          {gravar.isPending ? 'Gravando…' : 'Gravar documento'}
+        </Button>
+      </div>
     </div>
   );
 }
