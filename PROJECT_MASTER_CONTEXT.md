@@ -8,7 +8,7 @@
 > `[H]` = hipótese a validar · `[NV]` = não verificado nesta auditoria.
 >
 > Auditoria gerada por leitura direta do repositório `OYH0/Perseu` (branch `develop`).
-> Última atualização: **2026-08-27**. A auditoria original (2026-06-28) não alterou código;
+> Última atualização: **2026-08-28**. A auditoria original (2026-06-28) não alterou código;
 > a revisão de 2026-08-27 sim — fechou o vazamento multi-tenant do **ADR-019**, destravou o
 > E2E e incorporou os commits de deploy/CI/desktop de ago/2026. As seções §12, §14, §15 e §16
 > foram reescritas com o resultado; o restante segue da auditoria original.
@@ -28,6 +28,12 @@
 
 ### Funcionalidades concluídas `[V — código + testes lidos nesta sessão]`
 - **Compras-motor / NF-e:** parser XML determinístico, preview, bloqueio de duplicata (P0), desconto no custo médio (P1), unidade incompatível (P2), reconciliação Σ duplicatas × vNF, cascata transacional (estoque + custo médio + conta a pagar + pedido) com E2E e idempotência.
+- **Compras — as 4 entradas do documento** (ADR-016 adendo, ago/2026). Ordem do mais confiável para o menos, e a ordem É o desenho: quando um caminho resolve, o seguinte nem é alcançado — o que também controla custo, já que só o último gasta por uso. `[V]`
+  1. **XML da NF-e** — determinístico, sem custo, com validade jurídica.
+  2. **Chave de acesso** (digitada, colada ou lida do QR) — `POST /compras/documentos/chave-preview`. Identifica emitente/UF/modelo/série/número e **avisa duplicata antes de qualquer conferência**.
+  3. **PDF pela camada de texto** — `POST /compras/documentos/upload`, sem OCR e **sem dependência nova**: o texto do PDF vive em streams Flate e `node:zlib` descomprime de fábrica (`compras/pdf-chave.ts`).
+  4. **Leitura por IA** — `POST /compras/documentos/foto` (`compras/ia-extrator.ts`), Claude `claude-opus-5` com structured outputs, confiança por campo e conferência obrigatória. Só para NFS-e municipal e foto/scan.
+- **Cadastro manual pré-preenchido pela chave:** a rota `/documentos/manual` existia desde o #68 sem nenhuma tela; ganhou UI e passou a gravar `chaveNfe`/`serie` — é o que faz a trava de duplicata valer também no lançamento manual. `[V]`
 - **Conciliação bancária:** import OFX/CSV idempotente, dedupe, motor de sugestão, e **auto-conciliação** (preview/execução, gate de ambiguidade) com UI.
 - **RBAC / ciclo de usuário:** convite → aceite (tela pública) → matriz de permissões → off-boarding (remoção de vínculo + revogação imediata por empresa) → cancelamento de convite; tudo com testes.
 - **Financeiro:** despesas/receitas com pagamentos/recebimentos parciais (ledger), centro de custo hierárquico (rollup), DRE/fluxo por período unificado (ADR-017).
@@ -41,6 +47,7 @@
 - Troca de papel (staff⇄admin⇄master) e governança avançada — dependem de regras de negócio.
 - Frete/outras despesas rateadas no CMV — decisão contábil aberta (ADR-016 backlog).
 - NF-e parcelada real (homologação aguardando insumo).
+- **Busca do XML na SEFAZ por chave** — seam pronto e desligado (`compras/sefaz.service.ts`). Não depende de código: exige e-CNPJ **de cada empresa cliente** (o certificado é por CNPJ e quem recebe as notas é o tenant, não a plataforma), decisão sobre custódia dessa credencial de terceiro, e manifestação — sem ela a consulta por chave devolve só o resumo, sem itens.
 - Observabilidade do fail-open de revogação (ADR-018 gap rastreado).
 
 ---
@@ -249,7 +256,7 @@ Prefixos e guarda de módulo verificados em `apps/api/src/server.ts:153-179`:
 | `/backups`,`/convites`,`/export`,`/settings`,`/admin`,`/empresas`,`/public` | **sem `comModulo`** (guarda interna) | varia |
 
 **Endpoints lidos integralmente nesta auditoria `[V]`:**
-- **Compras:** `POST /compras/documentos/xml-preview` (dry-run), `POST /compras/documentos/xml` (grava), `POST /compras/documentos/manual`, `POST /compras/documentos/upload` (501), `GET /compras/documentos[/:id][/rastreabilidade]`, `PATCH /compras/itens/:id`, `POST /compras/itens/:id/criar-produto`, `POST /compras/documentos/:id/aprovar`, `DELETE /compras/documentos/:id`, `GET /compras/fornecedores/:id/historico`.
+- **Compras:** `POST /compras/documentos/xml-preview` (dry-run), `POST /compras/documentos/xml` (grava), `POST /compras/documentos/chave-preview` (chave/QR), `POST /compras/documentos/upload` (PDF → chave, cai na IA se configurada), `POST /compras/documentos/foto` (imagem → IA), `POST /compras/documentos/manual` (aceita `chaveNfe`/`serie`), `GET /compras/capacidades` (o que está ligado nesta empresa: xml/chave/buscaSefaz/ocr), `GET /compras/documentos[/:id][/rastreabilidade]`, `PATCH /compras/itens/:id`, `POST /compras/itens/:id/criar-produto`, `POST /compras/documentos/:id/aprovar`, `DELETE /compras/documentos/:id`, `GET /compras/fornecedores/:id/historico`.
 - **Conciliação:** `GET/POST /financeiro/conciliacao/contas`, `POST /financeiro/conciliacao/importar`, `GET /financeiro/conciliacao/transacoes`, `POST /transacoes/:id/{conciliar,ignorar,desfazer}`, `POST /financeiro/conciliacao/auto/preview`, `POST /financeiro/conciliacao/auto`.
 - **Centro de Custo:** `GET/POST/PUT/DELETE /financeiro/centros-custo[...]`, `GET /financeiro/centros-custo/rollup`.
 - **Convites:** `POST /convites`, `GET /convites`, `GET /convites/info/:token`, `POST /convites/aceitar`, `DELETE /convites/:id`.
@@ -310,6 +317,7 @@ Prefixos e guarda de módulo verificados em `apps/api/src/server.ts:153-179`:
 ## 10. Dependências `[V — package.json; análise de risco parcial]`
 
 - **Críticas:** fastify, @prisma/client/prisma, @fastify/jwt, ioredis, bullmq, bcryptjs, otplib, zod, react, vite, @tanstack/react-query, expo/react-native.
+- **`@anthropic-ai/sdk`** (api, ago/2026) — única dependência do caminho de IA (`compras/ia-extrator.ts`). Justificativa: não há leitura de imagem sem chamar um modelo, e o SDK oficial traz tipos e erros tipados (rate limit e credencial viram mensagem própria). **A leitura de PDF NÃO usa dependência**: `node:zlib` descomprime os streams e a busca é por 44 dígitos, não renderização. `[V]`
 - **Obsoletas/desatualizadas:** **`[NV]`** — não rodei `npm outdated`. Nota: `bcryptjs` (puro JS, mais lento que `bcrypt` nativo) é escolha conhecida, não erro.
 - **Sem uso (dead deps):** **`[NV]`** — rodar `depcheck`/`knip`.
 - **Vulnerabilidades:** **`[NV]`** — rodar `npm audit`. Não há lockfile de auditoria de segurança no repo.
@@ -320,6 +328,7 @@ Prefixos e guarda de módulo verificados em `apps/api/src/server.ts:153-179`:
 
 - **Coesão alta** em `packages/shared/business` (17 módulos puros, 1 responsabilidade cada, todos com `.test.ts`). `[V]`
 - **Separação de camadas:** lógica pura (shared) ↔ I/O (api modules) ↔ UI (web). Compras isola "extrair → criar (sem efeito) → aprovar (cascata)". `[V — ADR-016]`
+- **O motor não conhece a origem do documento:** todo caminho de entrada produz a mesma `ExtracaoDocumento`, e `montarPreview(empresaId, ex)` monta a conferência a partir dela. É o que permite XML, chave, PDF e IA reusarem matching, avisos e aprovação **sem um segundo caminho de aprovação para manter**. `[V]`
 - **Acoplamento global introduzido:** `authenticate` agora depende de Redis (`mget`/request). Documentado (ADR-018), blast radius alto. `[V]`
 - **SOLID/Clean Arch formal:** não é arquitetura hexagonal explícita; é modular por feature. Avaliação completa de complexidade/duplicação **`[NV]`** (rodar `eslint`/`ts-prune`/SonarQube).
 
@@ -353,11 +362,12 @@ Prefixos e guarda de módulo verificados em `apps/api/src/server.ts:153-179`:
 
 ## 14. Estado Atual do Projeto
 
-- **Funcionando (verificado por execução em 2026-08-27):** Compras-motor, Conciliação (+auto), RBAC completo, Financeiro/Centro de Custo. Contagens reais: shared **209**, API **262**, pdv-api **65**, web unit **9**, E2E **7**. `[V]`
+- **Funcionando (verificado por execução em 2026-08-28):** Compras-motor com as 4 entradas, Conciliação (+auto), RBAC completo, Financeiro/Centro de Custo. Contagens reais: shared **212**, API **278**, pdv-api **65**, web unit **10**, E2E **8**. `[V]`
+- **Compras validado contra DOCUMENTO REAL** (2026-08-28): uma DANFE de fornecedor entrou pelo caminho do PDF e foi identificada corretamente — UF, CNPJ do emitente, série, número e competência conferidos contra o que está impresso na nota. O teste achou um bug: a DANFE imprime o indicador Entrada/Saída colado na chave (45 dígitos na linha), e a janela do offset 0 passava no DV **por acaso**, descrevendo uma nota impossível. Daí `chavePlausivel()` passar a exigir UF existente, mês 1-12 e modelo 55/65 além do DV — o dígito verificador sozinho não basta quando se PROCURA a chave dentro de um texto. `[V — commit 758db2e]`
 - **CI verde em `develop`** desde 2026-08-27, depois de ~2 meses vermelho: o E2E quebrava por um rótulo de KPI obsoleto (`Receita hoje` virou `Receita` com os KPIs por período, ADR-017) somado ao rate limit de login derrubando um teste sem relação com auth. `[V — runs 33132027890 em diante]`
 - **Parcial:** PDV (eventos ok, web inicial), Mobile (existe, profundidade `[NV]`), Faturamento (modelos sim, gateway não), Observabilidade (logs pino + health; sem métricas/alertas/tracing).
-- **Quebrado:** nenhum. Suíte completa executada em 2026-08-27 (262/262 na API, 209/209 no shared) e CI verde no HEAD. `[V]`
-- **Pendente:** troca de papel, frete no CMV, NF-e parcelada real, observabilidade do fail-open, `/export` sob `comModulo`, cópia externa do backup.
+- **Quebrado:** nenhum. Suíte completa executada em 2026-08-28 (278/278 na API, 212/212 no shared) e CI verde no HEAD. `[V]`
+- **Pendente:** troca de papel, frete no CMV, NF-e parcelada real, observabilidade do fail-open, `/export` sob `comModulo`, cópia externa do backup, busca na SEFAZ (§1) e medição de custo da leitura por IA antes de abrir para todos os clientes.
 
 ---
 
@@ -380,6 +390,7 @@ Prefixos e guarda de módulo verificados em `apps/api/src/server.ts:153-179`:
 - Retenção/pruning de tabelas append-only (AuditLog etc.). `[V]`
 - `montarCandidatos` (conciliação) sem filtro de data → escala ruim. `[V]`
 - Acoplamento de Redis no caminho autenticado (latência global). `[V]`
+- **Custo por uso da leitura por IA sem medição.** É o único caminho do motor que gasta dinheiro por documento (`claude-opus-5`, imagem consome bem mais token que texto). A ordem das entradas já protege — a IA só é alcançada quando XML, chave e PDF falham —, mas não há limite por empresa nem telemetria de gasto. Medir antes de abrir para todos os clientes. `[V]`
 - **Réplica do PDV acumula órfãos a cada `db:seed:demo -- --reset`**: o reset recria as empresas com ids novos e o CRM não pode limpar o banco do PDV (ADR-001), então as linhas antigas ficam (invisíveis no PDV, que filtra pelas empresas autorizadas). O seed imprime o `TRUNCATE` a rodar à mão. `[V]`
 
 **Baixa**
@@ -392,7 +403,10 @@ Prefixos e guarda de módulo verificados em `apps/api/src/server.ts:153-179`:
 
 **Curto prazo (homologação, sem features novas)**
 1. Ligar a cópia externa do backup (`BACKUP_DIR_EXTERNO`) — é a única dívida Alta que sobrou.
-2. Homologar ciclos (checklist ADR-018 + XML real + extrato real).
+2. Homologar ciclos (checklist ADR-018 + extrato real). **Compras já foi homologado
+   contra documento real** em 2026-08-28 pelo caminho do PDF/chave (§14); falta
+   exercitar a leitura por IA com uma NFS-e/foto de verdade e medir o custo por
+   documento antes de liberar.
 3. Fechar o achado Médio barato: `/export` sob `comModulo`.
 4. ~~Corrigir trigger do CI para `develop`~~, ~~testar restore ponta a ponta~~ e ~~atualizar README~~ — feitos.
 
