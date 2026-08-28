@@ -367,6 +367,8 @@ function MasterTabs({ aba, onChange }: { aba: AbaMaster; onChange: (a: AbaMaster
     <div
       style={{
         display: 'inline-flex',
+        flexWrap: 'wrap', // celular: quebra em vez de esconder as últimas abas
+        maxWidth: '100%',
         padding: 3,
         gap: 2,
         background: 'var(--bg-1)',

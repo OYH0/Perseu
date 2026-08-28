@@ -128,7 +128,8 @@ export function Pipeline() {
       </div>
 
       <p style={{ fontSize: 13, color: 'var(--fg-3)', marginTop: 10 }}>
-        💡 Arraste os cards entre as colunas para mover a oportunidade no funil.
+        <Icons.list size={13} style={{ verticalAlign: -2, marginRight: 6 }} />
+        Arraste os cards entre as colunas para mover a oportunidade no funil.
       </p>
 
       <Modal open={novo} onClose={() => setNovo(false)} title="Nova oportunidade">

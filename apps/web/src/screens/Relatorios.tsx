@@ -269,7 +269,7 @@ function ThreeLineChart({ data }: { data: Consolidado['evolucaoMensal'] }) {
   }
 
   return (
-    <svg width="100%" viewBox={`0 0 ${W} ${H + 30}`} preserveAspectRatio="none" style={{ display: 'block' }}>
+    <svg width="100%" viewBox={`0 0 ${W} ${H + 42}`} preserveAspectRatio="xMidYMid meet" style={{ display: 'block' }}>
       {[0, 0.25, 0.5, 0.75, 1].map((t, i) => {
         const yt = PADY + (1 - t) * (H - 2 * PADY);
         const val = minVal + t * range;

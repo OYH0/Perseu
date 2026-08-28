@@ -220,6 +220,20 @@ describe('Isolamento entre grupos (master não enxerga outro tenant)', () => {
     expect(empresasVistas.has(empresaC.id)).toBe(false);
   });
 
+  it('/admin/estrutura: os KPIs contam só o próprio tenant', async () => {
+    const seed = await seedSimples();
+    await semearTenantVizinho(); // + 1 empresa, 1 usuário master e 1 despesa alheios
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+
+    const res = await app.inject({ method: 'GET', url: '/admin/estrutura', headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(200);
+    const { kpis } = res.json() as { kpis: { totalUsuarios: number; masters: number } };
+    // seedSimples cria master/admin/staff; o tenant vizinho tem 1 master que NÃO conta.
+    expect(kpis.totalUsuarios).toBe(3);
+    expect(kpis.masters).toBe(2); // master de seedSimples está nas 2 empresas do grupo
+  });
+
   it('/admin/estrutura: master NÃO vê a empresa de outro tenant', async () => {
     const seed = await seedSimples();
     const empresaC = await semearTenantVizinho();

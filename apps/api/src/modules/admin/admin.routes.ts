@@ -401,13 +401,23 @@ const adminRoutes: FastifyPluginAsync = async (app) => {
 
     const MODULOS = ['Financeiro', 'Estoque', 'Pedidos', 'CRM', 'RH', 'Alertas'];
 
-    const totalUsuarios = await prisma.usuario.count();
+    // ADR-019 (agregados): estas contagens não tinham escopo — o master de um tenant
+    // via o total de usuários, masters e convites da PLATAFORMA inteira. Não expõe
+    // nome, mas entrega o tamanho do negócio alheio, e é a mesma regra: só o DEV
+    // conta tudo. Um count não carrega empresaId, então a varredura de listagens
+    // não pegou este caso.
+    const doEscopo = ehDev(user) ? undefined : { in: empresaIdsFiltro ?? [] };
+    const vinculo = doEscopo ? { empresas: { some: { empresaId: doEscopo } } } : {};
+
+    const totalUsuarios = await prisma.usuario.count({ where: vinculo });
     const ativos30d = await prisma.usuario.count({
-      where: { ultimoLoginEm: { gte: new Date(Date.now() - 30 * 86_400_000) } },
+      where: { ...vinculo, ultimoLoginEm: { gte: new Date(Date.now() - 30 * 86_400_000) } },
     });
-    const masters = await prisma.usuarioEmpresa.count({ where: { papel: 'master' } });
+    const masters = await prisma.usuarioEmpresa.count({
+      where: { papel: 'master', ...(doEscopo && { empresaId: doEscopo }) },
+    });
     const convitesAbertos = await prisma.conviteUsuario.count({
-      where: { usadoEm: null, expiresAt: { gte: new Date() } },
+      where: { usadoEm: null, expiresAt: { gte: new Date() }, ...(doEscopo && { empresaId: doEscopo }) },
     });
 
     return reply.send({
