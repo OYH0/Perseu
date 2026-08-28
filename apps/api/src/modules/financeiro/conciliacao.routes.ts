@@ -6,16 +6,11 @@ import {
   type TransacaoParseada, type LancamentoCandidato, type MapeamentoCSV, type TipoTransacao,
 } from '@churrascaria/shared';
 import { prisma } from '../../db/prisma.js';
-import { ehDev, type JwtPayload } from '../../middleware/auth.js';
+import { podeAcessarEmpresa, type JwtPayload } from '../../middleware/auth.js';
 import { registrarAuditoria } from '../audit/audit.service.js';
 
 const MS_DIA = 86_400_000;
 const r2 = (n: number) => Math.round(n * 100) / 100;
-
-/** Verifica acesso do usuário à empresa (DEV vê tudo). Retorna true se liberado. */
-function podeEmpresa(user: JwtPayload, empresaId: string): boolean {
-  return ehDev(user) || user.empresaIds.includes(empresaId);
-}
 
 const VINCULO_LABEL: Record<string, string> = {
   despesa: 'Despesa', pagamento: 'Pagamento', receita: 'Receita', recebimento: 'Recebimento',
@@ -111,7 +106,7 @@ const conciliacaoRoutes: FastifyPluginAsync = async (app) => {
     const user = request.user as JwtPayload;
     const { empresaId } = request.query as { empresaId?: string };
     if (!empresaId) return reply.code(400).send({ error: 'empresaId é obrigatório' });
-    if (!podeEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (!podeAcessarEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
     const contas = await prisma.contaBancaria.findMany({
       where: { empresaId, ativo: true },
       orderBy: { nome: 'asc' },
@@ -132,7 +127,7 @@ const conciliacaoRoutes: FastifyPluginAsync = async (app) => {
     const parsed = contaSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Dados inválidos', detalhes: parsed.error.flatten() });
     const { empresaId, nome, banco, agencia, numero } = parsed.data;
-    if (!podeEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (!podeAcessarEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
     const conta = await prisma.contaBancaria.create({
       data: { empresaId, nome, banco: banco ?? null, agencia: agencia ?? null, numero: numero ?? null, createdById: user.sub },
     });
@@ -156,7 +151,7 @@ const conciliacaoRoutes: FastifyPluginAsync = async (app) => {
     const parsed = importSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Dados inválidos', detalhes: parsed.error.flatten() });
     const { empresaId, origem, conteudo, nomeArquivo } = parsed.data;
-    if (!podeEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (!podeAcessarEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
 
     // 1. parse
     let transacoes: TransacaoParseada[] = [];
@@ -236,7 +231,7 @@ const conciliacaoRoutes: FastifyPluginAsync = async (app) => {
     const user = request.user as JwtPayload;
     const { empresaId, contaBancariaId, status } = request.query as { empresaId?: string; contaBancariaId?: string; status?: string };
     if (!empresaId) return reply.code(400).send({ error: 'empresaId é obrigatório' });
-    if (!podeEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (!podeAcessarEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
 
     const where: { empresaId: string; contaBancariaId?: string; status?: string } = { empresaId };
     if (contaBancariaId) where.contaBancariaId = contaBancariaId;
@@ -313,7 +308,7 @@ const conciliacaoRoutes: FastifyPluginAsync = async (app) => {
 
     const tx = await prisma.transacaoBancaria.findUnique({ where: { id }, select: { id: true, empresaId: true, status: true } });
     if (!tx) return reply.code(404).send({ error: 'Transação não encontrada' });
-    if (!podeEmpresa(user, tx.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (!podeAcessarEmpresa(user, tx.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
 
     // valida que o lançamento existe e pertence à mesma empresa
     const pertence = await lancamentoPertence(vinculoTipo, vinculoId, tx.empresaId);
@@ -339,7 +334,7 @@ const conciliacaoRoutes: FastifyPluginAsync = async (app) => {
     const { id } = request.params as { id: string };
     const tx = await prisma.transacaoBancaria.findUnique({ where: { id }, select: { empresaId: true } });
     if (!tx) return reply.code(404).send({ error: 'Transação não encontrada' });
-    if (!podeEmpresa(user, tx.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (!podeAcessarEmpresa(user, tx.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
     await prisma.transacaoBancaria.update({ where: { id }, data: { status: 'ignorada', vinculoTipo: null, vinculoId: null } });
     await registrarAuditoria({ req: request, acao: 'update', modulo: 'conciliacao', entidadeId: id, empresaId: tx.empresaId, descricao: 'Ignorou transação bancária' });
     return reply.send({ ok: true });
@@ -350,7 +345,7 @@ const conciliacaoRoutes: FastifyPluginAsync = async (app) => {
     const { id } = request.params as { id: string };
     const tx = await prisma.transacaoBancaria.findUnique({ where: { id }, select: { empresaId: true } });
     if (!tx) return reply.code(404).send({ error: 'Transação não encontrada' });
-    if (!podeEmpresa(user, tx.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (!podeAcessarEmpresa(user, tx.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
     await prisma.transacaoBancaria.update({ where: { id }, data: { status: 'pendente', vinculoTipo: null, vinculoId: null, conciliadoPorId: null, conciliadoEm: null } });
     return reply.send({ ok: true });
   });
@@ -364,7 +359,7 @@ const conciliacaoRoutes: FastifyPluginAsync = async (app) => {
     const parsed = autoSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Dados inválidos', detalhes: parsed.error.flatten() });
     const { empresaId } = parsed.data;
-    if (!podeEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (!podeAcessarEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
 
     const { pendentes, candidatos } = await coletarPendentesECandidatos(empresaId);
     const plano = planejarConciliacaoAutomatica(pendentes, candidatos);
@@ -377,7 +372,7 @@ const conciliacaoRoutes: FastifyPluginAsync = async (app) => {
     const parsed = autoSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Dados inválidos', detalhes: parsed.error.flatten() });
     const { empresaId } = parsed.data;
-    if (!podeEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (!podeAcessarEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
 
     const { pendentes, candidatos } = await coletarPendentesECandidatos(empresaId);
     const plano = planejarConciliacaoAutomatica(pendentes, candidatos);

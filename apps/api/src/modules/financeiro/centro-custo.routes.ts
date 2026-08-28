@@ -2,13 +2,9 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { rollupCentros, idsComDescendentes, movimentoValido, type CentroBase } from '@churrascaria/shared';
 import { prisma } from '../../db/prisma.js';
-import { ehDev, type JwtPayload } from '../../middleware/auth.js';
+import { podeAcessarEmpresa, type JwtPayload } from '../../middleware/auth.js';
 import { getPeriodoBounds, type PeriodoModo, type PeriodoBounds } from '../../lib/periodo.js';
 import { registrarAuditoria } from '../audit/audit.service.js';
-
-function podeEmpresa(user: JwtPayload, empresaId: string): boolean {
-  return ehDev(user) || user.empresaIds.includes(empresaId);
-}
 
 async function listarCentros(empresaId: string): Promise<CentroBase[]> {
   return prisma.centroCusto.findMany({
@@ -24,7 +20,7 @@ const centroCustoRoutes: FastifyPluginAsync = async (app) => {
     const user = request.user as JwtPayload;
     const { empresaId } = request.query as { empresaId?: string };
     if (!empresaId) return reply.code(400).send({ error: 'empresaId é obrigatório' });
-    if (!podeEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (!podeAcessarEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
     return reply.send(await listarCentros(empresaId));
   });
 
@@ -40,7 +36,7 @@ const centroCustoRoutes: FastifyPluginAsync = async (app) => {
     const parsed = criarSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Dados inválidos', detalhes: parsed.error.flatten() });
     const { empresaId, nome, paiId, codigo, ordem } = parsed.data;
-    if (!podeEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (!podeAcessarEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
     if (paiId) {
       const pai = await prisma.centroCusto.findFirst({ where: { id: paiId, empresaId }, select: { id: true } });
       if (!pai) return reply.code(400).send({ error: 'Centro pai inválido para esta empresa' });
@@ -67,7 +63,7 @@ const centroCustoRoutes: FastifyPluginAsync = async (app) => {
 
     const centro = await prisma.centroCusto.findUnique({ where: { id }, select: { id: true, empresaId: true } });
     if (!centro) return reply.code(404).send({ error: 'Centro de custo não encontrado' });
-    if (!podeEmpresa(user, centro.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (!podeAcessarEmpresa(user, centro.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
 
     // Mover de pai: valida empresa do novo pai + ausência de ciclo.
     if (parsed.data.paiId !== undefined && parsed.data.paiId !== null) {
@@ -90,7 +86,7 @@ const centroCustoRoutes: FastifyPluginAsync = async (app) => {
     const { id } = request.params as { id: string };
     const centro = await prisma.centroCusto.findUnique({ where: { id }, select: { id: true, empresaId: true, nome: true } });
     if (!centro) return reply.code(404).send({ error: 'Centro de custo não encontrado' });
-    if (!podeEmpresa(user, centro.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (!podeAcessarEmpresa(user, centro.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
 
     const [filhos, despesas, receitas] = await Promise.all([
       prisma.centroCusto.count({ where: { paiId: id } }),
@@ -113,7 +109,7 @@ const centroCustoRoutes: FastifyPluginAsync = async (app) => {
       empresaId?: string; periodo?: PeriodoModo; inicio?: string; fim?: string;
     };
     if (!empresaId) return reply.code(400).send({ error: 'empresaId é obrigatório' });
-    if (!podeEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (!podeAcessarEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
 
     let bounds: PeriodoBounds;
     try { bounds = getPeriodoBounds(periodo, ini, fi); }

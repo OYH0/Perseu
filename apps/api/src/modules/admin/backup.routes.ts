@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { validarBackup, contarTotais, totalRegistros, type BackupEnvelope } from '@churrascaria/shared';
 import { prisma } from '../../db/prisma.js';
-import { ehDev, type JwtPayload } from '../../middleware/auth.js';
+import { ehDev, podeAcessarEmpresa, type JwtPayload } from '../../middleware/auth.js';
 import { registrarAuditoria } from '../audit/audit.service.js';
 import { coletarBackup, restaurarBackup, checksum } from './backup.service.js';
 import { criarZip } from '../../lib/zip.js';
@@ -10,9 +10,6 @@ import { criarZip } from '../../lib/zip.js';
 /** Backup é ação de governança: só master/admin (e DEV). Staff bloqueado. */
 function podeBackup(user: JwtPayload): boolean {
   return ehDev(user) || user.papel === 'master' || user.papel === 'admin';
-}
-function podeEmpresa(user: JwtPayload, empresaId: string): boolean {
-  return ehDev(user) || user.empresaIds.includes(empresaId);
 }
 
 const backupRoutes: FastifyPluginAsync = async (app) => {
@@ -22,7 +19,7 @@ const backupRoutes: FastifyPluginAsync = async (app) => {
     const { empresaId } = (request.body ?? {}) as { empresaId?: string };
     if (!empresaId) return reply.code(400).send({ error: 'empresaId é obrigatório' });
     if (!podeBackup(user)) return reply.code(403).send({ error: 'Apenas master/admin podem gerar backups' });
-    if (!podeEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (!podeAcessarEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
 
     const env = await coletarBackup(empresaId);
     const conteudo = JSON.stringify(env);
@@ -45,7 +42,7 @@ const backupRoutes: FastifyPluginAsync = async (app) => {
     const { empresaId } = request.query as { empresaId?: string };
     if (!empresaId) return reply.code(400).send({ error: 'empresaId é obrigatório' });
     if (!podeBackup(user)) return reply.code(403).send({ error: 'Apenas master/admin' });
-    if (!podeEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (!podeAcessarEmpresa(user, empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
     const backups = await prisma.backup.findMany({
       where: { empresaId },
       orderBy: { createdAt: 'desc' },
@@ -62,7 +59,7 @@ const backupRoutes: FastifyPluginAsync = async (app) => {
     if (!podeBackup(user)) return reply.code(403).send({ error: 'Apenas master/admin' });
     const backup = await prisma.backup.findUnique({ where: { id }, select: { empresaId: true, empresaNome: true, conteudo: true, checksum: true, createdAt: true } });
     if (!backup) return reply.code(404).send({ error: 'Backup não encontrado' });
-    if (!podeEmpresa(user, backup.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (!podeAcessarEmpresa(user, backup.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
 
     // Integridade: o conteúdo armazenado bate com o checksum?
     if (checksum(backup.conteudo) !== backup.checksum) {
@@ -99,7 +96,7 @@ const backupRoutes: FastifyPluginAsync = async (app) => {
     if (parsed.data.backupId) {
       const b = await prisma.backup.findUnique({ where: { id: parsed.data.backupId }, select: { empresaId: true, conteudo: true, checksum: true } });
       if (!b) return reply.code(404).send({ error: 'Backup não encontrado' });
-      if (!podeEmpresa(user, b.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+      if (!podeAcessarEmpresa(user, b.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
       if (checksum(b.conteudo) !== b.checksum) return reply.code(422).send({ error: 'Backup corrompido (checksum não confere)' });
       conteudo = b.conteudo;
     }
@@ -124,7 +121,7 @@ const backupRoutes: FastifyPluginAsync = async (app) => {
     if (!podeBackup(user)) return reply.code(403).send({ error: 'Apenas master/admin' });
     const backup = await prisma.backup.findUnique({ where: { id }, select: { empresaId: true } });
     if (!backup) return reply.code(404).send({ error: 'Backup não encontrado' });
-    if (!podeEmpresa(user, backup.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (!podeAcessarEmpresa(user, backup.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
     await prisma.backup.delete({ where: { id } });
     return reply.send({ ok: true });
   });
