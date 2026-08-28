@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { prisma } from '../../db/prisma.js';
-import type { JwtPayload } from '../../middleware/auth.js';
+import { type JwtPayload, podeAcessarEmpresa } from '../../middleware/auth.js';
 import { escopoEmpresa } from '../../middleware/auth.js';
 import { rodarJobAlertas } from './alertas.service.js';
 import { rodarInadimplencia } from '../../jobs/inadimplencia.worker.js';
@@ -11,7 +11,7 @@ const alertasRoutes: FastifyPluginAsync = async (app) => {
     const user = request.user as JwtPayload;
     const { empresaId, severidade, lido, page = '1', pageSize = '50' } = request.query as Record<string, string>;
 
-    if (user.papel !== 'master' && empresaId && !user.empresaIds.includes(empresaId)) {
+    if (empresaId && !podeAcessarEmpresa(user, empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
 
@@ -49,7 +49,7 @@ const alertasRoutes: FastifyPluginAsync = async (app) => {
   app.patch('/marcar-todos-lidos', { onRequest: [app.authenticate] }, async (request, reply) => {
     const { empresaId } = request.query as { empresaId: string };
     const user = request.user as JwtPayload;
-    if (user.papel !== 'master' && !user.empresaIds.includes(empresaId)) {
+    if (!podeAcessarEmpresa(user, empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
     const { count } = await prisma.alerta.updateMany({

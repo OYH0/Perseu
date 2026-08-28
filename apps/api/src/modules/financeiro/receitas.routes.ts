@@ -4,7 +4,7 @@ import type { Prisma } from '@prisma/client';
 import { registrarAuditoria } from '../audit/audit.service.js';
 import { prisma } from '../../db/prisma.js';
 import { redis } from '../../db/redis.js';
-import type { JwtPayload } from '../../middleware/auth.js';
+import { type JwtPayload, podeAcessarEmpresa } from '../../middleware/auth.js';
 import { escopoEmpresa } from '../../middleware/auth.js';
 import { getPeriodoBounds, type PeriodoModo } from '../../lib/periodo.js';
 
@@ -15,7 +15,7 @@ const receitasRoutes: FastifyPluginAsync = async (app) => {
   app.get('/kpis', { onRequest: [app.authenticate] }, async (request, reply) => {
     const { empresaId, periodo = 'mes', inicio: ini, fim: fi } = request.query as { empresaId: string; periodo?: PeriodoModo; inicio?: string; fim?: string };
     const user = request.user as JwtPayload;
-    if (user.papel !== 'master' && !user.empresaIds.includes(empresaId)) {
+    if (!podeAcessarEmpresa(user, empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
 
@@ -48,7 +48,7 @@ const receitasRoutes: FastifyPluginAsync = async (app) => {
     const user = request.user as JwtPayload;
     const { empresaId, status, busca, inicio, fim, page = '1', pageSize = '50' } = request.query as Record<string, string>;
 
-    if (user.papel !== 'master' && empresaId && !user.empresaIds.includes(empresaId)) {
+    if (empresaId && !podeAcessarEmpresa(user, empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
 
@@ -87,7 +87,7 @@ const receitasRoutes: FastifyPluginAsync = async (app) => {
   app.post('/', { onRequest: [app.authenticate] }, async (request, reply) => {
     const input = receitaSchema.parse(request.body);
     const user = request.user as JwtPayload;
-    if (user.papel !== 'master' && !user.empresaIds.includes(input.empresaId)) {
+    if (!podeAcessarEmpresa(user, input.empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
     const { data, dataPrevistaRecebimento, dataRecebimento, status, ...resto } = input;
@@ -117,7 +117,7 @@ const receitasRoutes: FastifyPluginAsync = async (app) => {
     const receita = await prisma.receita.findUnique({ where: { id } });
     if (!receita || receita.deletedAt) return reply.code(404).send({ error: 'Receita não encontrada' });
     const user = request.user as JwtPayload;
-    if (user.papel !== 'master' && !user.empresaIds.includes(receita.empresaId)) {
+    if (!podeAcessarEmpresa(user, receita.empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
     const { data: d, dataPrevistaRecebimento: dpr, dataRecebimento: dr, ...resto } = input;
@@ -150,7 +150,7 @@ const receitasRoutes: FastifyPluginAsync = async (app) => {
     const user = request.user as JwtPayload;
     const receita = await prisma.receita.findUnique({ where: { id }, include: { recebimentos: { select: { valor: true } } } });
     if (!receita || receita.deletedAt) return reply.code(404).send({ error: 'Receita não encontrada' });
-    if (user.papel !== 'master' && !user.empresaIds.includes(receita.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (!podeAcessarEmpresa(user, receita.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
     if (receita.status === 'Cancelada') return reply.code(409).send({ error: 'Receita cancelada não recebe recebimentos.' });
 
     const principalRecebido = receita.recebimentos.reduce((s, x) => s + Number(x.valor), 0);
@@ -179,7 +179,7 @@ const receitasRoutes: FastifyPluginAsync = async (app) => {
     const user = request.user as JwtPayload;
     const receita = await prisma.receita.findUnique({ where: { id }, include: { recebimentos: { orderBy: { data: 'asc' } } } });
     if (!receita || receita.deletedAt) return reply.code(404).send({ error: 'Receita não encontrada' });
-    if (user.papel !== 'master' && !user.empresaIds.includes(receita.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (!podeAcessarEmpresa(user, receita.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
     const principalRecebido = receita.recebimentos.reduce((s, x) => s + Number(x.valor), 0);
     return reply.send({
       recebimentos: receita.recebimentos,

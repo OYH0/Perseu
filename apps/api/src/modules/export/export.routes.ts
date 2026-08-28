@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { prisma } from '../../db/prisma.js';
-import { escopoEmpresa, type JwtPayload } from '../../middleware/auth.js';
+import { escopoEmpresa, type JwtPayload, podeAcessarEmpresa } from '../../middleware/auth.js';
 import { gerarPdfTabela, brl } from './pdf.helpers.js';
 
 const exportRoutes: FastifyPluginAsync = async (app) => {
@@ -8,7 +8,7 @@ const exportRoutes: FastifyPluginAsync = async (app) => {
   app.get('/despesas.pdf', { onRequest: [app.authenticate] }, async (request, reply) => {
     const user = request.user as JwtPayload;
     const { empresaId, status, categoria, busca } = request.query as Record<string, string>;
-    if (user.papel !== 'master' && empresaId && !user.empresaIds.includes(empresaId)) {
+    if (empresaId && !podeAcessarEmpresa(user, empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
 
@@ -64,7 +64,7 @@ const exportRoutes: FastifyPluginAsync = async (app) => {
   app.get('/receitas.pdf', { onRequest: [app.authenticate] }, async (request, reply) => {
     const user = request.user as JwtPayload;
     const { empresaId, status, busca } = request.query as Record<string, string>;
-    if (user.papel !== 'master' && empresaId && !user.empresaIds.includes(empresaId)) {
+    if (empresaId && !podeAcessarEmpresa(user, empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
     const empresa = empresaId
@@ -117,7 +117,7 @@ const exportRoutes: FastifyPluginAsync = async (app) => {
   app.get('/pedidos.pdf', { onRequest: [app.authenticate] }, async (request, reply) => {
     const user = request.user as JwtPayload;
     const { empresaId, status } = request.query as Record<string, string>;
-    if (user.papel !== 'master' && empresaId && !user.empresaIds.includes(empresaId)) {
+    if (empresaId && !podeAcessarEmpresa(user, empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
 
@@ -173,7 +173,7 @@ const exportRoutes: FastifyPluginAsync = async (app) => {
   app.get('/relatorios.pdf', { onRequest: [app.authenticate] }, async (request, reply) => {
     const user = request.user as JwtPayload;
     const { empresaId, periodo = 'mes' } = request.query as Record<string, string>;
-    if (user.papel !== 'master' && empresaId && !user.empresaIds.includes(empresaId)) {
+    if (empresaId && !podeAcessarEmpresa(user, empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
 

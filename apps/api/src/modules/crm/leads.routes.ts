@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { leadSchema, leadStatusSchema, clienteSchema } from '@churrascaria/shared';
 import { prisma } from '../../db/prisma.js';
-import type { JwtPayload } from '../../middleware/auth.js';
+import { type JwtPayload, podeAcessarEmpresa } from '../../middleware/auth.js';
 import { escopoEmpresa } from '../../middleware/auth.js';
 import { registrarAuditoria } from '../audit/audit.service.js';
 
@@ -46,7 +46,7 @@ const leadsRoutes: FastifyPluginAsync = async (app) => {
   app.get('/', { onRequest: [app.authenticate] }, async (request, reply) => {
     const user = request.user as JwtPayload;
     const { empresaId, status, busca, page = '1', pageSize = '50' } = request.query as Record<string, string>;
-    if (empresaId && user.papel !== 'master' && !user.empresaIds.includes(empresaId)) {
+    if (empresaId && !podeAcessarEmpresa(user, empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
     const p = parseInt(page), ps = parseInt(pageSize);
@@ -70,7 +70,7 @@ const leadsRoutes: FastifyPluginAsync = async (app) => {
   app.post('/', { onRequest: [app.authenticate] }, async (request, reply) => {
     const input = leadSchema.parse(request.body);
     const user = request.user as JwtPayload;
-    if (user.papel !== 'master' && !user.empresaIds.includes(input.empresaId)) {
+    if (!podeAcessarEmpresa(user, input.empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
     const lead = await prisma.lead.create({
@@ -92,7 +92,7 @@ const leadsRoutes: FastifyPluginAsync = async (app) => {
     const lead = await prisma.lead.findUnique({ where: { id } });
     if (!lead || lead.deletedAt) return reply.code(404).send({ error: 'Lead não encontrado' });
     const user = request.user as JwtPayload;
-    if (user.papel !== 'master' && !user.empresaIds.includes(lead.empresaId)) {
+    if (!podeAcessarEmpresa(user, lead.empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
     const updated = await prisma.lead.update({ where: { id }, data: input });
@@ -107,7 +107,7 @@ const leadsRoutes: FastifyPluginAsync = async (app) => {
     const lead = await prisma.lead.findUnique({ where: { id } });
     if (!lead || lead.deletedAt) return reply.code(404).send({ error: 'Lead não encontrado' });
     const user = request.user as JwtPayload;
-    if (user.papel !== 'master' && !user.empresaIds.includes(lead.empresaId)) {
+    if (!podeAcessarEmpresa(user, lead.empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
     const updated = await prisma.$transaction(async (trx) => {
@@ -124,7 +124,7 @@ const leadsRoutes: FastifyPluginAsync = async (app) => {
     const lead = await prisma.lead.findUnique({ where: { id } });
     if (!lead || lead.deletedAt) return reply.code(404).send({ error: 'Lead não encontrado' });
     const user = request.user as JwtPayload;
-    if (user.papel !== 'master' && !user.empresaIds.includes(lead.empresaId)) {
+    if (!podeAcessarEmpresa(user, lead.empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
     if (lead.status === 'convertido' && lead.clienteId) {
@@ -164,7 +164,7 @@ const leadsRoutes: FastifyPluginAsync = async (app) => {
     if (user.papel === 'staff') return reply.code(403).send({ error: 'Ação requer papel Admin ou Master' });
     const lead = await prisma.lead.findUnique({ where: { id } });
     if (!lead || lead.deletedAt) return reply.code(404).send({ error: 'Lead não encontrado' });
-    if (user.papel !== 'master' && !user.empresaIds.includes(lead.empresaId)) {
+    if (!podeAcessarEmpresa(user, lead.empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
     await prisma.lead.update({ where: { id }, data: { deletedAt: new Date() } });

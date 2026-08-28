@@ -7,7 +7,7 @@ import { registrarAuditoria } from '../audit/audit.service.js';
 import { prisma } from '../../db/prisma.js';
 import { redis } from '../../db/redis.js';
 import type { JwtPayload } from '../../middleware/auth.js';
-import { authorizeEmpresa } from '../../middleware/auth.js';
+import { authorizeEmpresa, escopoEmpresa, podeAcessarEmpresa } from '../../middleware/auth.js';
 import { getPeriodoBounds, type PeriodoModo } from '../../lib/periodo.js';
 
 const KPI_TTL = 300; // 5 minutos
@@ -19,7 +19,7 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
     const { empresaId, periodo = 'mes', inicio: ini, fim: fi } = request.query as { empresaId: string; periodo?: PeriodoModo; inicio?: string; fim?: string };
     const user = request.user as JwtPayload;
 
-    if (user.papel !== 'master' && !user.empresaIds.includes(empresaId)) {
+    if (!podeAcessarEmpresa(user, empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
 
@@ -78,17 +78,15 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
     const user = request.user as JwtPayload;
     const filtros = despesaFiltroSchema.parse(request.query);
 
-    if (user.papel !== 'master' && filtros.empresaId && !user.empresaIds.includes(filtros.empresaId)) {
+    if (filtros.empresaId && !podeAcessarEmpresa(user, filtros.empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
 
-    const empresaIds = user.papel === 'master'
-      ? filtros.empresaId ? [filtros.empresaId] : undefined
-      : filtros.empresaId ? [filtros.empresaId] : user.empresaIds;
-
     const where: NonNullable<Parameters<typeof prisma.despesa.findMany>[0]>['where'] = {
       deletedAt: null,
-      ...(empresaIds && { empresaId: { in: empresaIds } }),
+      // ADR-009/013: o escopo é SEMPRE o do token (o do master já é o grupo inteiro).
+      // Antes, master sem empresaId virava `undefined` = sem filtro = plataforma toda.
+      empresaId: escopoEmpresa(user, filtros.empresaId),
       ...(filtros.status && filtros.status !== 'Todas' && { status: filtros.status }),
       ...(filtros.categoria && { categoria: filtros.categoria }),
       ...(filtros.subcategoria && { subcategoria: filtros.subcategoria }),
@@ -145,14 +143,11 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
   app.get('/centros-custo', { onRequest: [app.authenticate] }, async (request, reply) => {
     const user = request.user as JwtPayload;
     const { empresaId } = request.query as { empresaId?: string };
-    if (user.papel !== 'master' && empresaId && !user.empresaIds.includes(empresaId)) {
+    if (empresaId && !podeAcessarEmpresa(user, empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
-    const empresaIds = user.papel === 'master'
-      ? empresaId ? [empresaId] : undefined
-      : empresaId ? [empresaId] : user.empresaIds;
     const rows = await prisma.despesa.findMany({
-      where: { deletedAt: null, centroCusto: { not: null }, ...(empresaIds && { empresaId: { in: empresaIds } }) },
+      where: { deletedAt: null, centroCusto: { not: null }, empresaId: escopoEmpresa(user, empresaId) },
       select: { centroCusto: true },
       distinct: ['centroCusto'],
       orderBy: { centroCusto: 'asc' },
@@ -229,7 +224,7 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
     if (!despesa || despesa.deletedAt) return reply.code(404).send({ error: 'Despesa não encontrada' });
 
     const user = request.user as JwtPayload;
-    if (user.papel !== 'master' && !user.empresaIds.includes(despesa.empresaId)) {
+    if (!podeAcessarEmpresa(user, despesa.empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
 
@@ -269,7 +264,7 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
     const user = request.user as JwtPayload;
     const despesa = await prisma.despesa.findUnique({ where: { id }, include: { pagamentos: { select: { valor: true } } } });
     if (!despesa || despesa.deletedAt) return reply.code(404).send({ error: 'Despesa não encontrada' });
-    if (user.papel !== 'master' && !user.empresaIds.includes(despesa.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (!podeAcessarEmpresa(user, despesa.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
     if (despesa.status === 'Cancelado') return reply.code(409).send({ error: 'Despesa cancelada não recebe pagamentos.' });
 
     const principalPago = despesa.pagamentos.reduce((s, p) => s + Number(p.valor), 0);
@@ -302,7 +297,7 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
     const user = request.user as JwtPayload;
     const despesa = await prisma.despesa.findUnique({ where: { id }, include: { pagamentos: { orderBy: { data: 'asc' } } } });
     if (!despesa || despesa.deletedAt) return reply.code(404).send({ error: 'Despesa não encontrada' });
-    if (user.papel !== 'master' && !user.empresaIds.includes(despesa.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
+    if (!podeAcessarEmpresa(user, despesa.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
     const principalPago = despesa.pagamentos.reduce((s, p) => s + Number(p.valor), 0);
     return reply.send({
       pagamentos: despesa.pagamentos,
@@ -320,7 +315,7 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
 
     const user = request.user as JwtPayload;
     if (user.papel === 'staff') return reply.code(403).send({ error: 'Ação requer papel Admin ou Master' });
-    if (user.papel !== 'master' && !user.empresaIds.includes(despesa.empresaId)) {
+    if (!podeAcessarEmpresa(user, despesa.empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
 

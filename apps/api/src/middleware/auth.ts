@@ -55,14 +55,32 @@ export function requirePlataforma(request: FastifyRequest, reply: FastifyReply):
 /**
  * Filtro de isolamento multiempresa para o campo `empresaId` em queries de listagem.
  *
- * - master + sem empresaId  → todas as empresas (`undefined` = sem filtro)
- * - master + empresaId      → aquela empresa
- * - não-master + empresaId  → aquela empresa SE pertencer ao usuário; senão ['__none__'] (nada)
- * - não-master + sem empresaId → restringe às empresas do usuário (`{ in: empresaIds }`)
+ * - DEV + sem empresaId    → todas as empresas (`undefined` = sem filtro)
+ * - DEV + empresaId        → aquela empresa
+ * - demais + empresaId     → aquela empresa SE pertencer ao usuário; senão ['__sem_acesso__']
+ * - demais + sem empresaId → restringe às empresas do token (`{ in: empresaIds }`)
  *
- * Evita o vazamento onde um admin/staff lista SEM empresaId e recebe dados de
- * todas as empresas do sistema.
+ * ATENÇÃO: "demais" inclui o MASTER. Ele é dono do grupo, não da plataforma — o
+ * login já expandiu o `empresaIds` dele para todas as empresas do próprio grupo.
+ * (Este bloco já descreveu "master → todas as empresas", o que nunca foi o
+ * comportamento do código e foi o que induziu rotas a escopar à mão e vazar
+ * dados entre tenants — ADR-009/013.)
  */
+/**
+ * Guard de rota: este usuário pode operar NESTA empresa? Espelha a mesma regra do
+ * `escopoEmpresa` abaixo — só o DEV (plataforma) escapa do escopo; master/admin/staff
+ * ficam presos às empresas do token (para o master, o login já expandiu para todo o
+ * grupo, e SÓ o grupo dele).
+ *
+ * Existe para matar o padrão `user.papel !== 'master' && !user.empresaIds.includes(id)`,
+ * que deixava o master de um tenant passar com o empresaId de outro — foi assim que
+ * `/despesas` acabou entregando contas a pagar de outro grupo (ADR-009/013).
+ */
+export function podeAcessarEmpresa(user: JwtPayload, empresaId: string | undefined): boolean {
+  if (ehDev(user)) return true;
+  return !!empresaId && user.empresaIds.includes(empresaId);
+}
+
 export function escopoEmpresa(
   user: JwtPayload,
   empresaId?: string,

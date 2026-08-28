@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { recorrenciaSchema, primeiraGeracao } from '@churrascaria/shared';
 import { prisma } from '../../db/prisma.js';
-import type { JwtPayload } from '../../middleware/auth.js';
+import { type JwtPayload, podeAcessarEmpresa } from '../../middleware/auth.js';
 import { escopoEmpresa } from '../../middleware/auth.js';
 import { registrarAuditoria } from '../audit/audit.service.js';
 import { rodarRecorrencias } from '../../jobs/recorrencias.worker.js';
@@ -11,7 +11,7 @@ const recorrenciasRoutes: FastifyPluginAsync = async (app) => {
   app.get('/', { onRequest: [app.authenticate] }, async (request, reply) => {
     const user = request.user as JwtPayload;
     const { empresaId, tipo } = request.query as { empresaId?: string; tipo?: string };
-    if (empresaId && user.papel !== 'master' && !user.empresaIds.includes(empresaId)) {
+    if (empresaId && !podeAcessarEmpresa(user, empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
     const data = await prisma.recorrenciaFinanceira.findMany({
@@ -26,7 +26,7 @@ const recorrenciasRoutes: FastifyPluginAsync = async (app) => {
     const input = recorrenciaSchema.parse(request.body);
     const user = request.user as JwtPayload;
     if (user.papel === 'staff') return reply.code(403).send({ error: 'Ação requer papel Admin ou Master' });
-    if (user.papel !== 'master' && !user.empresaIds.includes(input.empresaId)) {
+    if (!podeAcessarEmpresa(user, input.empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
     const rec = await prisma.recorrenciaFinanceira.create({
@@ -56,7 +56,7 @@ const recorrenciasRoutes: FastifyPluginAsync = async (app) => {
     if (!rec) return reply.code(404).send({ error: 'Recorrência não encontrada' });
     const user = request.user as JwtPayload;
     if (user.papel === 'staff') return reply.code(403).send({ error: 'Ação requer papel Admin ou Master' });
-    if (user.papel !== 'master' && !user.empresaIds.includes(rec.empresaId)) {
+    if (!podeAcessarEmpresa(user, rec.empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
     // Se mudou o dia de vencimento, recalcula a próxima geração.
@@ -75,7 +75,7 @@ const recorrenciasRoutes: FastifyPluginAsync = async (app) => {
     if (user.papel === 'staff') return reply.code(403).send({ error: 'Ação requer papel Admin ou Master' });
     const rec = await prisma.recorrenciaFinanceira.findUnique({ where: { id } });
     if (!rec) return reply.code(404).send({ error: 'Recorrência não encontrada' });
-    if (user.papel !== 'master' && !user.empresaIds.includes(rec.empresaId)) {
+    if (!podeAcessarEmpresa(user, rec.empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
     await prisma.recorrenciaFinanceira.delete({ where: { id } });

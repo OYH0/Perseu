@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { clienteSchema } from '@churrascaria/shared';
 import { prisma } from '../../db/prisma.js';
-import type { JwtPayload } from '../../middleware/auth.js';
+import { type JwtPayload, podeAcessarEmpresa } from '../../middleware/auth.js';
 import { escopoEmpresa } from '../../middleware/auth.js';
 import { publicarClienteUpsert, clienteUpsertDe } from '../../eventos/publisher.js';
 
@@ -12,7 +12,7 @@ const clientesRoutes: FastifyPluginAsync = async (app) => {
   app.get('/kpis', { onRequest: [app.authenticate] }, async (request, reply) => {
     const { empresaId } = request.query as { empresaId: string };
     const user = request.user as JwtPayload;
-    if (user.papel !== 'master' && !user.empresaIds.includes(empresaId)) {
+    if (!podeAcessarEmpresa(user, empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
 
@@ -63,7 +63,7 @@ const clientesRoutes: FastifyPluginAsync = async (app) => {
     const user = request.user as JwtPayload;
     const { empresaId, busca, segmento, page = '1', pageSize = '50' } = request.query as Record<string, string>;
 
-    if (user.papel !== 'master' && empresaId && !user.empresaIds.includes(empresaId)) {
+    if (empresaId && !podeAcessarEmpresa(user, empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
 
@@ -115,7 +115,7 @@ const clientesRoutes: FastifyPluginAsync = async (app) => {
   app.post('/', { onRequest: [app.authenticate] }, async (request, reply) => {
     const input = clienteSchema.parse(request.body);
     const user = request.user as JwtPayload;
-    if (user.papel !== 'master' && !user.empresaIds.includes(input.empresaId)) {
+    if (!podeAcessarEmpresa(user, input.empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
     const cliente = await prisma.cliente.create({ data: { ...input, cpfCnpj: input.cpfCnpj ? (input.cpfCnpj.replace(/\D/g, '') || null) : input.cpfCnpj } });
@@ -130,7 +130,7 @@ const clientesRoutes: FastifyPluginAsync = async (app) => {
     const cliente = await prisma.cliente.findUnique({ where: { id } });
     if (!cliente || cliente.deletedAt) return reply.code(404).send({ error: 'Cliente não encontrado' });
     const user = request.user as JwtPayload;
-    if (user.papel !== 'master' && !user.empresaIds.includes(cliente.empresaId)) {
+    if (!podeAcessarEmpresa(user, cliente.empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
     const updated = await prisma.cliente.update({ where: { id }, data: { ...input, ...(input.cpfCnpj !== undefined && { cpfCnpj: input.cpfCnpj ? (input.cpfCnpj.replace(/\D/g, '') || null) : input.cpfCnpj }) } });

@@ -170,3 +170,126 @@ describe('Isolamento multiempresa', () => {
     expect(res.headers['content-type']).toContain('application/pdf');
   });
 });
+
+/**
+ * Isolamento entre GRUPOS (tenants) — ADR-009/013.
+ *
+ * O bloco acima cobre admin × empresa dentro do mesmo grupo. Estes casos cobrem o
+ * buraco que passou despercebido: o MASTER de um tenant enxergando OUTRO tenant.
+ * Era real — `/admin/usuarios` devolvia os usuários de todos os grupos e
+ * `/despesas` as contas a pagar de todos — porque essas rotas faziam o escopo à
+ * mão (`papel === 'master' ? undefined`) em vez de usar `escopoEmpresa`.
+ * Master é dono do GRUPO; quem enxerga a plataforma inteira é só o DEV.
+ */
+describe('Isolamento entre grupos (master não enxerga outro tenant)', () => {
+  beforeAll(async () => { await getApp(); });
+  afterAll(async () => { await closeAll(); });
+  beforeEach(async () => { await resetDb(); });
+
+  /** Cria um tenant vizinho completo: empresa, loja, usuário e despesa. */
+  async function semearTenantVizinho() {
+    const p = getPrisma();
+    const empresaC = await p.empresa.create({ data: { nome: 'Empresa C (outro tenant)' } });
+    await p.unidade.create({ data: { empresaId: empresaC.id, nome: 'Loja C', codigo: 'C1', cidade: 'Recife' } });
+    await p.usuario.create({
+      data: {
+        nome: 'Master do Tenant C',
+        email: `master-c-${Date.now()}@outrotenant.test`,
+        senhaHash: 'x',
+        empresas: { create: [{ empresaId: empresaC.id, papel: 'master', permissoes: [] }] },
+      },
+    });
+    await p.despesa.create({
+      data: { empresaId: empresaC.id, descricao: 'Aluguel do concorrente', categoria: 'Fixas', dataVencimento: new Date(), valor: 9999, status: 'Pendente' },
+    });
+    return empresaC;
+  }
+
+  it('/admin/usuarios: master NÃO vê usuários de outro tenant', async () => {
+    const seed = await seedSimples();
+    const empresaC = await semearTenantVizinho();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+
+    const res = await app.inject({ method: 'GET', url: '/admin/usuarios', headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(200);
+    const empresasVistas = new Set(
+      (res.json() as { empresas: { id: string }[] }[]).flatMap((u) => u.empresas.map((e) => e.id)),
+    );
+    expect(empresasVistas.has(seed.empresa.id)).toBe(true);
+    expect(empresasVistas.has(empresaC.id)).toBe(false);
+  });
+
+  it('/admin/estrutura: master NÃO vê a empresa de outro tenant', async () => {
+    const seed = await seedSimples();
+    const empresaC = await semearTenantVizinho();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+
+    const res = await app.inject({ method: 'GET', url: '/admin/estrutura', headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(200);
+    const ids = new Set((res.json().empresas as { id: string }[]).map((e) => e.id));
+    expect(ids.has(seed.empresa.id)).toBe(true);
+    expect(ids.has(empresaC.id)).toBe(false);
+  });
+
+  it('/empresas: master NÃO lista empresa de outro tenant', async () => {
+    const seed = await seedSimples();
+    const empresaC = await semearTenantVizinho();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+
+    const res = await app.inject({ method: 'GET', url: '/empresas', headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(200);
+    const ids = new Set((res.json() as { id: string }[]).map((e) => e.id));
+    expect(ids.has(seed.empresa.id)).toBe(true);
+    expect(ids.has(empresaC.id)).toBe(false);
+  });
+
+  it('/empresas/:id/unidades: master NÃO lê as lojas de outro tenant (403)', async () => {
+    const seed = await seedSimples();
+    const empresaC = await semearTenantVizinho();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+
+    const res = await app.inject({ method: 'GET', url: `/empresas/${empresaC.id}/unidades`, headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('/despesas SEM filtro: master NÃO vê contas de outro tenant', async () => {
+    const seed = await seedSimples();
+    const empresaC = await semearTenantVizinho();
+    const p = getPrisma();
+    await p.despesa.create({
+      data: { empresaId: seed.empresa.id, descricao: 'Aluguel próprio', categoria: 'Fixas', dataVencimento: new Date(), valor: 100, status: 'Pendente' },
+    });
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+
+    const res = await app.inject({ method: 'GET', url: '/despesas', headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(200);
+    const empresas = new Set((res.json().data as { empresaId: string }[]).map((d) => d.empresaId));
+    expect(empresas.has(seed.empresa.id)).toBe(true);
+    expect(empresas.has(empresaC.id)).toBe(false);
+  });
+
+  it('/despesas?empresaId=<outro tenant>: 403', async () => {
+    const seed = await seedSimples();
+    const empresaC = await semearTenantVizinho();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+
+    const res = await app.inject({ method: 'GET', url: `/despesas?empresaId=${empresaC.id}`, headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('/despesas/kpis?empresaId=<outro tenant>: 403 (não entrega os totais alheios)', async () => {
+    const seed = await seedSimples();
+    const empresaC = await semearTenantVizinho();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+
+    const res = await app.inject({ method: 'GET', url: `/despesas/kpis?empresaId=${empresaC.id}&periodo=mes`, headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(403);
+  });
+});

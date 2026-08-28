@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../../db/prisma.js';
-import { type JwtPayload, requirePlataforma } from '../../middleware/auth.js';
+import { type JwtPayload, requirePlataforma, ehDev, podeAcessarEmpresa } from '../../middleware/auth.js';
 import { provisionarGrupo, listarGrupos, SETORES, ProvisioningError } from './provisioning.service.js';
 import { registrarAuditoria } from '../audit/audit.service.js';
 import { revogarAcessoEmpresa } from '../../lib/revogacao.js';
@@ -265,7 +265,9 @@ const adminRoutes: FastifyPluginAsync = async (app) => {
     const user = request.user as JwtPayload;
     if (user.papel === 'staff') return reply.code(403).send({ error: 'Acesso não autorizado' });
 
-    const empresaIdsFiltro = user.papel === 'master' ? undefined : user.empresaIds;
+    // ADR-009/013: só o DEV enxerga a plataforma inteira. O master é dono do GRUPO,
+    // não da plataforma — e o token dele já traz todas as empresas do grupo.
+    const empresaIdsFiltro = ehDev(user) ? undefined : user.empresaIds;
 
     const usuarios = await prisma.usuario.findMany({
       where: empresaIdsFiltro ? { empresas: { some: { empresaId: { in: empresaIdsFiltro } } } } : undefined,
@@ -307,7 +309,7 @@ const adminRoutes: FastifyPluginAsync = async (app) => {
     });
     const { empresaId, permissoes } = schema.parse(request.body);
 
-    if (user.papel !== 'master' && !user.empresaIds.includes(empresaId)) {
+    if (!podeAcessarEmpresa(user, empresaId)) {
       return reply.code(403).send({ error: 'Empresa fora do seu escopo' });
     }
     const ue = await prisma.usuarioEmpresa.findUnique({ where: { usuarioId_empresaId: { usuarioId: id, empresaId } } });
@@ -334,7 +336,7 @@ const adminRoutes: FastifyPluginAsync = async (app) => {
     const { id, empresaId } = request.params as { id: string; empresaId: string };
     const { motivo } = (request.body ?? {}) as { motivo?: string };
 
-    if (user.papel !== 'master' && !user.empresaIds.includes(empresaId)) {
+    if (!podeAcessarEmpresa(user, empresaId)) {
       return reply.code(403).send({ error: 'Empresa fora do seu escopo' });
     }
 
@@ -378,7 +380,8 @@ const adminRoutes: FastifyPluginAsync = async (app) => {
     const user = request.user as JwtPayload;
     if (user.papel === 'staff') return reply.code(403).send({ error: 'Acesso não autorizado' });
 
-    const empresaIdsFiltro = user.papel === 'master' ? undefined : user.empresaIds;
+    // ADR-009/013: idem — master vê a estrutura do próprio grupo, não a de todos.
+    const empresaIdsFiltro = ehDev(user) ? undefined : user.empresaIds;
 
     const empresas = await prisma.empresa.findMany({
       where: empresaIdsFiltro ? { id: { in: empresaIdsFiltro } } : undefined,

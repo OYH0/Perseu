@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { conviteSchema, aceitarConviteSchema, validarSenhaForte } from '@churrascaria/shared';
 import { prisma } from '../../db/prisma.js';
-import type { JwtPayload } from '../../middleware/auth.js';
+import { type JwtPayload, podeAcessarEmpresa } from '../../middleware/auth.js';
 import { type EmailInput } from '../notify/notify.service.js';
 import { enfileirarEmail } from '../notify/email.queue.js';
 import { registrarAuditoria } from '../audit/audit.service.js';
@@ -38,7 +38,7 @@ const conviteRoutes: FastifyPluginAsync = async (app) => {
     }
     const input = conviteSchema.parse(request.body);
 
-    if (user.papel !== 'master' && !user.empresaIds.includes(input.empresaId)) {
+    if (!podeAcessarEmpresa(user, input.empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado à empresa' });
     }
 
@@ -194,7 +194,7 @@ const conviteRoutes: FastifyPluginAsync = async (app) => {
 
     const convite = await prisma.conviteUsuario.findUnique({ where: { id } });
     if (!convite) return reply.code(404).send({ error: 'Convite não encontrado' });
-    if (user.papel !== 'master' && !user.empresaIds.includes(convite.empresaId)) {
+    if (!podeAcessarEmpresa(user, convite.empresaId)) {
       return reply.code(403).send({ error: 'Empresa fora do seu escopo' });
     }
     if (convite.usadoEm) return reply.code(409).send({ error: 'Convite já utilizado não pode ser cancelado.', code: 'convite_usado' });
