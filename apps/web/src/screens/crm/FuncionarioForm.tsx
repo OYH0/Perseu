@@ -111,7 +111,7 @@ export function FuncionarioForm({ empresaId, initial, onCancel, onSubmit, submit
       </div>
 
       {erro && (
-        <div style={{ gridColumn: '1 / span 2', padding: '8px 10px', borderRadius: 6, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 12 }}>
+        <div style={{ gridColumn: '1 / span 2', padding: '8px 10px', borderRadius: 6, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 14 }}>
           {erro}
         </div>
       )}
@@ -131,7 +131,7 @@ export function FuncionarioForm({ empresaId, initial, onCancel, onSubmit, submit
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <span style={{ fontSize: 10.5, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>
+      <span style={{ fontSize: 12, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>
         {label}
       </span>
       {children}

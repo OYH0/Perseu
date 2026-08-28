@@ -157,15 +157,15 @@ export function Alertas() {
               </span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 2 }}>
-                  <span style={{ fontSize: 13, fontWeight: 600 }}>{a.titulo}</span>
+                  <span style={{ fontSize: 15, fontWeight: 600 }}>{a.titulo}</span>
                   <Badge tone={SEV_TONE[a.severidade]} dot>
                     {SEV_LABEL[a.severidade]}
                   </Badge>
                   <Badge tone="neutral">{a.fonte === 'financeiro' ? 'Despesa' : 'Estoque'}</Badge>
                 </div>
-                <div style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>{a.descricao}</div>
+                <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{a.descricao}</div>
               </div>
-              <span style={{ fontSize: 11, color: 'var(--fg-3)', minWidth: 36, textAlign: 'right' }}>
+              <span style={{ fontSize: 13, color: 'var(--fg-3)', minWidth: 36, textAlign: 'right' }}>
                 {formatarRelativo(a.geradoEm)}
               </span>
               {!a.lido && (
@@ -184,7 +184,7 @@ export function Alertas() {
 function Empty({ texto }: { texto: string }) {
   return (
     <Card padding={48}>
-      <div style={{ textAlign: 'center', color: 'var(--fg-3)', fontSize: 12 }}>{texto}</div>
+      <div style={{ textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>{texto}</div>
     </Card>
   );
 }

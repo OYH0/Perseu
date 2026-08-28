@@ -76,13 +76,13 @@ export function ProjetosPlataforma() {
                   <IconC size={17} color="var(--accent)" />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 600 }}>{p.nome}</div>
-                  <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>{p.descricao}</div>
+                  <div style={{ fontSize: 15, fontWeight: 600 }}>{p.nome}</div>
+                  <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{p.descricao}</div>
                 </div>
                 <Badge tone={badge.tone} dot>{badge.label}</Badge>
               </div>
 
-              <div style={{ display: 'flex', gap: 16, fontSize: 11.5, color: 'var(--fg-3)', marginBottom: 12 }}>
+              <div style={{ display: 'flex', gap: 16, fontSize: 13, color: 'var(--fg-3)', marginBottom: 12 }}>
                 <span>Versão <b style={{ color: 'var(--fg-1)' }} className="mono">{p.versao ?? '—'}</b></span>
                 <span>Último deploy <b style={{ color: 'var(--fg-1)' }}>{p.ultimoDeploy ? new Date(p.ultimoDeploy).toLocaleString('pt-BR') : '—'}</b></span>
               </div>
@@ -92,7 +92,7 @@ export function ProjetosPlataforma() {
           );
         })}
         {q.isLoading && (
-          <Card><div style={{ color: 'var(--fg-3)', fontSize: 12.5 }}>Carregando…</div></Card>
+          <Card><div style={{ color: 'var(--fg-3)', fontSize: 14 }}>Carregando…</div></Card>
         )}
       </div>
     </div>

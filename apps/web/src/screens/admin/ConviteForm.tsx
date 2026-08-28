@@ -91,7 +91,7 @@ export function ConviteForm({ empresas, papelDeQuemConvida, onCancel, onSubmit, 
 
       {papel === 'staff' && (
         <div>
-          <div style={{ fontSize: 10.5, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500, marginBottom: 6 }}>
+          <div style={{ fontSize: 12, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500, marginBottom: 6 }}>
             Módulos permitidos
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -104,7 +104,7 @@ export function ConviteForm({ empresas, papelDeQuemConvida, onCancel, onSubmit, 
                   onClick={() => toggleModulo(m)}
                   style={{
                     padding: '4px 10px',
-                    fontSize: 12,
+                    fontSize: 14,
                     borderRadius: 4,
                     border: '1px solid var(--bd-1)',
                     background: active ? 'var(--accent-soft)' : 'var(--bg-1)',
@@ -122,7 +122,7 @@ export function ConviteForm({ empresas, papelDeQuemConvida, onCancel, onSubmit, 
       )}
 
       {erro && (
-        <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 12 }}>
+        <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 14 }}>
           {erro}
         </div>
       )}
@@ -142,7 +142,7 @@ export function ConviteForm({ empresas, papelDeQuemConvida, onCancel, onSubmit, 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <span style={{ fontSize: 10.5, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>
+      <span style={{ fontSize: 12, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>
         {label}
       </span>
       {children}

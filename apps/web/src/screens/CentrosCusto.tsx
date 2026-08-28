@@ -92,13 +92,13 @@ export function CentrosCusto({ embutido }: { embutido?: boolean } = {}) {
         {rollupQ.isLoading ? (
           <div style={{ padding: 40, textAlign: 'center', color: 'var(--fg-3)' }}>Carregando…</div>
         ) : linhas.length === 0 ? (
-          <div style={{ padding: 40, textAlign: 'center', color: 'var(--fg-3)', fontSize: 12.5 }}>
+          <div style={{ padding: 40, textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>
             Nenhum centro de custo. Crie a estrutura (ex.: Operações → Cozinha, Câmara Fria, Delivery).
           </div>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead>
-              <tr style={{ borderBottom: '1px solid var(--bd-1)', color: 'var(--fg-3)', fontSize: 11, textTransform: 'uppercase' }}>
+              <tr style={{ borderBottom: '1px solid var(--bd-1)', color: 'var(--fg-3)', fontSize: 13, textTransform: 'uppercase' }}>
                 <th style={{ ...th, textAlign: 'left' }}>Centro</th>
                 <th style={th}>Despesas</th>
                 <th style={th}>Receitas</th>
@@ -112,8 +112,8 @@ export function CentrosCusto({ embutido }: { embutido?: boolean } = {}) {
                   <td style={{ ...td, paddingLeft: 16 + n.nivel * 22 }}>
                     {n.nivel > 0 && <span style={{ color: 'var(--fg-3)', marginRight: 6 }}>└</span>}
                     <span style={{ fontWeight: n.nivel === 0 ? 600 : 400, color: n.centro.ativo ? 'var(--fg-0)' : 'var(--fg-3)' }}>{n.centro.nome}</span>
-                    {n.centro.codigo && <span style={{ fontSize: 11, color: 'var(--fg-3)', marginLeft: 6 }}>{n.centro.codigo}</span>}
-                    {n.filhos.length > 0 && <span style={{ fontSize: 10.5, color: 'var(--fg-3)', marginLeft: 8 }}>(rollup)</span>}
+                    {n.centro.codigo && <span style={{ fontSize: 13, color: 'var(--fg-3)', marginLeft: 6 }}>{n.centro.codigo}</span>}
+                    {n.filhos.length > 0 && <span style={{ fontSize: 12, color: 'var(--fg-3)', marginLeft: 8 }}>(rollup)</span>}
                   </td>
                   <td style={{ ...td, textAlign: 'right' }}><span className="mono tabular" style={{ color: 'var(--danger)' }}>{n.total.despesas ? formatarMoeda(n.total.despesas) : '—'}</span></td>
                   <td style={{ ...td, textAlign: 'right' }}><span className="mono tabular" style={{ color: 'var(--success)' }}>{n.total.receitas ? formatarMoeda(n.total.receitas) : '—'}</span></td>

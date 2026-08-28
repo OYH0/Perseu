@@ -100,7 +100,7 @@ export function AjusteModal({
           />
         </Field>
         {erro && (
-          <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 12 }}>
+          <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 14 }}>
             {erro}
           </div>
         )}
@@ -149,9 +149,9 @@ export function ExtratoModal({ item, onClose }: { item: ItemRef | null; onClose:
 
   return (
     <Modal open={!!item} onClose={onClose} title={item ? `Extrato — ${item.nome}` : ''} width={620}>
-      {isLoading && <div style={{ padding: 24, color: 'var(--fg-3)', fontSize: 12, textAlign: 'center' }}>Carregando…</div>}
+      {isLoading && <div style={{ padding: 24, color: 'var(--fg-3)', fontSize: 14, textAlign: 'center' }}>Carregando…</div>}
       {!isLoading && movs.length === 0 && (
-        <div style={{ padding: 24, color: 'var(--fg-3)', fontSize: 12, textAlign: 'center' }}>Sem movimentações registradas.</div>
+        <div style={{ padding: 24, color: 'var(--fg-3)', fontSize: 14, textAlign: 'center' }}>Sem movimentações registradas.</div>
       )}
       {movs.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '60vh', overflowY: 'auto' }}>
@@ -169,13 +169,13 @@ export function ExtratoModal({ item, onClose }: { item: ItemRef | null; onClose:
                   {entrada ? <Icons.trending size={14} /> : <Icons.trendingDown size={14} />}
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 500 }}>
+                  <div style={{ fontSize: 14, fontWeight: 500 }}>
                     {titulo}
                     <span className="mono" style={{ marginLeft: 8, color: entrada ? 'var(--success)' : 'var(--danger)' }}>
                       {entrada ? '+' : '−'}{Number(m.quantidade)}
                     </span>
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>
+                  <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>
                     {m.createdBy?.nome ?? m.createdBy?.email ?? 'sistema'} · {new Date(m.createdAt).toLocaleString('pt-BR')}
                     {m.observacao ? ` · ${m.observacao}` : ''}
                   </div>
@@ -218,9 +218,9 @@ export function FilaAprovacao({ empresaId }: { empresaId: string }) {
 
   const pendentes = data ?? [];
 
-  if (isLoading) return <div style={{ padding: 24, color: 'var(--fg-3)', fontSize: 12 }}>Carregando…</div>;
+  if (isLoading) return <div style={{ padding: 24, color: 'var(--fg-3)', fontSize: 14 }}>Carregando…</div>;
   if (pendentes.length === 0) {
-    return <div style={{ padding: 32, color: 'var(--fg-3)', fontSize: 12, textAlign: 'center' }}>Nenhum ajuste aguardando aprovação. 🎉</div>;
+    return <div style={{ padding: 32, color: 'var(--fg-3)', fontSize: 14, textAlign: 'center' }}>Nenhum ajuste aguardando aprovação. 🎉</div>;
   }
 
   return (
@@ -231,14 +231,14 @@ export function FilaAprovacao({ empresaId }: { empresaId: string }) {
             <Icons.bell size={15} />
           </span>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 600 }}>
+            <div style={{ fontSize: 15, fontWeight: 600 }}>
               {a.item.nome}
               <span className="mono" style={{ marginLeft: 8, color: 'var(--danger)' }}>
                 {a.tipo === 'entrada' ? '+' : '−'}{Number(a.quantidade)}
               </span>
               <Badge tone="neutral" style={{ marginLeft: 8 }}>{MOTIVO_LABEL[a.motivo] ?? a.motivo}</Badge>
             </div>
-            <div style={{ fontSize: 11.5, color: 'var(--fg-3)', marginTop: 2 }}>
+            <div style={{ fontSize: 13, color: 'var(--fg-3)', marginTop: 2 }}>
               {a.createdBy?.nome ?? a.createdBy?.email ?? '—'} · {new Date(a.createdAt).toLocaleString('pt-BR')}
               {a.observacao ? ` · "${a.observacao}"` : ''}
               {a.custoUnitario ? ` · prejuízo ${formatarMoeda(Number(a.custoUnitario) * Number(a.quantidade))}` : ''}
@@ -267,7 +267,7 @@ interface AjustePendente {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <span style={{ fontSize: 11, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</span>
+      <span style={{ fontSize: 13, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</span>
       {children}
     </label>
   );

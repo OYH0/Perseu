@@ -316,7 +316,7 @@ export function EstoqueDinamico({ embutido }: { embutido?: boolean } = {}) {
 function Empty({ texto }: { texto: string }) {
   return (
     <Card padding={48}>
-      <div style={{ textAlign: 'center', color: 'var(--fg-3)', fontSize: 12 }}>{texto}</div>
+      <div style={{ textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>{texto}</div>
     </Card>
   );
 }
@@ -341,7 +341,7 @@ function MoverForm({
       style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
     >
       <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <span style={{ fontSize: 11, color: 'var(--fg-3)', textTransform: 'uppercase' }}>Quantidade</span>
+        <span style={{ fontSize: 13, color: 'var(--fg-3)', textTransform: 'uppercase' }}>Quantidade</span>
         <Input
           type="number"
           value={qtd}
@@ -376,7 +376,7 @@ interface ItemLayoutProps {
 function TabelaLayout({ itens, tipo, onEditar, onExcluir, onAjustar, onExtrato, podeEditar, podeExcluir }: ItemLayoutProps) {
   return (
     <Card padding={0}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
         <thead>
           <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
             <th style={thStyle}>Item</th>
@@ -497,7 +497,7 @@ function GridLayout({
             <div style={{ padding: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600 }}>{it.nome}</div>
+                  <div style={{ fontSize: 15, fontWeight: 600 }}>{it.nome}</div>
                   <div style={{ display: 'flex', gap: 4, marginTop: 5, flexWrap: 'wrap' }}>
                     <Badge tone="neutral">{it.categoria}</Badge>
                     {tipo.exibirLocal && it.unidade?.codigo && (
@@ -521,9 +521,9 @@ function GridLayout({
                 >
                   {qtd}
                 </span>
-                <span style={{ fontSize: 11, color: 'var(--fg-3)' }}>em estoque</span>
+                <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>em estoque</span>
               </div>
-              <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>
+              <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>
                 Mínimo: <span className="mono">{min}</span>
               </div>
               <div style={{ marginTop: 8, height: 4, background: 'var(--bg-3)', borderRadius: 2 }}>

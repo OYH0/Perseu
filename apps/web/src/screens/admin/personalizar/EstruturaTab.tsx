@@ -87,16 +87,16 @@ export function EstruturaTab() {
 
       <div>
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: 10 }}>
-          <div style={{ fontSize: 13, fontWeight: 600 }}>Empresas do grupo</div>
-          <div style={{ fontSize: 11.5, color: 'var(--fg-3)', marginLeft: 8 }}>
+          <div style={{ fontSize: 15, fontWeight: 600 }}>Empresas do grupo</div>
+          <div style={{ fontSize: 13, color: 'var(--fg-3)', marginLeft: 8 }}>
             Clique numa empresa para configurar estoque e categorias dela
           </div>
         </div>
 
-        {empresasQ.isLoading && <div style={{ color: 'var(--fg-3)', fontSize: 12 }}>Carregando…</div>}
+        {empresasQ.isLoading && <div style={{ color: 'var(--fg-3)', fontSize: 14 }}>Carregando…</div>}
         {empresasQ.data && empresas.length === 0 && (
           <Card padding={32}>
-            <div style={{ textAlign: 'center', color: 'var(--fg-3)', fontSize: 12 }}>
+            <div style={{ textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>
               {grupo ? 'Nenhuma empresa ainda. Crie a primeira abaixo.' : 'Crie o grupo primeiro.'}
             </div>
           </Card>
@@ -121,8 +121,8 @@ function CompartilhadoDoGrupo() {
   return (
     <div style={{ marginTop: 4 }}>
       <div style={{ display: 'flex', alignItems: 'center', marginBottom: 10 }}>
-        <div style={{ fontSize: 13, fontWeight: 600 }}>Compartilhado por todo o grupo</div>
-        <div style={{ fontSize: 11.5, color: 'var(--fg-3)', marginLeft: 8 }}>
+        <div style={{ fontSize: 15, fontWeight: 600 }}>Compartilhado por todo o grupo</div>
+        <div style={{ fontSize: 13, color: 'var(--fg-3)', marginLeft: 8 }}>
           Vale para todas as empresas — use quando algo é comum a todas
         </div>
       </div>
@@ -230,8 +230,8 @@ function CategoriasFinanceiras() {
   return (
     <Card padding={0}>
       <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--bd-1)' }}>
-        <div style={{ fontSize: 13, fontWeight: 600 }}>Categorias financeiras</div>
-        <div style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>
+        <div style={{ fontSize: 15, fontWeight: 600 }}>Categorias financeiras</div>
+        <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>
           Categorias e subcategorias usadas em despesas, receitas e fornecedores de todas as empresas
         </div>
       </div>
@@ -241,7 +241,7 @@ function CategoriasFinanceiras() {
           return (
             <div key={escopo}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                <span style={{ fontSize: 11, color: 'var(--fg-2)', fontWeight: 600 }}>{LABEL_ESCOPO[escopo]}</span>
+                <span style={{ fontSize: 13, color: 'var(--fg-2)', fontWeight: 600 }}>{LABEL_ESCOPO[escopo]}</span>
                 <div style={{ flex: 1, height: 1, background: 'var(--bd-1)' }} />
                 <Button variant="ghost" size="sm" icon={<Icons.plus size={11} />} onClick={() => setNovo({ tipo: 'raiz', escopo })}>
                   Categoria
@@ -249,7 +249,7 @@ function CategoriasFinanceiras() {
               </div>
 
               {raizes.length === 0 && (
-                <span style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>
+                <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>
                   Sem categorias personalizadas — o sistema usa as padrão.
                 </span>
               )}
@@ -264,7 +264,7 @@ function CategoriasFinanceiras() {
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <span style={{ width: 9, height: 9, borderRadius: 9, background: raiz.corHex ?? 'var(--accent)' }} />
-                        <span style={{ fontSize: 12.5, fontWeight: 600, flex: 1 }}>{raiz.nome}</span>
+                        <span style={{ fontSize: 14, fontWeight: 600, flex: 1 }}>{raiz.nome}</span>
                         <Button variant="ghost" size="sm" icon={<Icons.plus size={11} />} onClick={() => setNovo({ tipo: 'sub', escopo, pai: raiz })}>
                           Subcategoria
                         </Button>
@@ -284,7 +284,7 @@ function CategoriasFinanceiras() {
                             style={{
                               display: 'inline-flex', alignItems: 'center', gap: 6,
                               padding: '3px 8px', borderRadius: 6,
-                              background: 'var(--bg-2)', border: '1px solid var(--bd-1)', fontSize: 11.5,
+                              background: 'var(--bg-2)', border: '1px solid var(--bd-1)', fontSize: 13,
                             }}
                           >
                             <span style={{ width: 7, height: 7, borderRadius: 7, background: s.corHex ?? 'var(--fg-3)' }} />
@@ -365,8 +365,8 @@ function GrupoHeader({ grupo, loading }: { grupo: Grupo | null; loading: boolean
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <Icons.flame size={20} style={{ color: 'var(--accent)' }} />
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 14, fontWeight: 600 }}>Nenhum grupo configurado</div>
-            <div style={{ fontSize: 12, color: 'var(--fg-3)' }}>
+            <div style={{ fontSize: 15, fontWeight: 600 }}>Nenhum grupo configurado</div>
+            <div style={{ fontSize: 14, color: 'var(--fg-3)' }}>
               Crie o grupo que reúne suas empresas (ex.: Grupo Camerino)
             </div>
           </div>
@@ -406,7 +406,7 @@ function GrupoHeader({ grupo, loading }: { grupo: Grupo | null; loading: boolean
           <Icons.flame size={20} />
         </div>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 10.5, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>
+          <div style={{ fontSize: 12, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>
             Grupo
           </div>
           <div style={{ fontSize: 17, fontWeight: 600, letterSpacing: '-0.01em' }}>{grupo.nome}</div>
@@ -458,10 +458,10 @@ function EmpresaCard({ empresa, onAbrir }: { empresa: Empresa; onAbrir: () => vo
             <Icons.building size={16} />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div style={{ fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {empresa.nome}
             </div>
-            {empresa.cnpj && <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>{empresa.cnpj}</div>}
+            {empresa.cnpj && <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{empresa.cnpj}</div>}
           </div>
           <Icons.chevRight size={14} style={{ color: 'var(--fg-3)' }} />
         </div>
@@ -503,7 +503,7 @@ function NovaEmpresaCard() {
           gap: 6,
           minHeight: 96,
           cursor: 'pointer',
-          fontSize: 12.5,
+          fontSize: 14,
         }}
       >
         <Icons.plus size={18} />
@@ -533,10 +533,10 @@ function EmpresaDetalhe({ empresa, grupoNome, onVoltar }: { empresa: Empresa; gr
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* breadcrumb */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15 }}>
         <button
           onClick={onVoltar}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: 'transparent', border: 'none', color: 'var(--fg-2)', cursor: 'pointer', fontSize: 13 }}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: 'transparent', border: 'none', color: 'var(--fg-2)', cursor: 'pointer', fontSize: 15 }}
         >
           <Icons.chevRight size={13} style={{ transform: 'rotate(180deg)' }} />
           {grupoNome}
@@ -594,7 +594,7 @@ function SecaoUnidades({ empresa }: { empresa: Empresa }) {
       {empresa.unidades.length === 0 ? (
         <Vazio texto="Nenhuma unidade ainda." />
       ) : (
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
           <thead>
             <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
               <th style={thStyle}>Unidade</th>
@@ -725,7 +725,7 @@ function ListaTipos({
 }) {
   return (
     <div>
-      <div style={{ padding: '8px 16px', fontSize: 10.5, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600, background: 'var(--bg-0)' }}>
+      <div style={{ padding: '8px 16px', fontSize: 12, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600, background: 'var(--bg-0)' }}>
         {titulo}
       </div>
       {tipos.map((t) => (
@@ -795,8 +795,8 @@ function TipoLinha({
           <IconC size={13} />
         </span>
         <div style={{ flex: 1 }}>
-          <span style={{ fontSize: 12.5, fontWeight: 500 }}>{tipo.nome}</span>
-          <span className="mono" style={{ fontSize: 11, color: 'var(--fg-3)', marginLeft: 8 }}>/{tipo.slug}</span>
+          <span style={{ fontSize: 14, fontWeight: 500 }}>{tipo.nome}</span>
+          <span className="mono" style={{ fontSize: 13, color: 'var(--fg-3)', marginLeft: 8 }}>/{tipo.slug}</span>
         </div>
         <Badge tone="neutral">{tipo.layout}</Badge>
         {!readonly && onExcluir && (
@@ -809,15 +809,15 @@ function TipoLinha({
       {aberto && (
         <div style={{ padding: '0 16px 12px 52px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-            <span style={{ fontSize: 11, color: 'var(--fg-3)' }}>Categorias</span>
+            <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>Categorias</span>
             <div style={{ flex: 1, height: 1, background: 'var(--bd-1)' }} />
             <Button variant="ghost" size="sm" icon={<Icons.plus size={11} />} onClick={() => setNovaCat(true)}>
               Categoria
             </Button>
           </div>
-          {catQ.isLoading && <div style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>Carregando…</div>}
+          {catQ.isLoading && <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>Carregando…</div>}
           {catQ.data && cats.length === 0 && (
-            <div style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>Sem categorias. Adicione conforme a necessidade.</div>
+            <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>Sem categorias. Adicione conforme a necessidade.</div>
           )}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {cats.map((c) => (
@@ -826,7 +826,7 @@ function TipoLinha({
                 style={{
                   display: 'inline-flex', alignItems: 'center', gap: 6,
                   padding: '3px 8px', borderRadius: 6,
-                  background: 'var(--bg-2)', border: '1px solid var(--bd-1)', fontSize: 12,
+                  background: 'var(--bg-2)', border: '1px solid var(--bd-1)', fontSize: 14,
                 }}
               >
                 <span style={{ width: 8, height: 8, borderRadius: 8, background: c.corHex ?? 'var(--accent)' }} />
@@ -883,8 +883,8 @@ function SecaoAutomacoes({ empresa }: { empresa: Empresa }) {
   return (
     <Card padding={0}>
       <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--bd-1)' }}>
-        <div style={{ fontSize: 13, fontWeight: 600 }}>Automações</div>
-        <div style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>O que o sistema faz sozinho nesta empresa</div>
+        <div style={{ fontSize: 15, fontWeight: 600 }}>Automações</div>
+        <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>O que o sistema faz sozinho nesta empresa</div>
       </div>
       <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <Toggle
@@ -895,7 +895,7 @@ function SecaoAutomacoes({ empresa }: { empresa: Empresa }) {
         />
         {auto.reposicaoAuto && (
           <div style={{ paddingLeft: 28, marginTop: -6 }}>
-            <div style={{ fontSize: 11, color: 'var(--fg-3)', marginBottom: 4 }}>Como gerar o pedido:</div>
+            <div style={{ fontSize: 13, color: 'var(--fg-3)', marginBottom: 4 }}>Como gerar o pedido:</div>
             <div style={{ display: 'flex', gap: 8 }}>
               <ModoBtn ativo={(auto.reposicaoModo ?? 'aprovar') === 'aprovar'} label="Rascunho (eu aprovo)" onClick={() => salvar.mutate({ reposicaoModo: 'aprovar' })} />
               <ModoBtn ativo={auto.reposicaoModo === 'auto'} label="Automático (já pendente)" onClick={() => salvar.mutate({ reposicaoModo: 'auto' })} />
@@ -925,7 +925,7 @@ function SecaoAutomacoes({ empresa }: { empresa: Empresa }) {
         />
 
         <div style={{ height: 1, background: 'var(--bd-1)' }} />
-        <div style={{ fontSize: 11.5, color: 'var(--fg-3)', fontWeight: 600 }}>PDV — Jornada do cliente</div>
+        <div style={{ fontSize: 13, color: 'var(--fg-3)', fontWeight: 600 }}>PDV — Jornada do cliente</div>
         <Toggle
           label="Exigir cliente na venda"
           desc="O caixa precisa identificar/cadastrar um cliente antes de finalizar a venda."
@@ -939,7 +939,7 @@ function SecaoAutomacoes({ empresa }: { empresa: Empresa }) {
           onChange={(v) => salvar.mutate({ pdvExigirCpf: v })}
         />
 
-        <div style={{ fontSize: 10.5, color: 'var(--fg-4)', marginTop: 2 }}>
+        <div style={{ fontSize: 12, color: 'var(--fg-4)', marginTop: 2 }}>
           ⚙️ Reposição e push já funcionam. O push chega no app de quem instalou e permitiu notificações.
           O e-mail só dispara após conectar um provedor (Resend) nas variáveis do servidor — até lá, fica em espera silenciosa.
         </div>
@@ -962,8 +962,8 @@ function Toggle({ label, desc, checked, onChange }: { label: string; desc: strin
         <span style={{ position: 'absolute', top: 2, left: checked ? 18 : 2, width: 16, height: 16, borderRadius: 16, background: '#fff', transition: 'left .15s' }} />
       </button>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--fg-0)' }}>{label}</div>
-        <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>{desc}</div>
+        <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--fg-0)' }}>{label}</div>
+        <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{desc}</div>
       </div>
     </div>
   );
@@ -974,7 +974,7 @@ function ModoBtn({ ativo, label, onClick }: { ativo: boolean; label: string; onC
     <button
       onClick={onClick}
       style={{
-        padding: '5px 10px', borderRadius: 6, fontSize: 11.5, cursor: 'pointer',
+        padding: '5px 10px', borderRadius: 6, fontSize: 13, cursor: 'pointer',
         background: ativo ? 'var(--accent-soft)' : 'transparent',
         color: ativo ? 'var(--accent)' : 'var(--fg-2)',
         border: `1px solid ${ativo ? 'var(--accent)' : 'var(--bd-1)'}`,
@@ -989,8 +989,8 @@ function SecaoHeader({ titulo, subtitulo, onNovo, novoLabel }: { titulo: string;
   return (
     <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--bd-1)', display: 'flex', alignItems: 'center', gap: 10 }}>
       <div style={{ flex: 1 }}>
-        <div style={{ fontSize: 13, fontWeight: 600 }}>{titulo}</div>
-        <div style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>{subtitulo}</div>
+        <div style={{ fontSize: 15, fontWeight: 600 }}>{titulo}</div>
+        <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{subtitulo}</div>
       </div>
       <Button variant="default" size="sm" icon={<Icons.plus size={11} />} onClick={onNovo}>
         {novoLabel}
@@ -1159,7 +1159,7 @@ function SimpleNomeForm({
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <span style={{ fontSize: 10.5, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>
+      <span style={{ fontSize: 12, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>
         {label}
       </span>
       {children}
@@ -1169,7 +1169,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function Erro({ texto }: { texto: string }) {
   return (
-    <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 12 }}>
+    <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 14 }}>
       {texto}
     </div>
   );
@@ -1185,7 +1185,7 @@ function Footer({ onCancel, submitting }: { onCancel: () => void; submitting?: b
 }
 
 function Vazio({ texto }: { texto: string }) {
-  return <div style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--fg-3)', fontSize: 12 }}>{texto}</div>;
+  return <div style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>{texto}</div>;
 }
 
 function alertErro(e: unknown) {

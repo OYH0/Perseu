@@ -342,7 +342,7 @@ export function Pedidos() {
               style={{
                 height: 26,
                 padding: '0 10px',
-                fontSize: 11.5,
+                fontSize: 13,
                 border: 'none',
                 borderRadius: 4,
                 background: active ? 'var(--bg-3)' : 'transparent',
@@ -372,7 +372,7 @@ export function Pedidos() {
         {listQuery.data && pedidos.length === 0 && <Empty texto="Nenhum pedido encontrado." />}
 
         {pedidos.length > 0 && (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead>
               <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                 <th style={thStyle}>Número</th>
@@ -449,7 +449,7 @@ export function Pedidos() {
           </table>
         )}
 
-        <div style={{ padding: '10px 16px', borderTop: '1px solid var(--bd-1)', fontSize: 11.5, color: 'var(--fg-3)' }}>
+        <div style={{ padding: '10px 16px', borderTop: '1px solid var(--bd-1)', fontSize: 13, color: 'var(--fg-3)' }}>
           {formatarPaginacao(page, pageSize, listQuery.data?.total ?? 0)}
         </div>
       </Card>
@@ -473,7 +473,7 @@ export function Pedidos() {
         width={600}
       >
         {detalheQuery.data && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 12.5 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 14 }}>
             {detalhe?.tipo === 'Venda' && (
               <RastreabilidadeTimeline
                 titulo="Rastreabilidade da venda — uma origem, tudo nasce dela"
@@ -494,7 +494,7 @@ export function Pedidos() {
             </div>
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--fg-3)', textTransform: 'uppercase' }}>Itens</div>
+                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--fg-3)', textTransform: 'uppercase' }}>Itens</div>
                 {(detalheQuery.data.status === 'Rascunho' || detalheQuery.data.status === 'Pendente') && !editandoItens && (
                   <Button size="sm" variant="ghost" icon={<Icons.edit size={12} />} onClick={() => setEditandoItens(true)}>
                     Editar itens
@@ -523,7 +523,7 @@ export function Pedidos() {
                   }
                 />
               ) : (
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--bd-1)' }}>
                     <th style={{ ...thStyle, padding: 8 }}>Produto</th>
@@ -556,11 +556,11 @@ export function Pedidos() {
 
             {/* Linha do tempo (histórico) */}
             <div>
-              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--fg-3)', textTransform: 'uppercase', marginBottom: 6 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--fg-3)', textTransform: 'uppercase', marginBottom: 6 }}>
                 Histórico
               </div>
               {(historicoQuery.data ?? []).length === 0 ? (
-                <div style={{ fontSize: 12, color: 'var(--fg-3)' }}>Sem eventos registrados.</div>
+                <div style={{ fontSize: 14, color: 'var(--fg-3)' }}>Sem eventos registrados.</div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {(historicoQuery.data ?? []).map((h) => {
@@ -569,8 +569,8 @@ export function Pedidos() {
                       <div key={h.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                         <span style={{ width: 8, height: 8, borderRadius: 8, background: tone, marginTop: 5, flexShrink: 0 }} />
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 12.5, color: 'var(--fg-1)' }}>{h.descricao}</div>
-                          <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>
+                          <div style={{ fontSize: 14, color: 'var(--fg-1)' }}>{h.descricao}</div>
+                          <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>
                             {h.usuarioEmail ?? 'sistema'} · {new Date(h.createdAt).toLocaleString('pt-BR')}
                           </div>
                         </div>
@@ -667,7 +667,7 @@ function EditorItens({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {linhas.map((l, i) => (
         <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <span style={{ flex: 1, fontSize: 12.5, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.produtoNome}</span>
+          <span style={{ flex: 1, fontSize: 14, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.produtoNome}</span>
           <Input value={l.quantidade} onChange={(e) => set(i, { quantidade: e.target.value })} placeholder="Qtd" style={{ width: 80 }} />
           <Input value={l.precoUnitario} onChange={(e) => set(i, { precoUnitario: e.target.value })} placeholder="Preço" style={{ width: 90 }} />
           <Button variant="ghost" size="iconSm" title="Remover" onClick={() => remover(i)} disabled={linhas.length === 1}>
@@ -676,7 +676,7 @@ function EditorItens({
         </div>
       ))}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--bd-1)', paddingTop: 8 }}>
-        <span style={{ fontSize: 12.5, color: 'var(--fg-2)' }}>
+        <span style={{ fontSize: 14, color: 'var(--fg-2)' }}>
           Total: <span className="mono tabular" style={{ fontWeight: 600, color: 'var(--fg-0)' }}>{formatarMoeda(total)}</span>
         </span>
         <div style={{ display: 'flex', gap: 8 }}>
@@ -693,16 +693,16 @@ function EditorItens({
 function KV({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <div style={{ fontSize: 10.5, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+      <div style={{ fontSize: 12, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
         {label}
       </div>
-      <div style={{ fontSize: 12.5, fontWeight: 500 }}>{value}</div>
+      <div style={{ fontSize: 14, fontWeight: 500 }}>{value}</div>
     </div>
   );
 }
 
 function Empty({ texto }: { texto: string }) {
-  return <div style={{ padding: '48px 16px', textAlign: 'center', color: 'var(--fg-3)', fontSize: 12 }}>{texto}</div>;
+  return <div style={{ padding: '48px 16px', textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>{texto}</div>;
 }
 
 function Feedback({ texto, onClose }: { texto: string; onClose: () => void }) {
@@ -714,7 +714,7 @@ function Feedback({ texto, onClose }: { texto: string; onClose: () => void }) {
         background: 'var(--success-soft)',
         color: 'var(--success)',
         borderRadius: 6,
-        fontSize: 12.5,
+        fontSize: 14,
         display: 'flex',
         alignItems: 'center',
         gap: 10,

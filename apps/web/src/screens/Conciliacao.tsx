@@ -86,7 +86,7 @@ export function Conciliacao({ embutido }: { embutido?: boolean } = {}) {
       />
 
       {feedback && (
-        <div style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 6, fontSize: 12.5, background: feedback.tone === 'success' ? 'var(--success-soft)' : 'var(--danger-soft)', color: feedback.tone === 'success' ? 'var(--success)' : 'var(--danger)' }}>
+        <div style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 6, fontSize: 14, background: feedback.tone === 'success' ? 'var(--success-soft)' : 'var(--danger-soft)', color: feedback.tone === 'success' ? 'var(--success)' : 'var(--danger)' }}>
           {feedback.texto}
         </div>
       )}
@@ -111,7 +111,7 @@ export function Conciliacao({ embutido }: { embutido?: boolean } = {}) {
 
       <Card padding={0}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: '1px solid var(--bd-1)' }}>
-          <span style={{ fontSize: 13, fontWeight: 600 }}>Transações</span>
+          <span style={{ fontSize: 15, fontWeight: 600 }}>Transações</span>
           <div style={{ flex: 1 }} />
           {podeEditar && (
             <Button
@@ -128,13 +128,13 @@ export function Conciliacao({ embutido }: { embutido?: boolean } = {}) {
         {listaQ.isLoading ? (
           <div style={{ padding: 40, textAlign: 'center', color: 'var(--fg-3)' }}>Carregando…</div>
         ) : (listaQ.data?.transacoes.length ?? 0) === 0 ? (
-          <div style={{ padding: 40, textAlign: 'center', color: 'var(--fg-3)', fontSize: 12.5 }}>
+          <div style={{ padding: 40, textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>
             Nenhuma transação. Importe um extrato OFX ou CSV acima.
           </div>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead>
-              <tr style={{ borderBottom: '1px solid var(--bd-1)', color: 'var(--fg-3)', fontSize: 11, textTransform: 'uppercase' }}>
+              <tr style={{ borderBottom: '1px solid var(--bd-1)', color: 'var(--fg-3)', fontSize: 13, textTransform: 'uppercase' }}>
                 <th style={th}>Data</th>
                 <th style={th}>Descrição</th>
                 <th style={{ ...th, textAlign: 'right' }}>Valor</th>
@@ -175,7 +175,7 @@ function AutoConciliarModal({ preview, executando, onCancel, onExecutar }: {
 
   const linha = (n: number, label: string, cor: string) => (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', padding: '6px 0' }}>
-      <span style={{ fontSize: 12.5, color: 'var(--fg-1)' }}>{label}</span>
+      <span style={{ fontSize: 14, color: 'var(--fg-1)' }}>{label}</span>
       <span className="mono tabular" style={{ fontSize: 18, fontWeight: 700, color: cor }}>{n}</span>
     </div>
   );
@@ -183,8 +183,8 @@ function AutoConciliarModal({ preview, executando, onCancel, onExecutar }: {
   return (
     <div onClick={onCancel} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
       <div onClick={(e) => e.stopPropagation()} style={{ background: 'var(--bg-1)', border: '1px solid var(--bd-1)', borderRadius: 10, width: 420, maxWidth: '92vw', padding: 22 }}>
-        <h3 style={{ margin: '0 0 4px', fontSize: 15, fontWeight: 700 }}>Conciliação automática</h3>
-        <p style={{ margin: '0 0 14px', fontSize: 11.5, color: 'var(--fg-3)' }}>
+        <h3 style={{ margin: '0 0 4px', fontSize: 16, fontWeight: 700 }}>Conciliação automática</h3>
+        <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--fg-3)' }}>
           Prévia gerada há {segundos}s · {preview.conciliaveis} {preview.conciliaveis === 1 ? 'operação será conciliada' : 'operações serão conciliadas'}
         </p>
 
@@ -194,7 +194,7 @@ function AutoConciliarModal({ preview, executando, onCancel, onExecutar }: {
           {linha(preview.semMatch, 'Sem correspondência', 'var(--fg-2)')}
         </div>
 
-        <p style={{ margin: '0 0 16px', fontSize: 11.5, color: 'var(--fg-3)', lineHeight: 1.5 }}>
+        <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--fg-3)', lineHeight: 1.5 }}>
           Somente transações com correspondência <strong>única e segura</strong> serão conciliadas automaticamente.
           Ambíguas e sem correspondência permanecem para análise manual.
         </p>
@@ -225,7 +225,7 @@ function LinhaTransacao({ t, podeEditar, onAcao, ocupado }: { t: Transacao; pode
       <td style={td}><span className="mono tabular" style={{ color: 'var(--fg-2)' }}>{dataBR(t.data)}</span></td>
       <td style={td}>
         <div style={{ color: 'var(--fg-0)' }}>{t.descricao}</div>
-        {t.documento && <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>doc {t.documento}</div>}
+        {t.documento && <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>doc {t.documento}</div>}
       </td>
       <td style={{ ...td, textAlign: 'right' }}>
         <span className="mono tabular" style={{ fontWeight: 600, color: cor }}>{formatarMoeda(t.valor)}</span>
@@ -236,20 +236,20 @@ function LinhaTransacao({ t, podeEditar, onAcao, ocupado }: { t: Transacao; pode
         ) : t.status === 'ignorada' ? (
           <Badge tone="neutral">Ignorada</Badge>
         ) : melhor ? (
-          <div style={{ fontSize: 11.5 }}>
+          <div style={{ fontSize: 13 }}>
             <Badge tone={melhor.valorExato ? 'success' : 'warning'}>{melhor.label}</Badge>{' '}
             <span style={{ color: 'var(--fg-1)' }}>{melhor.descricao}</span>
-            <div style={{ color: 'var(--fg-3)', fontSize: 11, marginTop: 2 }}>
+            <div style={{ color: 'var(--fg-3)', fontSize: 13, marginTop: 2 }}>
               {formatarMoeda(melhor.valor)} · {dataBR(melhor.data)} · {melhor.valorExato ? 'valor exato' : 'valor aprox.'}{melhor.diffDias === 0 ? '' : ` · ${melhor.diffDias}d`}
             </div>
           </div>
         ) : (
-          <span style={{ color: 'var(--fg-3)', fontSize: 11.5 }}>sem sugestão</span>
+          <span style={{ color: 'var(--fg-3)', fontSize: 13 }}>sem sugestão</span>
         )}
       </td>
       <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
         {!podeEditar ? (
-          <span style={{ color: 'var(--fg-3)', fontSize: 11.5 }}>—</span>
+          <span style={{ color: 'var(--fg-3)', fontSize: 13 }}>—</span>
         ) : t.status === 'pendente' ? (
           <>
             {melhor && (
@@ -348,9 +348,9 @@ function ImportarCard({ empresaId, contas, onResultado, onNovaConta }: {
         </Button>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>Conta:</span>
+          <span style={{ fontSize: 14, color: 'var(--fg-3)' }}>Conta:</span>
           <Select value={contaId} options={opcoesConta} onChange={setContaId} />
-          <span style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>{nomeConta(contaId)}</span>
+          <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>{nomeConta(contaId)}</span>
           <Button variant="ghost" onClick={criarConta}>+ Conta</Button>
         </div>
 
@@ -364,12 +364,12 @@ function ImportarCard({ empresaId, contas, onResultado, onNovaConta }: {
       {arquivo?.origem === 'csv' && headers.length > 0 && (
         <div style={{ display: 'flex', gap: 16, marginTop: 12, flexWrap: 'wrap' }}>
           {(['data', 'valor', 'descricao'] as const).map((campo) => (
-            <label key={campo} style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11.5, color: 'var(--fg-3)' }}>
+            <label key={campo} style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, color: 'var(--fg-3)' }}>
               <span style={{ textTransform: 'capitalize' }}>{campo === 'descricao' ? 'Descrição' : campo}</span>
               <Select value={mapa[campo]} options={headers} onChange={(v) => setMapa((m) => ({ ...m, [campo]: v }))} />
             </label>
           ))}
-          <div style={{ fontSize: 11, color: 'var(--fg-3)', alignSelf: 'flex-end', maxWidth: 220 }}>
+          <div style={{ fontSize: 13, color: 'var(--fg-3)', alignSelf: 'flex-end', maxWidth: 220 }}>
             Mapeie as colunas do CSV. Valor negativo = débito; positivo = crédito.
           </div>
         </div>

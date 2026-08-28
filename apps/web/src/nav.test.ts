@@ -57,7 +57,9 @@ describe('buildNav — filtro RBAC por módulo', () => {
 describe('buildNav — tipos de estoque não viram item de menu', () => {
   it('a sidebar não cresce com o cadastro do cliente', () => {
     const tipos = Array.from({ length: 12 }, (_, i) => ({
-      slug: `tipo-${i}`, nome: `Tipo ${i}`, icone: 'package', corHex: null, ordem: i, ativo: true,
+      id: `id-${i}`, slug: `tipo-${i}`, nome: `Tipo ${i}`, plural: null, icone: 'package',
+      corHex: null, exibirLocal: false, destacarZero: false, exigirValidade: false,
+      layout: 'tabela' as const, ordem: i, ativo: true, empresaId: null,
     }));
     const semTipos = buildNav({ modulosAtivos: TODOS, papel: 'master' });
     const comTipos = buildNav({ modulosAtivos: TODOS, papel: 'master', tiposEstoque: tipos });

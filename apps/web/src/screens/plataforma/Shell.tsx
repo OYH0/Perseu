@@ -96,10 +96,10 @@ export function PlataformaShell() {
             </div>
             {!collapsed && (
               <div style={{ overflow: 'hidden' }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--fg-0)', lineHeight: 1.1, whiteSpace: 'nowrap' }}>
+                <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--fg-0)', lineHeight: 1.1, whiteSpace: 'nowrap' }}>
                   Plataforma
                 </div>
-                <div style={{ fontSize: 10.5, color: 'var(--fg-3)', lineHeight: 1.2 }}>Perseu</div>
+                <div style={{ fontSize: 12, color: 'var(--fg-3)', lineHeight: 1.2 }}>Perseu</div>
               </div>
             )}
           </div>
@@ -120,7 +120,7 @@ export function PlataformaShell() {
             {!collapsed && (
               <div
                 style={{
-                  padding: '4px 10px', color: 'var(--fg-3)', fontSize: 10.5, fontWeight: 600,
+                  padding: '4px 10px', color: 'var(--fg-3)', fontSize: 12, fontWeight: 600,
                   textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 2, marginTop: 4,
                 }}
               >
@@ -141,7 +141,7 @@ export function PlataformaShell() {
                       padding: collapsed ? 0 : '0 10px', borderRadius: 6, border: 'none',
                       background: isActive ? 'var(--bg-3)' : 'transparent',
                       color: isActive ? 'var(--fg-0)' : 'var(--fg-2)',
-                      fontSize: 12.5, fontWeight: isActive ? 500 : 400, cursor: 'pointer',
+                      fontSize: 14, fontWeight: isActive ? 500 : 400, cursor: 'pointer',
                       justifyContent: collapsed ? 'center' : 'flex-start', width: '100%',
                       transition: 'background 0.1s, color 0.1s',
                     }}
@@ -173,11 +173,11 @@ export function PlataformaShell() {
             {!collapsed && (
               <>
                 <div style={{ flex: 1, overflow: 'hidden' }}>
-                  <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--fg-0)', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--fg-0)', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {usuario?.nome ?? 'Root'}
                   </div>
                   <div style={{ marginTop: 1 }}>
-                    <Badge tone="warning" style={{ height: 14, padding: '0 4px', fontSize: 9, fontWeight: 600 }}>ROOT</Badge>
+                    <Badge tone="warning" style={{ height: 14, padding: '0 4px', fontSize: 12, fontWeight: 600 }}>ROOT</Badge>
                   </div>
                 </div>
                 <button
@@ -216,7 +216,7 @@ export function PlataformaShell() {
             borderBottom: '1px solid var(--bd-1)', background: 'var(--bg-0)', flexShrink: 0,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14 }}>
             <span style={{ color: 'var(--fg-3)' }}>Plataforma</span>
             <span style={{ color: 'var(--fg-4)' }}>/</span>
             <span style={{ color: 'var(--fg-0)', fontWeight: 500 }}>{ativa.label}</span>
@@ -234,7 +234,7 @@ export function PlataformaShell() {
             }}
           >
             <Avatar name={usuario?.nome ?? 'Root'} size={22} />
-            <span style={{ fontSize: 12, fontWeight: 500 }}>{(usuario?.nome ?? 'Root').split(' ')[0]}</span>
+            <span style={{ fontSize: 14, fontWeight: 500 }}>{(usuario?.nome ?? 'Root').split(' ')[0]}</span>
             <Button variant="ghost" size="iconSm" title="Sair" onClick={signOut}>
               <Icons.logout size={12} />
             </Button>

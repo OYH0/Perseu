@@ -93,13 +93,13 @@ export function Login() {
             <Icons.flame size={18} strokeWidth={2.2} />
           </div>
           <div>
-            <div style={{ fontSize: 15, fontWeight: 600 }}>Companhia</div>
-            <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>Grupo Camerino — CRM</div>
+            <div style={{ fontSize: 16, fontWeight: 600 }}>Companhia</div>
+            <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>Grupo Camerino — CRM</div>
           </div>
         </div>
 
         {mensagem && (
-          <div style={{ fontSize: 12.5, color: 'var(--success)', background: 'var(--success-soft)', padding: '10px 12px', borderRadius: 6, marginBottom: 12 }}>
+          <div style={{ fontSize: 14, color: 'var(--success)', background: 'var(--success-soft)', padding: '10px 12px', borderRadius: 6, marginBottom: 12 }}>
             {mensagem}
           </div>
         )}
@@ -154,7 +154,7 @@ export function Login() {
           {erro && (
             <div
               style={{
-                fontSize: 12,
+                fontSize: 14,
                 color: 'var(--danger)',
                 background: 'var(--danger-soft)',
                 padding: '8px 10px',
@@ -170,7 +170,7 @@ export function Login() {
           </Button>
         </form>
 
-        <div style={{ marginTop: 18, fontSize: 11, color: 'var(--fg-3)', textAlign: 'center' }}>
+        <div style={{ marginTop: 18, fontSize: 13, color: 'var(--fg-3)', textAlign: 'center' }}>
           dev: <span className="mono">lucas@grupocamerino.com.br</span> / <span className="mono">Churrasco@2026</span>
         </div>
       </Card>
@@ -182,7 +182,7 @@ function Label({ children }: { children: string }) {
   return (
     <span
       style={{
-        fontSize: 11,
+        fontSize: 13,
         color: 'var(--fg-2)',
         textTransform: 'uppercase',
         letterSpacing: '0.05em',

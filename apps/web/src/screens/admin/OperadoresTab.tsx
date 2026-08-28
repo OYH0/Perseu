@@ -63,21 +63,21 @@ export function OperadoresTab() {
     <div>
       <div style={{ display: 'flex', alignItems: 'center', marginBottom: 12 }}>
         <div>
-          <div style={{ fontSize: 13.5, fontWeight: 600 }}>Operadores de caixa (PDV)</div>
-          <div style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>Quem opera o caixa entra no PDV com código + PIN. Cada venda fica vinculada ao operador.</div>
+          <div style={{ fontSize: 15, fontWeight: 600 }}>Operadores de caixa (PDV)</div>
+          <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>Quem opera o caixa entra no PDV com código + PIN. Cada venda fica vinculada ao operador.</div>
         </div>
         <Button icon={<Icons.plus size={13} />} variant="primary" onClick={abrir} style={{ marginLeft: 'auto' }}>Novo operador</Button>
       </div>
 
-      {q.isLoading && <Card><div style={{ color: 'var(--fg-3)', fontSize: 12.5 }}>Carregando…</div></Card>}
+      {q.isLoading && <Card><div style={{ color: 'var(--fg-3)', fontSize: 14 }}>Carregando…</div></Card>}
 
       <Card padding={0}>
-        {operadores.length === 0 && !q.isLoading && <div style={{ padding: 40, textAlign: 'center', color: 'var(--fg-3)', fontSize: 12.5 }}>Nenhum operador cadastrado.</div>}
+        {operadores.length === 0 && !q.isLoading && <div style={{ padding: 40, textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>Nenhum operador cadastrado.</div>}
         {operadores.map((o, i) => (
           <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderBottom: i < operadores.length - 1 ? '1px solid var(--bd-1)' : 'none' }}>
             <div style={{ width: 36, height: 36, borderRadius: 10, background: 'var(--accent-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, color: 'var(--accent)', fontFamily: 'monospace' }}>{o.codigo}</div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13.5, fontWeight: 600 }}>{o.nome}</div>
+              <div style={{ fontSize: 15, fontWeight: 600 }}>{o.nome}</div>
               <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 3 }}>
                 {o.empresas.map((e) => <Badge key={e.id} tone="info">{e.nome}</Badge>)}
               </div>
@@ -100,25 +100,25 @@ export function OperadoresTab() {
           <Campo label="Lojas autorizadas">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 200, overflow: 'auto' }}>
               {empresas.map((e) => (
-                <label key={e.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 8, border: `1px solid ${form.empresaIds.includes(e.id) ? 'var(--accent)' : 'var(--bd-1)'}`, background: 'var(--bg-0)', cursor: 'pointer', fontSize: 13 }}>
+                <label key={e.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 8, border: `1px solid ${form.empresaIds.includes(e.id) ? 'var(--accent)' : 'var(--bd-1)'}`, background: 'var(--bg-0)', cursor: 'pointer', fontSize: 15 }}>
                   <input type="checkbox" checked={form.empresaIds.includes(e.id)} onChange={() => toggleEmpresa(e.id)} />
                   {e.nome}
                 </label>
               ))}
-              {empresas.length === 0 && <span style={{ color: 'var(--fg-3)', fontSize: 12 }}>Nenhuma loja no grupo.</span>}
+              {empresas.length === 0 && <span style={{ color: 'var(--fg-3)', fontSize: 14 }}>Nenhuma loja no grupo.</span>}
             </div>
           </Campo>
           <Campo label="Papel (permissões)">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {PAPEIS.map((p) => (
-                <label key={p.v} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '8px 10px', borderRadius: 8, border: `1px solid ${form.papel === p.v ? 'var(--accent)' : 'var(--bd-1)'}`, background: 'var(--bg-0)', cursor: 'pointer', fontSize: 13 }}>
+                <label key={p.v} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '8px 10px', borderRadius: 8, border: `1px solid ${form.papel === p.v ? 'var(--accent)' : 'var(--bd-1)'}`, background: 'var(--bg-0)', cursor: 'pointer', fontSize: 15 }}>
                   <input type="radio" name="papel" checked={form.papel === p.v} onChange={() => setForm((f) => ({ ...f, papel: p.v }))} style={{ marginTop: 2 }} />
-                  <span><b>{p.t}</b><br /><span style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>{p.d}</span></span>
+                  <span><b>{p.t}</b><br /><span style={{ fontSize: 13, color: 'var(--fg-3)' }}>{p.d}</span></span>
                 </label>
               ))}
             </div>
           </Campo>
-          {erro && <div style={{ background: 'var(--danger-soft)', color: 'var(--danger)', padding: '8px 10px', borderRadius: 7, fontSize: 12 }}>{erro}</div>}
+          {erro && <div style={{ background: 'var(--danger-soft)', color: 'var(--danger)', padding: '8px 10px', borderRadius: 7, fontSize: 14 }}>{erro}</div>}
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
             <Button onClick={() => setNovo(false)}>Cancelar</Button>
             <Button variant="primary" onClick={submit} disabled={criar.isPending}>{criar.isPending ? 'Criando…' : 'Criar operador'}</Button>
@@ -142,7 +142,7 @@ export function OperadoresTab() {
 function Campo({ label, children, style }: { label: string; children: React.ReactNode; style?: React.CSSProperties }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 5, ...style }}>
-      <label style={{ fontSize: 11, color: 'var(--fg-3)', fontWeight: 600 }}>{label}</label>
+      <label style={{ fontSize: 13, color: 'var(--fg-3)', fontWeight: 600 }}>{label}</label>
       {children}
     </div>
   );

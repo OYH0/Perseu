@@ -213,7 +213,7 @@ export function ItemEstoqueForm({
             borderRadius: 6,
             background: 'var(--danger-soft)',
             color: 'var(--danger)',
-            fontSize: 12,
+            fontSize: 14,
           }}
         >
           {erro}
@@ -237,7 +237,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
     <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <span
         style={{
-          fontSize: 10.5,
+          fontSize: 12,
           color: 'var(--fg-3)',
           textTransform: 'uppercase',
           letterSpacing: '0.05em',

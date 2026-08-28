@@ -75,7 +75,7 @@ export function AuditoriaTab() {
 
       {rows.length > 0 && (
         <Card padding={0}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead>
               <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                 <th style={thStyle}>Quando</th>
@@ -107,7 +107,7 @@ export function AuditoriaTab() {
                       {(r.antes || r.depois) ? (
                         <button
                           onClick={() => setExpandido(expandido === r.id ? null : r.id)}
-                          style={{ background: 'transparent', border: 'none', color: 'var(--accent)', cursor: 'pointer', fontSize: 11.5 }}
+                          style={{ background: 'transparent', border: 'none', color: 'var(--accent)', cursor: 'pointer', fontSize: 13 }}
                         >
                           {expandido === r.id ? 'Ocultar' : 'Ver'}
                         </button>
@@ -138,8 +138,8 @@ function DiffBox({ titulo, dados }: { titulo: string; dados: unknown }) {
   if (!dados) return null;
   return (
     <div style={{ flex: 1, minWidth: 0 }}>
-      <div style={{ fontSize: 10.5, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>{titulo}</div>
-      <pre style={{ margin: 0, fontSize: 11, color: 'var(--fg-1)', background: 'var(--bg-1)', border: '1px solid var(--bd-1)', borderRadius: 6, padding: 10, overflowX: 'auto', maxHeight: 220 }}>
+      <div style={{ fontSize: 12, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>{titulo}</div>
+      <pre style={{ margin: 0, fontSize: 13, color: 'var(--fg-1)', background: 'var(--bg-1)', border: '1px solid var(--bd-1)', borderRadius: 6, padding: 10, overflowX: 'auto', maxHeight: 220 }}>
         {JSON.stringify(dados, null, 2)}
       </pre>
     </div>
@@ -149,7 +149,7 @@ function DiffBox({ titulo, dados }: { titulo: string; dados: unknown }) {
 function Empty({ texto }: { texto: string }) {
   return (
     <Card padding={48}>
-      <div style={{ textAlign: 'center', color: 'var(--fg-3)', fontSize: 12 }}>
+      <div style={{ textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>
         <Icons.shield size={22} style={{ opacity: 0.4, marginBottom: 8 }} />
         <div>{texto}</div>
       </div>

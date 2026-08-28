@@ -69,7 +69,7 @@ export function DRE({ embutido }: { embutido?: boolean } = {}) {
       />
 
       {data?.avisoCentro && (
-        <div style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 6, fontSize: 12, background: 'var(--warning-soft)', color: 'var(--warning)' }}>
+        <div style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 6, fontSize: 14, background: 'var(--warning-soft)', color: 'var(--warning)' }}>
           {data.avisoCentro}
         </div>
       )}
@@ -98,10 +98,10 @@ export function DRE({ embutido }: { embutido?: boolean } = {}) {
             {/* Demonstrativo */}
             <Card padding={0}>
               <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--bd-1)' }}>
-                <div style={{ fontSize: 13, fontWeight: 600 }}>Demonstração do Resultado</div>
-                <div style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>Regime de competência · CMV pelo custo médio das saídas</div>
+                <div style={{ fontSize: 15, fontWeight: 600 }}>Demonstração do Resultado</div>
+                <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>Regime de competência · CMV pelo custo médio das saídas</div>
               </div>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
                 <tbody>
                   {data.linhas.map((l) => (
                     <LinhaRow key={l.chave} linha={l} />
@@ -114,7 +114,7 @@ export function DRE({ embutido }: { embutido?: boolean } = {}) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <Card padding={0}>
                 <SecaoHeader title="CMV — custo das saídas" />
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
                   <tbody>
                     <DetalheRow label="Saídas por venda (custo médio)" valor={data.detalhes.cmv.saidasVenda} />
                     <DetalheRow label="(−) Devoluções ao estoque" valor={-data.detalhes.cmv.entradasDevolucao} />
@@ -126,10 +126,10 @@ export function DRE({ embutido }: { embutido?: boolean } = {}) {
               <Card padding={14}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                   <Icons.box size={14} />
-                  <span style={{ fontSize: 12.5, fontWeight: 600 }}>Compras não entram como despesa</span>
+                  <span style={{ fontSize: 14, fontWeight: 600 }}>Compras não entram como despesa</span>
                   <Badge tone="info">{formatarMoeda(data.detalhes.comprasExcluidas.valor)}</Badge>
                 </div>
-                <div style={{ fontSize: 11.5, color: 'var(--fg-3)', lineHeight: 1.5 }}>{data.detalhes.comprasExcluidas.nota}</div>
+                <div style={{ fontSize: 13, color: 'var(--fg-3)', lineHeight: 1.5 }}>{data.detalhes.comprasExcluidas.nota}</div>
               </Card>
 
               <Composicao titulo="Receitas" itens={data.detalhes.receitas} />
@@ -182,7 +182,7 @@ function LinhaRow({ linha }: { linha: LinhaDRE }) {
 
 function SecaoHeader({ title }: { title: string }) {
   return (
-    <div style={{ padding: '11px 14px', borderBottom: '1px solid var(--bd-1)', fontSize: 12, fontWeight: 600, color: 'var(--fg-1)' }}>
+    <div style={{ padding: '11px 14px', borderBottom: '1px solid var(--bd-1)', fontSize: 14, fontWeight: 600, color: 'var(--fg-1)' }}>
       {title}
     </div>
   );
@@ -204,7 +204,7 @@ function Composicao({ titulo, itens }: { titulo: string; itens: CategoriaValor[]
   return (
     <Card padding={0}>
       <SecaoHeader title={titulo} />
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
         <tbody>
           {itens.map((c) => (
             <tr key={c.categoria} style={{ borderBottom: '1px solid var(--bd-1)' }}>

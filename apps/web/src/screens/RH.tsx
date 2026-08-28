@@ -141,8 +141,8 @@ export function ScreenRH() {
       <Card padding={0}>
         <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--bd-1)', display: 'flex', gap: 10 }}>
           <div>
-            <div style={{ fontSize: 13, fontWeight: 600 }}>Equipe</div>
-            <div style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>{team.length} colaboradores</div>
+            <div style={{ fontSize: 15, fontWeight: 600 }}>Equipe</div>
+            <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{team.length} colaboradores</div>
           </div>
           <div style={{ flex: 1 }} />
           <Input
@@ -161,7 +161,7 @@ export function ScreenRH() {
         )}
 
         {team.length > 0 && (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead>
               <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                 <th style={thStyle}>Colaborador</th>
@@ -178,7 +178,7 @@ export function ScreenRH() {
                   <td style={tdStyle}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
                       <Avatar name={t.nome} size={28} />
-                      <div style={{ fontSize: 12.5, fontWeight: 500 }}>{t.nome}</div>
+                      <div style={{ fontSize: 14, fontWeight: 500 }}>{t.nome}</div>
                     </div>
                   </td>
                   <td style={tdStyle}>{t.cargo}</td>
@@ -258,8 +258,8 @@ export function ScreenRH() {
 function EmptyState({ title, hint }: { title: string; hint?: string }) {
   return (
     <div style={{ padding: '48px 16px', textAlign: 'center', color: 'var(--fg-3)' }}>
-      <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--fg-1)', marginBottom: 4 }}>{title}</div>
-      {hint && <div style={{ fontSize: 12 }}>{hint}</div>}
+      <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--fg-1)', marginBottom: 4 }}>{title}</div>
+      {hint && <div style={{ fontSize: 14 }}>{hint}</div>}
     </div>
   );
 }
@@ -273,7 +273,7 @@ function Feedback({ texto, onClose }: { texto: string; onClose: () => void }) {
         background: 'var(--success-soft)',
         color: 'var(--success)',
         borderRadius: 6,
-        fontSize: 12.5,
+        fontSize: 14,
         display: 'flex',
         alignItems: 'center',
         gap: 10,

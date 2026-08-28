@@ -143,17 +143,17 @@ export function PainelMaster() {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 280px', gap: 10 }}>
         <Card padding={0}>
           <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--bd-1)' }}>
-            <div style={{ fontSize: 13, fontWeight: 600 }}>Usuários</div>
-            <div style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>{usuarios.length} cadastrados</div>
+            <div style={{ fontSize: 15, fontWeight: 600 }}>Usuários</div>
+            <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{usuarios.length} cadastrados</div>
           </div>
           {usuariosQuery.isLoading && (
-            <div style={{ padding: 48, textAlign: 'center', color: 'var(--fg-3)', fontSize: 12 }}>Carregando…</div>
+            <div style={{ padding: 48, textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>Carregando…</div>
           )}
           {usuariosQuery.data && usuarios.length === 0 && (
-            <div style={{ padding: 48, textAlign: 'center', color: 'var(--fg-3)', fontSize: 12 }}>Nenhum usuário.</div>
+            <div style={{ padding: 48, textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>Nenhum usuário.</div>
           )}
           {usuarios.length > 0 && (
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
               <thead>
                 <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                   <th style={thStyle}>Usuário</th>
@@ -176,8 +176,8 @@ export function PainelMaster() {
                         <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
                           <Avatar name={u.nome} size={28} role={papelPrincipal} />
                           <div>
-                            <div style={{ fontSize: 12.5, fontWeight: 500 }}>{u.nome}</div>
-                            <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>{u.email}</div>
+                            <div style={{ fontSize: 14, fontWeight: 500 }}>{u.nome}</div>
+                            <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{u.email}</div>
                           </div>
                         </div>
                       </td>
@@ -190,7 +190,7 @@ export function PainelMaster() {
                             </Badge>
                           ))}
                           {u.empresas.length > 3 && (
-                            <span style={{ fontSize: 11, color: 'var(--fg-3)' }}>
+                            <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>
                               +{u.empresas.length - 3}
                             </span>
                           )}
@@ -200,7 +200,7 @@ export function PainelMaster() {
                         <Badge tone={PAPEL_TONE[papelPrincipal]}>{papelPrincipal}</Badge>
                       </td>
                       <td style={tdStyle}>
-                        <span className="mono" style={{ color: 'var(--fg-3)', fontSize: 11.5 }}>
+                        <span className="mono" style={{ color: 'var(--fg-3)', fontSize: 13 }}>
                           {u.ultimoLoginEm ? new Date(u.ultimoLoginEm).toLocaleDateString('pt-BR') : '—'}
                         </span>
                       </td>
@@ -228,8 +228,8 @@ export function PainelMaster() {
 
         <Card padding={0}>
           <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--bd-1)' }}>
-            <div style={{ fontSize: 13, fontWeight: 600 }}>Estrutura do grupo</div>
-            <div style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>Empresas, unidades e módulos</div>
+            <div style={{ fontSize: 15, fontWeight: 600 }}>Estrutura do grupo</div>
+            <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>Empresas, unidades e módulos</div>
           </div>
           <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
             <Secao label="Empresas">
@@ -267,10 +267,10 @@ export function PainelMaster() {
       {convites.length > 0 && (
         <Card padding={0} style={{ marginTop: 10 }}>
           <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--bd-1)' }}>
-            <div style={{ fontSize: 13, fontWeight: 600 }}>Convites pendentes</div>
-            <div style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>{convites.length} aguardando aceite</div>
+            <div style={{ fontSize: 15, fontWeight: 600 }}>Convites pendentes</div>
+            <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{convites.length} aguardando aceite</div>
           </div>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead>
               <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                 <th style={thStyle}>E-mail</th>
@@ -284,7 +284,7 @@ export function PainelMaster() {
                 <tr key={c.id} style={{ borderBottom: i < convites.length - 1 ? '1px solid var(--bd-1)' : 'none' }}>
                   <td style={tdStyle}>{c.email}</td>
                   <td style={tdStyle}><Badge tone={PAPEL_TONE[c.papel] ?? 'neutral'}>{c.papel}</Badge></td>
-                  <td style={tdStyle}><span className="mono" style={{ color: 'var(--fg-3)', fontSize: 11.5 }}>{new Date(c.expiresAt).toLocaleDateString('pt-BR')}</span></td>
+                  <td style={tdStyle}><span className="mono" style={{ color: 'var(--fg-3)', fontSize: 13 }}>{new Date(c.expiresAt).toLocaleDateString('pt-BR')}</span></td>
                   <td style={{ ...tdStyle, textAlign: 'right' }}>
                     <Button variant="ghost" onClick={() => { if (window.confirm(`Cancelar o convite de ${c.email}?`)) cancelarConvite.mutate(c.id); }} disabled={cancelarConvite.isPending} style={{ color: 'var(--danger)' }}>
                       Cancelar
@@ -321,7 +321,7 @@ export function PainelMaster() {
           </Button>
         }
       >
-        <div style={{ fontSize: 12.5, color: 'var(--fg-1)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ fontSize: 14, color: 'var(--fg-1)', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <p style={{ margin: 0 }}>
             O link de ativação foi gerado e é válido por 48 horas. Em produção, ele será enviado por e-mail automaticamente.
           </p>
@@ -331,7 +331,7 @@ export function PainelMaster() {
               background: 'var(--bg-2)',
               borderRadius: 6,
               fontFamily: "'Geist Mono', monospace",
-              fontSize: 11,
+              fontSize: 13,
               wordBreak: 'break-all',
               color: 'var(--fg-1)',
             }}
@@ -388,7 +388,7 @@ function MasterTabs({ aba, onChange }: { aba: AbaMaster; onChange: (a: AbaMaster
               gap: 6,
               height: 28,
               padding: '0 12px',
-              fontSize: 12,
+              fontSize: 14,
               border: 'none',
               borderRadius: 4,
               background: active ? 'var(--bg-3)' : 'transparent',
@@ -411,7 +411,7 @@ function Secao({ label, children }: { label: string; children: React.ReactNode }
     <div>
       <div
         style={{
-          fontSize: 10.5,
+          fontSize: 12,
           fontWeight: 600,
           color: 'var(--fg-3)',
           textTransform: 'uppercase',

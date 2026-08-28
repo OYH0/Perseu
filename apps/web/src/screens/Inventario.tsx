@@ -122,8 +122,8 @@ export function Inventario() {
                   <IconC size={14} />
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 500 }}>{r.label}</div>
-                  <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>{r.total} itens</div>
+                  <div style={{ fontSize: 14, fontWeight: 500 }}>{r.label}</div>
+                  <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{r.total} itens</div>
                 </div>
                 {r.baixoEstoque > 0 && (
                   <Badge tone="danger" dot>
@@ -141,7 +141,7 @@ export function Inventario() {
                     />
                   </div>
                 </div>
-                <span className="mono tabular" style={{ fontSize: 11.5, color: 'var(--fg-2)', minWidth: 32, textAlign: 'right' }}>
+                <span className="mono tabular" style={{ fontSize: 13, color: 'var(--fg-2)', minWidth: 32, textAlign: 'right' }}>
                   {r.ocupacaoPct}%
                 </span>
                 <Icons.chevRight size={12} style={{ color: 'var(--fg-3)' }} />
@@ -158,15 +158,15 @@ export function Inventario() {
 function CardHeader({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--bd-1)' }}>
-      <div style={{ fontSize: 13, fontWeight: 600 }}>{title}</div>
-      <div style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>{subtitle}</div>
+      <div style={{ fontSize: 15, fontWeight: 600 }}>{title}</div>
+      <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{subtitle}</div>
     </div>
   );
 }
 
 function Empty({ texto }: { texto: string }) {
   return (
-    <div style={{ padding: '24px 12px', textAlign: 'center', color: 'var(--fg-3)', fontSize: 12 }}>{texto}</div>
+    <div style={{ padding: '24px 12px', textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>{texto}</div>
   );
 }
 
@@ -205,7 +205,7 @@ function DonutCarnes({ data, loading }: { data: Fatia[]; loading: boolean }) {
       </svg>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
         {data.map((f, i) => (
-          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11.5 }}>
+          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
             <span style={{ width: 8, height: 8, borderRadius: 8, background: CORES[i] ?? 'var(--accent)' }} />
             <span style={{ flex: 1, color: 'var(--fg-1)' }}>{f.nome}</span>
             <span className="mono tabular" style={{ color: 'var(--fg-2)', fontWeight: 500 }}>

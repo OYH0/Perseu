@@ -88,12 +88,12 @@ export function RegistrarPagamentoModal({ open, onClose, tipo, descricao, valorT
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 10, marginTop: 14, padding: '10px 12px', background: 'var(--bg-0)', borderRadius: 8, border: '1px solid var(--bd-1)', fontSize: 12.5 }}>
+      <div style={{ display: 'flex', gap: 10, marginTop: 14, padding: '10px 12px', background: 'var(--bg-0)', borderRadius: 8, border: '1px solid var(--bd-1)', fontSize: 14 }}>
         <span style={{ color: 'var(--fg-2)' }}>{ehPagar ? 'Sai do caixa:' : 'Entra no caixa:'} <strong className="mono tabular" style={{ color: 'var(--fg-0)' }}>{formatarMoeda(efetivo)}</strong></span>
         <span style={{ marginLeft: 'auto', color: 'var(--fg-2)' }}>Saldo após: <strong className="mono tabular" style={{ color: saldoApos > 0 ? 'var(--warning)' : 'var(--success)' }}>{formatarMoeda(saldoApos)}</strong> {saldoApos > 0 ? '(Parcial)' : ehPagar ? '(Pago)' : '(Recebido)'}</span>
       </div>
 
-      {erro && <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 6, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 12 }}>{erro}</div>}
+      {erro && <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 6, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 14 }}>{erro}</div>}
 
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
         <Button variant="ghost" onClick={onClose} disabled={submitting}>Cancelar</Button>
@@ -106,7 +106,7 @@ export function RegistrarPagamentoModal({ open, onClose, tipo, descricao, valorT
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <span style={{ fontSize: 10.5, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>{label}</span>
+      <span style={{ fontSize: 12, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>{label}</span>
       {children}
     </label>
   );
@@ -115,8 +115,8 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 function Resumo({ label, valor, tone }: { label: string; valor: number; tone?: 'warning' }) {
   return (
     <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--bg-0)', border: '1px solid var(--bd-1)' }}>
-      <div style={{ fontSize: 10.5, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</div>
-      <div className="mono tabular" style={{ fontSize: 14, fontWeight: 600, marginTop: 2, color: tone === 'warning' ? 'var(--warning)' : 'var(--fg-0)' }}>{formatarMoeda(valor)}</div>
+      <div style={{ fontSize: 12, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</div>
+      <div className="mono tabular" style={{ fontSize: 15, fontWeight: 600, marginTop: 2, color: tone === 'warning' ? 'var(--warning)' : 'var(--fg-0)' }}>{formatarMoeda(valor)}</div>
     </div>
   );
 }

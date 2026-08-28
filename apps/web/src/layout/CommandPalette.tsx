@@ -90,13 +90,13 @@ export function CommandPalette() {
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={onKeyLista}
             placeholder="Buscar telas… (ex.: pedidos, DRE, fornecedores)"
-            style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--fg-0)', fontSize: 14 }}
+            style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--fg-0)', fontSize: 15 }}
           />
-          <kbd style={{ fontFamily: "'Geist Mono', monospace", fontSize: 10, padding: '2px 5px', background: 'var(--bg-2)', border: '1px solid var(--bd-1)', borderRadius: 4, color: 'var(--fg-3)' }}>ESC</kbd>
+          <kbd style={{ fontFamily: "'Geist Mono', monospace", fontSize: 12, padding: '2px 5px', background: 'var(--bg-2)', border: '1px solid var(--bd-1)', borderRadius: 4, color: 'var(--fg-3)' }}>ESC</kbd>
         </div>
         <div style={{ maxHeight: '50vh', overflowY: 'auto', padding: 6 }}>
           {filtrados.length === 0 ? (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--fg-3)', fontSize: 12.5 }}>Nada encontrado para “{q}”.</div>
+            <div style={{ padding: 24, textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>Nada encontrado para “{q}”.</div>
           ) : (
             filtrados.map((it, i) => {
               const IconC = Icons[it.icon];
@@ -106,11 +106,11 @@ export function CommandPalette() {
                   key={it.id}
                   onMouseEnter={() => setSel(i)}
                   onClick={() => ir(it.path)}
-                  style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '9px 10px', borderRadius: 7, border: 'none', background: ativo ? 'var(--bg-3)' : 'transparent', color: 'var(--fg-0)', fontSize: 13, cursor: 'pointer', textAlign: 'left' }}
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '9px 10px', borderRadius: 7, border: 'none', background: ativo ? 'var(--bg-3)' : 'transparent', color: 'var(--fg-0)', fontSize: 15, cursor: 'pointer', textAlign: 'left' }}
                 >
                   <span style={{ display: 'inline-flex', color: ativo ? 'var(--accent)' : 'var(--fg-3)' }}><IconC size={15} /></span>
                   <span style={{ flex: 1 }}>{it.label}</span>
-                  <span style={{ fontSize: 11, color: 'var(--fg-3)' }}>{it.grupo}</span>
+                  <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>{it.grupo}</span>
                 </button>
               );
             })

@@ -45,6 +45,7 @@ export function Topbar({ onOpenMenu, userName, theme, onToggleTheme, onSignOut }
         borderBottom: '1px solid var(--bd-1)',
         background: 'var(--bg-0)',
         flexShrink: 0,
+        overflow: 'hidden',
       }}
     >
       {/* Hambúrguer: abre o drawer da sidebar. Só existe em telas pequenas (CSS). */}
@@ -68,7 +69,7 @@ export function Topbar({ onOpenMenu, userName, theme, onToggleTheme, onSignOut }
       >
         <Icons.sidebar size={15} />
       </button>
-      <div className="hide-mobile" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+      <div className="hide-mobile" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14 }}>
         <span style={{ color: 'var(--fg-3)' }}>{group}</span>
         <span style={{ color: 'var(--fg-4)' }}>/</span>
         <span style={{ color: 'var(--fg-0)', fontWeight: 500 }}>{label}</span>
@@ -123,9 +124,11 @@ export function Topbar({ onOpenMenu, userName, theme, onToggleTheme, onSignOut }
         </Button>
       )}
 
-      <div style={{ height: 18, width: 1, background: 'var(--bd-1)' }} />
+      <div className="hide-mobile" style={{ height: 18, width: 1, background: 'var(--bd-1)' }} />
 
-      <Badge tone="warning">Enterprise</Badge>
+      {/* O selo do plano é o item menos essencial da barra: no celular ele era o
+          que empurrava a linha para fora da tela e cortava o usuário à direita. */}
+      <span className="hide-mobile"><Badge tone="warning">Enterprise</Badge></span>
 
       <div
         style={{
@@ -139,7 +142,8 @@ export function Topbar({ onOpenMenu, userName, theme, onToggleTheme, onSignOut }
         }}
       >
         <Avatar name={userName} size={22} role="master" />
-        <span style={{ fontSize: 12, fontWeight: 500 }}>{userName.split(' ')[0]}</span>
+        {/* No celular fica só o avatar: o nome era o que sobrava cortado na borda. */}
+        <span className="hide-mobile" style={{ fontSize: 14, fontWeight: 500 }}>{userName.split(' ')[0]}</span>
         {onSignOut && (
           <Button variant="ghost" size="iconSm" title="Sair" onClick={onSignOut}>
             <Icons.logout size={12} />
@@ -185,14 +189,16 @@ function EmpresaSwitcher({ empresas, selecionadaId, onTrocar }: EmpresaSwitcherP
           border: '1px solid var(--bd-1)',
           borderRadius: 6,
           color: 'var(--fg-1)',
-          fontSize: 12,
+          fontSize: 14,
           fontWeight: 500,
           cursor: 'pointer',
         }}
         title="Trocar empresa ativa"
       >
         <Icons.building size={12} />
-        <span style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        {/* Trunca em vez de empurrar: no celular o nome longo da empresa era o que
+            estourava a barra e cortava os controles da direita. */}
+        <span className="nome-empresa" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {ativa.nome}
         </span>
         <Icons.chevDown size={11} style={{ color: 'var(--fg-3)' }} />
@@ -216,7 +222,7 @@ function EmpresaSwitcher({ empresas, selecionadaId, onTrocar }: EmpresaSwitcherP
           <div
             style={{
               padding: '6px 10px',
-              fontSize: 10.5,
+              fontSize: 12,
               color: 'var(--fg-3)',
               textTransform: 'uppercase',
               letterSpacing: '0.05em',
@@ -244,7 +250,7 @@ function EmpresaSwitcher({ empresas, selecionadaId, onTrocar }: EmpresaSwitcherP
                   border: 'none',
                   background: isActive ? 'var(--bg-3)' : 'transparent',
                   color: 'var(--fg-1)',
-                  fontSize: 12.5,
+                  fontSize: 14,
                   cursor: 'pointer',
                   textAlign: 'left',
                 }}

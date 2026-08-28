@@ -82,18 +82,18 @@ export function AceitarConvite() {
             <Icons.flame size={18} strokeWidth={2.2} />
           </div>
           <div>
-            <div style={{ fontSize: 15, fontWeight: 600 }}>Aceitar convite</div>
-            <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>Crie sua conta para acessar o sistema</div>
+            <div style={{ fontSize: 16, fontWeight: 600 }}>Aceitar convite</div>
+            <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>Crie sua conta para acessar o sistema</div>
           </div>
         </div>
 
         {fase === 'carregando' && (
-          <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--fg-3)', fontSize: 12.5 }}>Validando convite…</div>
+          <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>Validando convite…</div>
         )}
 
         {fase === 'invalido' && (
           <>
-            <div style={{ fontSize: 12.5, color: 'var(--danger)', background: 'var(--danger-soft)', padding: '10px 12px', borderRadius: 6 }}>
+            <div style={{ fontSize: 14, color: 'var(--danger)', background: 'var(--danger-soft)', padding: '10px 12px', borderRadius: 6 }}>
               {erroPagina}
             </div>
             <Button variant="ghost" size="lg" onClick={() => navigate('/login', { replace: true })} style={{ marginTop: 14, width: '100%' }}>
@@ -104,10 +104,10 @@ export function AceitarConvite() {
 
         {fase === 'formulario' && info && (
           <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ fontSize: 12.5, color: 'var(--fg-2)', background: 'var(--bg-1)', border: '1px solid var(--bd-1)', borderRadius: 6, padding: '10px 12px', lineHeight: 1.6 }}>
+            <div style={{ fontSize: 14, color: 'var(--fg-2)', background: 'var(--bg-1)', border: '1px solid var(--bd-1)', borderRadius: 6, padding: '10px 12px', lineHeight: 1.6 }}>
               Convite para <strong style={{ color: 'var(--fg-0)' }}>{info.empresa}</strong> como{' '}
               <strong style={{ color: 'var(--fg-0)' }}>{PAPEL_LABEL[info.papel] ?? info.papel}</strong>.
-              <div style={{ fontSize: 11, color: 'var(--fg-3)', marginTop: 2 }}>{info.email}</div>
+              <div style={{ fontSize: 13, color: 'var(--fg-3)', marginTop: 2 }}>{info.email}</div>
             </div>
 
             <Label>Seu nome</Label>
@@ -117,7 +117,7 @@ export function AceitarConvite() {
             <Input type="password" placeholder="crie uma senha" value={senha} onChange={(e) => setSenha(e.target.value)} required minLength={8} style={{ width: '100%' }} />
 
             {senha.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 12px', fontSize: 11, marginTop: -2 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 12px', fontSize: 13, marginTop: -2 }}>
                 {regras.map((r) => (
                   <span key={r.label} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: r.ok ? 'var(--success)' : 'var(--fg-3)' }}>
                     <span aria-hidden style={{ width: 12, display: 'inline-flex' }}>{r.ok ? <Icons.check size={12} /> : '○'}</span>
@@ -130,11 +130,11 @@ export function AceitarConvite() {
             <Label>Confirmar senha</Label>
             <Input type="password" placeholder="repita a senha" value={confirmar} onChange={(e) => setConfirmar(e.target.value)} required style={{ width: '100%' }} />
             {confirmar.length > 0 && senha !== confirmar && (
-              <span style={{ fontSize: 11, color: 'var(--danger)' }}>As senhas não conferem.</span>
+              <span style={{ fontSize: 13, color: 'var(--danger)' }}>As senhas não conferem.</span>
             )}
 
             {erroForm && (
-              <div style={{ fontSize: 12, color: 'var(--danger)', background: 'var(--danger-soft)', padding: '8px 10px', borderRadius: 6 }}>{erroForm}</div>
+              <div style={{ fontSize: 14, color: 'var(--danger)', background: 'var(--danger-soft)', padding: '8px 10px', borderRadius: 6 }}>{erroForm}</div>
             )}
 
             <Button type="submit" variant="primary" size="lg" disabled={enviando || !podeEnviar} style={{ marginTop: 6 }}>
@@ -149,6 +149,6 @@ export function AceitarConvite() {
 
 function Label({ children }: { children: string }) {
   return (
-    <span style={{ fontSize: 11, color: 'var(--fg-2)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>{children}</span>
+    <span style={{ fontSize: 13, color: 'var(--fg-2)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>{children}</span>
   );
 }

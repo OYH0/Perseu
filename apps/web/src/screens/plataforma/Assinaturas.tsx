@@ -109,7 +109,7 @@ export function AssinaturasPlataforma({ focoGrupo, onConsumirFoco }: { focoGrupo
       <Card style={{ marginBottom: 14 }} padding={14}>
         <div style={{ display: 'flex', gap: 22, alignItems: 'center', flexWrap: 'wrap' }}>
           <div>
-            <div style={{ fontSize: 10.5, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>
+            <div style={{ fontSize: 12, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>
               Receita mensal estimada
             </div>
             <div className="mono tabular" style={{ fontSize: 20, fontWeight: 600, color: 'var(--success)' }}>
@@ -118,7 +118,7 @@ export function AssinaturasPlataforma({ focoGrupo, onConsumirFoco }: { focoGrupo
           </div>
           <div style={{ height: 30, width: 1, background: 'var(--bd-1)' }} />
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {Object.keys(dist).length === 0 && <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>Sem grupos ainda</span>}
+            {Object.keys(dist).length === 0 && <span style={{ fontSize: 14, color: 'var(--fg-3)' }}>Sem grupos ainda</span>}
             {Object.entries(dist).map(([plano, n]) => (
               <Badge key={plano} tone="neutral">{plano}: {n}</Badge>
             ))}
@@ -149,20 +149,20 @@ export function AssinaturasPlataforma({ focoGrupo, onConsumirFoco }: { focoGrupo
               <tr key={a.grupoId} style={{ borderBottom: '1px solid var(--bd-1)' }}>
                 <td style={tdStyle}>
                   <div style={{ fontWeight: 600, color: 'var(--fg-0)' }}>{a.grupoNome}</div>
-                  {a.observacoes && <div style={{ fontSize: 10.5, color: 'var(--fg-3)', maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={a.observacoes}>{a.observacoes}</div>}
+                  {a.observacoes && <div style={{ fontSize: 12, color: 'var(--fg-3)', maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={a.observacoes}>{a.observacoes}</div>}
                 </td>
                 <td style={tdStyle}>
                   <div>{a.planoNome}</div>
-                  <div style={{ fontSize: 10.5, color: 'var(--fg-3)' }}>{fmtPreco(a.precoMensal)}</div>
+                  <div style={{ fontSize: 12, color: 'var(--fg-3)' }}>{fmtPreco(a.precoMensal)}</div>
                 </td>
                 <td style={tdStyle}>
                   <Badge tone={STATUS_TONE[a.statusEfetivo] ?? 'neutral'} dot>{a.statusEfetivo}</Badge>
-                  {a.statusEfetivo !== a.status && <div style={{ fontSize: 10, color: 'var(--fg-3)', marginTop: 2 }}>cadastrado: {a.status}</div>}
+                  {a.statusEfetivo !== a.status && <div style={{ fontSize: 12, color: 'var(--fg-3)', marginTop: 2 }}>cadastrado: {a.status}</div>}
                 </td>
                 <td style={tdStyle}>{fmtData(a.trialAte)}</td>
                 <td style={tdStyle}>{fmtData(a.proximaCobranca)}</td>
                 <td style={tdStyle}>{a.expiraEm ? fmtData(a.expiraEm) : 'Nunca'}</td>
-                <td style={{ ...tdStyle, fontSize: 11 }}>
+                <td style={{ ...tdStyle, fontSize: 13 }}>
                   <span title="empresas">🏢 {fmtLimite(a.uso.empresas)}</span>{' · '}
                   <span title="tipos de estoque">📦 {fmtLimite(a.uso.tiposEstoque)}</span>
                 </td>
@@ -211,7 +211,7 @@ export function AssinaturasPlataforma({ focoGrupo, onConsumirFoco }: { focoGrupo
                 </Button>
               )}
               {editando.liberadoPor && (
-                <span style={{ fontSize: 11, color: 'var(--fg-3)', alignSelf: 'center' }}>
+                <span style={{ fontSize: 13, color: 'var(--fg-3)', alignSelf: 'center' }}>
                   última alteração por {editando.liberadoPor}
                 </span>
               )}
@@ -252,7 +252,7 @@ export function AssinaturasPlataforma({ focoGrupo, onConsumirFoco }: { focoGrupo
             </Campo>
 
             {/* Uso vs limites */}
-            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 11.5, color: 'var(--fg-3)', padding: '8px 10px', background: 'var(--bg-0)', border: '1px solid var(--bd-1)', borderRadius: 7 }}>
+            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 13, color: 'var(--fg-3)', padding: '8px 10px', background: 'var(--bg-0)', border: '1px solid var(--bd-1)', borderRadius: 7 }}>
               <span>Empresas <b style={{ color: 'var(--fg-1)' }}>{fmtLimite(editando.uso.empresas)}</b></span>
               <span>Tipos estoque <b style={{ color: 'var(--fg-1)' }}>{fmtLimite(editando.uso.tiposEstoque)}</b></span>
               <span>Usuários CRM <b style={{ color: 'var(--fg-1)' }}>{fmtLimite(editando.uso.usuariosCrm)}</b></span>
@@ -261,16 +261,16 @@ export function AssinaturasPlataforma({ focoGrupo, onConsumirFoco }: { focoGrupo
 
             {/* Histórico de alterações */}
             <div>
-              <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>
                 Histórico de alterações
               </div>
-              {historico.isLoading && <div style={{ fontSize: 12, color: 'var(--fg-3)' }}>Carregando…</div>}
+              {historico.isLoading && <div style={{ fontSize: 14, color: 'var(--fg-3)' }}>Carregando…</div>}
               {!historico.isLoading && (historico.data?.itens ?? []).length === 0 && (
-                <div style={{ fontSize: 12, color: 'var(--fg-3)' }}>Nenhuma alteração registrada ainda.</div>
+                <div style={{ fontSize: 14, color: 'var(--fg-3)' }}>Nenhuma alteração registrada ainda.</div>
               )}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 160, overflowY: 'auto' }}>
                 {(historico.data?.itens ?? []).map((h) => (
-                  <div key={h.id} style={{ fontSize: 11.5, padding: '6px 8px', background: 'var(--bg-0)', border: '1px solid var(--bd-1)', borderRadius: 6 }}>
+                  <div key={h.id} style={{ fontSize: 13, padding: '6px 8px', background: 'var(--bg-0)', border: '1px solid var(--bd-1)', borderRadius: 6 }}>
                     <span style={{ color: 'var(--fg-3)' }}>{new Date(h.createdAt).toLocaleString('pt-BR')}</span>
                     {h.usuarioEmail && <span style={{ color: 'var(--fg-3)' }}> · {h.usuarioEmail}</span>}
                     <div style={{ color: 'var(--fg-1)', marginTop: 2 }}>{h.descricao}</div>
@@ -288,9 +288,9 @@ export function AssinaturasPlataforma({ focoGrupo, onConsumirFoco }: { focoGrupo
 function Campo({ label, children, style }: { label: string; children: React.ReactNode; style?: React.CSSProperties }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 5, ...style }}>
-      <label style={{ fontSize: 11, color: 'var(--fg-3)', fontWeight: 600 }}>{label}</label>
+      <label style={{ fontSize: 13, color: 'var(--fg-3)', fontWeight: 600 }}>{label}</label>
       {children}
     </div>
   );
 }
-const selectStyle = { width: '100%', padding: '8px 10px', borderRadius: 7, border: '1px solid var(--bd-1)', background: 'var(--bg-0)', color: 'var(--fg-0)', fontSize: 12.5 } as const;
+const selectStyle = { width: '100%', padding: '8px 10px', borderRadius: 7, border: '1px solid var(--bd-1)', background: 'var(--bg-0)', color: 'var(--fg-0)', fontSize: 14 } as const;

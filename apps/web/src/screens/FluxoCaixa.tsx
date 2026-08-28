@@ -51,8 +51,8 @@ export function FluxoCaixa({ embutido }: { embutido?: boolean } = {}) {
         subtitle="Entradas e saídas previstas × realizadas, com saldo projetado"
         accent="var(--accent)"
         actions={
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <span style={{ fontSize: 11, color: 'var(--fg-3)' }}>Saldo inicial</span>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>Saldo inicial</span>
             <Input inputMode="decimal" value={saldoInicial} onChange={(e) => setSaldoInicial(e.target.value)} style={{ width: 110 }} />
             {opcoes.map((o) => (
               <Button key={o.id} size="sm" variant={horizonte === o.id ? 'primary' : 'ghost'} onClick={() => setHorizonte(o.id)}>{o.label}</Button>
@@ -63,7 +63,7 @@ export function FluxoCaixa({ embutido }: { embutido?: boolean } = {}) {
 
       {primeiroNegativo && (
         <Card padding={0} style={{ marginBottom: 12, background: 'var(--danger-soft)', borderColor: 'var(--danger)' }}>
-          <div style={{ padding: '11px 16px', display: 'flex', alignItems: 'center', gap: 12, color: 'var(--danger)', fontSize: 13, fontWeight: 600 }}>
+          <div style={{ padding: '11px 16px', display: 'flex', alignItems: 'center', gap: 12, color: 'var(--danger)', fontSize: 15, fontWeight: 600 }}>
             <Icons.activity size={16} />
             <span>⚠ Caixa ficará negativo em {ddmm(primeiroNegativo.data)} — saldo projetado {formatarMoeda(primeiroNegativo.saldoAcumulado)}</span>
           </div>
@@ -78,17 +78,17 @@ export function FluxoCaixa({ embutido }: { embutido?: boolean } = {}) {
       </div>
 
       <Card padding={0} style={{ marginBottom: 12 }}>
-        <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--bd-1)', fontSize: 13, fontWeight: 600, color: 'var(--fg-1)' }}>Projeção do período</div>
+        <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--bd-1)', fontSize: 15, fontWeight: 600, color: 'var(--fg-1)' }}>Projeção do período</div>
         <div style={{ padding: 16 }}>
-          {q.isLoading && <div style={{ padding: 24, textAlign: 'center', color: 'var(--fg-3)', fontSize: 12 }}>Carregando…</div>}
-          {f && f.dias.length === 0 && <div style={{ padding: 24, textAlign: 'center', color: 'var(--fg-3)', fontSize: 12 }}>Sem movimentos no período (lembre-se: o fluxo usa as datas previstas/efetivas, não o vencimento).</div>}
+          {q.isLoading && <div style={{ padding: 24, textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>Carregando…</div>}
+          {f && f.dias.length === 0 && <div style={{ padding: 24, textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>Sem movimentos no período (lembre-se: o fluxo usa as datas previstas/efetivas, não o vencimento).</div>}
           {f && f.dias.length > 0 && <FluxoChart dias={f.dias} saldoInicial={f.saldoInicial} />}
         </div>
       </Card>
 
       {f && f.dias.length > 0 && (
         <Card padding={0}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead>
               <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                 <th style={thStyle}>Data</th>

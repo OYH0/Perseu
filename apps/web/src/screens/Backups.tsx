@@ -108,28 +108,28 @@ export function Backups() {
       />
 
       {feedback && (
-        <div style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 6, fontSize: 12.5, background: feedback.tone === 'success' ? 'var(--success-soft)' : 'var(--danger-soft)', color: feedback.tone === 'success' ? 'var(--success)' : 'var(--danger)' }}>
+        <div style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 6, fontSize: 14, background: feedback.tone === 'success' ? 'var(--success-soft)' : 'var(--danger-soft)', color: feedback.tone === 'success' ? 'var(--success)' : 'var(--danger)' }}>
           {feedback.texto}
         </div>
       )}
 
       <Card padding={14} style={{ marginBottom: 12 }}>
-        <div style={{ fontSize: 12, color: 'var(--fg-2)', lineHeight: 1.6 }}>
+        <div style={{ fontSize: 14, color: 'var(--fg-2)', lineHeight: 1.6 }}>
           O backup captura <b>todas as entidades operacionais</b> da empresa (financeiro, estoque, pedidos, CRM, conciliação, centros de custo).
           A restauração é <b>não-destrutiva</b>: cria uma <b>nova empresa</b> com os dados — nada é sobrescrito. Apenas master/admin têm acesso; a restauração é exclusiva do master.
         </div>
       </Card>
 
       <Card padding={0}>
-        <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--bd-1)', fontSize: 13, fontWeight: 600 }}>Histórico de backups</div>
+        <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--bd-1)', fontSize: 15, fontWeight: 600 }}>Histórico de backups</div>
         {histQ.isLoading ? (
           <div style={{ padding: 40, textAlign: 'center', color: 'var(--fg-3)' }}>Carregando…</div>
         ) : (histQ.data?.length ?? 0) === 0 ? (
-          <div style={{ padding: 40, textAlign: 'center', color: 'var(--fg-3)', fontSize: 12.5 }}>Nenhum backup ainda. Clique em “Gerar backup”.</div>
+          <div style={{ padding: 40, textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>Nenhum backup ainda. Clique em “Gerar backup”.</div>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead>
-              <tr style={{ borderBottom: '1px solid var(--bd-1)', color: 'var(--fg-3)', fontSize: 11, textTransform: 'uppercase' }}>
+              <tr style={{ borderBottom: '1px solid var(--bd-1)', color: 'var(--fg-3)', fontSize: 13, textTransform: 'uppercase' }}>
                 <th style={th}>Data</th>
                 <th style={th}>Registros</th>
                 <th style={th}>Tamanho</th>
@@ -143,7 +143,7 @@ export function Backups() {
                   <td style={td}><span className="mono tabular" style={{ color: 'var(--fg-1)' }}>{dataHora(b.createdAt)}</span></td>
                   <td style={td}><Badge tone="info">{b.totalRegistros}</Badge></td>
                   <td style={td}><span className="mono tabular" style={{ color: 'var(--fg-2)' }}>{kb(b.tamanhoBytes)}</span></td>
-                  <td style={td}><span style={{ color: 'var(--fg-3)', fontSize: 11.5 }}>{b.criadoPorNome ?? '—'}</span></td>
+                  <td style={td}><span style={{ color: 'var(--fg-3)', fontSize: 13 }}>{b.criadoPorNome ?? '—'}</span></td>
                   <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
                     <Button variant="ghost" onClick={() => baixar(`/backups/${b.id}/download?formato=json`, 'backup.json')}>JSON</Button>
                     <Button variant="ghost" onClick={() => baixar(`/backups/${b.id}/download?formato=zip`, 'backup.zip')}>ZIP</Button>

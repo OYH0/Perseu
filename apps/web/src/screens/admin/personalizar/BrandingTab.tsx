@@ -86,7 +86,7 @@ export function BrandingTab() {
             />
           </Field>
           <div>
-            <span style={{ fontSize: 10.5, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>
+            <span style={{ fontSize: 12, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>
               Logo do grupo
             </span>
             <LogoUploader logoUrl={logoUrl} onChange={setLogoUrl} />
@@ -101,7 +101,7 @@ export function BrandingTab() {
           </Field>
         </div>
         <div style={{ padding: '0 16px 16px' }}>
-          <div style={{ fontSize: 10.5, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500, marginBottom: 6 }}>
+          <div style={{ fontSize: 12, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500, marginBottom: 6 }}>
             Cores sugeridas
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -144,7 +144,7 @@ export function BrandingTab() {
                   borderRadius: 6,
                   background: active ? 'var(--accent-soft)' : 'var(--bg-1)',
                   color: active ? 'var(--accent)' : 'var(--fg-2)',
-                  fontSize: 12.5,
+                  fontSize: 14,
                   fontWeight: 500,
                   cursor: 'pointer',
                 }}
@@ -155,7 +155,7 @@ export function BrandingTab() {
             );
           })}
         </div>
-        <div style={{ padding: '0 16px 16px', fontSize: 11.5, color: 'var(--fg-3)' }}>
+        <div style={{ padding: '0 16px 16px', fontSize: 13, color: 'var(--fg-3)' }}>
           {modulos.length} módulo(s) ativo(s)
         </div>
       </Card>
@@ -165,7 +165,7 @@ export function BrandingTab() {
         <div style={{ padding: 16, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <ExportarBotao />
           <ImportarBotao onImportado={() => window.location.reload()} />
-          <div style={{ flex: 1, fontSize: 11.5, color: 'var(--fg-3)' }}>
+          <div style={{ flex: 1, fontSize: 13, color: 'var(--fg-3)' }}>
             Exporta tipos de estoque, categorias e branding (sem logo nem dados de uso).
           </div>
         </div>
@@ -196,8 +196,8 @@ export function BrandingTab() {
 function CardHeader({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--bd-1)' }}>
-      <div style={{ fontSize: 13, fontWeight: 600 }}>{title}</div>
-      <div style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>{subtitle}</div>
+      <div style={{ fontSize: 15, fontWeight: 600 }}>{title}</div>
+      <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{subtitle}</div>
     </div>
   );
 }
@@ -205,7 +205,7 @@ function CardHeader({ title, subtitle }: { title: string; subtitle: string }) {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <span style={{ fontSize: 10.5, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>
+      <span style={{ fontSize: 12, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>
         {label}
       </span>
       {children}
@@ -214,7 +214,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 function Empty({ texto }: { texto: string }) {
-  return <div style={{ textAlign: 'center', color: 'var(--fg-3)', fontSize: 12 }}>{texto}</div>;
+  return <div style={{ textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>{texto}</div>;
 }
 
 /* ─── Upload de logo ─────────────────────────────────────────────── */
@@ -301,7 +301,7 @@ function LogoUploader({ logoUrl, onChange }: { logoUrl: string; onChange: (url: 
             border: '1px solid var(--bd-2)',
             borderRadius: 6,
             cursor: 'pointer',
-            fontSize: 12,
+            fontSize: 14,
             background: 'var(--bg-1)',
           }}
         >
@@ -319,11 +319,11 @@ function LogoUploader({ logoUrl, onChange }: { logoUrl: string; onChange: (url: 
             Remover
           </Button>
         )}
-        <div style={{ fontSize: 11, color: 'var(--fg-3)', marginTop: 4 }}>
+        <div style={{ fontSize: 13, color: 'var(--fg-3)', marginTop: 4 }}>
           PNG, JPG, WEBP ou SVG · até 2 MB
         </div>
         {erro && (
-          <div style={{ fontSize: 11, color: 'var(--danger)', marginTop: 4 }}>{erro}</div>
+          <div style={{ fontSize: 13, color: 'var(--danger)', marginTop: 4 }}>{erro}</div>
         )}
       </div>
     </div>
@@ -403,7 +403,7 @@ function ImportarBotao({ onImportado }: { onImportado: () => void }) {
           border: '1px solid var(--bd-2)',
           borderRadius: 6,
           cursor: 'pointer',
-          fontSize: 12.5,
+          fontSize: 14,
           background: 'var(--bg-2)',
           color: 'var(--fg-0)',
           fontWeight: 500,
@@ -413,7 +413,7 @@ function ImportarBotao({ onImportado }: { onImportado: () => void }) {
         {importando ? 'Importando…' : 'Importar config'}
         <input type="file" accept=".json,application/json" onChange={onFile} style={{ display: 'none' }} />
       </label>
-      {erro && <span style={{ fontSize: 11, color: 'var(--danger)' }}>{erro}</span>}
+      {erro && <span style={{ fontSize: 13, color: 'var(--danger)' }}>{erro}</span>}
     </>
   );
 }

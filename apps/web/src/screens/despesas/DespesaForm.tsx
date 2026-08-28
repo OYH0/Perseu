@@ -317,7 +317,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
     <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <span
         style={{
-          fontSize: 10.5,
+          fontSize: 12,
           color: 'var(--fg-3)',
           textTransform: 'uppercase',
           letterSpacing: '0.05em',
@@ -341,7 +341,7 @@ function Resumo({ texto, destaque }: { texto: string; destaque?: boolean }) {
         background: destaque ? 'var(--success-soft)' : 'var(--bg-1)',
         color: destaque ? 'var(--success)' : 'var(--fg-2)',
         border: '1px solid var(--bd-1)',
-        fontSize: 12.5,
+        fontSize: 14,
         fontWeight: 600,
       }}
     >
@@ -359,7 +359,7 @@ function Hint({ texto, tone }: { texto: string; tone: 'warning' | 'danger' }) {
         borderRadius: 6,
         background: `var(--${tone}-soft)`,
         color: `var(--${tone})`,
-        fontSize: 12,
+        fontSize: 14,
       }}
     >
       {texto}

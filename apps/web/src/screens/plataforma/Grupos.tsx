@@ -121,7 +121,7 @@ export function GruposPlataforma({ onAssinatura }: { onAssinatura: (grupoId: str
               <tr key={a.grupoId} style={{ borderBottom: '1px solid var(--bd-1)' }}>
                 <td style={tdStyle}>
                   <div style={{ fontWeight: 600, color: 'var(--fg-0)' }}>{a.grupoNome}</div>
-                  {a.grupoSlogan && <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>{a.grupoSlogan}</div>}
+                  {a.grupoSlogan && <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{a.grupoSlogan}</div>}
                 </td>
                 <td style={tdStyle}>{a.planoNome}</td>
                 <td style={tdStyle}>
@@ -156,7 +156,7 @@ export function GruposPlataforma({ onAssinatura }: { onAssinatura: (grupoId: str
             </select>
           </Campo>
           {setorSel && (
-            <div style={{ fontSize: 11, color: 'var(--fg-3)', marginTop: -6 }}>
+            <div style={{ fontSize: 13, color: 'var(--fg-3)', marginTop: -6 }}>
               Estoques: {setorSel.tipos.join(', ')}
             </div>
           )}
@@ -164,14 +164,14 @@ export function GruposPlataforma({ onAssinatura }: { onAssinatura: (grupoId: str
           <Campo label="Nome da primeira empresa"><Input value={form.empresaNome} onChange={set('empresaNome')} placeholder="Ex: PPCELL Matriz" /></Campo>
 
           <div style={{ height: 1, background: 'var(--bd-1)', margin: '2px 0' }} />
-          <div style={{ fontSize: 11.5, color: 'var(--fg-3)', fontWeight: 600 }}>Responsável (usuário Master do grupo)</div>
+          <div style={{ fontSize: 13, color: 'var(--fg-3)', fontWeight: 600 }}>Responsável (usuário Master do grupo)</div>
           <Campo label="Nome"><Input value={form.masterNome} onChange={set('masterNome')} placeholder="Nome do dono" /></Campo>
           <div style={{ display: 'flex', gap: 10 }}>
             <Campo label="E-mail" style={{ flex: 1 }}><Input value={form.masterEmail} onChange={set('masterEmail')} placeholder="dono@empresa.com" /></Campo>
             <Campo label="Senha" style={{ flex: 1 }}><Input value={form.masterSenha} onChange={set('masterSenha')} placeholder="mín. 8 caracteres" type="password" /></Campo>
           </div>
 
-          {erro && <div style={{ background: 'var(--danger-soft)', color: 'var(--danger)', padding: '8px 10px', borderRadius: 7, fontSize: 12 }}>{erro}</div>}
+          {erro && <div style={{ background: 'var(--danger-soft)', color: 'var(--danger)', padding: '8px 10px', borderRadius: 7, fontSize: 14 }}>{erro}</div>}
 
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 4 }}>
             <Button onClick={() => setNovo(false)}>Cancelar</Button>
@@ -211,12 +211,12 @@ export function GruposPlataforma({ onAssinatura }: { onAssinatura: (grupoId: str
       <Modal open={!!criado} onClose={() => setCriado(null)} title="Organização criada ✅" subtitle={criado?.nomeGrupo}>
         {criado && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ fontSize: 12.5, color: 'var(--fg-2)' }}>Entregue estas credenciais ao responsável. Ele entra pelo mesmo login e já vê só o próprio negócio.</div>
-            <div style={{ background: 'var(--bg-0)', border: '1px solid var(--bd-1)', borderRadius: 8, padding: 12, fontSize: 13 }}>
+            <div style={{ fontSize: 14, color: 'var(--fg-2)' }}>Entregue estas credenciais ao responsável. Ele entra pelo mesmo login e já vê só o próprio negócio.</div>
+            <div style={{ background: 'var(--bg-0)', border: '1px solid var(--bd-1)', borderRadius: 8, padding: 12, fontSize: 15 }}>
               <div style={{ marginBottom: 6 }}><span style={{ color: 'var(--fg-3)' }}>E-mail:</span> <span className="mono">{criado.masterEmail}</span></div>
               <div><span style={{ color: 'var(--fg-3)' }}>Senha:</span> <span className="mono">{criado.masterSenha}</span></div>
             </div>
-            <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>Recomende trocar a senha no primeiro acesso (Configurações).</div>
+            <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>Recomende trocar a senha no primeiro acesso (Configurações).</div>
             <Button variant="primary" onClick={() => setCriado(null)} style={{ alignSelf: 'flex-end' }}>Entendi</Button>
           </div>
         )}
@@ -228,9 +228,9 @@ export function GruposPlataforma({ onAssinatura }: { onAssinatura: (grupoId: str
 function Campo({ label, children, style }: { label: string; children: React.ReactNode; style?: React.CSSProperties }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 5, ...style }}>
-      <label style={{ fontSize: 11, color: 'var(--fg-3)', fontWeight: 600 }}>{label}</label>
+      <label style={{ fontSize: 13, color: 'var(--fg-3)', fontWeight: 600 }}>{label}</label>
       {children}
     </div>
   );
 }
-const selectStyle = { width: '100%', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--bd-1)', background: 'var(--bg-0)', color: 'var(--fg-0)', fontSize: 13 } as const;
+const selectStyle = { width: '100%', padding: '9px 10px', borderRadius: 8, border: '1px solid var(--bd-1)', background: 'var(--bg-0)', color: 'var(--fg-0)', fontSize: 15 } as const;

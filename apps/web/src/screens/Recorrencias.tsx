@@ -82,7 +82,7 @@ export function Recorrencias() {
       />
 
       {feedback && (
-        <div style={{ marginBottom: 12, padding: '10px 14px', background: 'var(--success-soft)', color: 'var(--success)', borderRadius: 6, fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ marginBottom: 12, padding: '10px 14px', background: 'var(--success-soft)', color: 'var(--success)', borderRadius: 6, fontSize: 14, display: 'flex', alignItems: 'center', gap: 10 }}>
           <Icons.check size={14} /><span style={{ flex: 1 }}>{feedback}</span>
           <Button variant="ghost" size="iconSm" onClick={() => setFeedback(null)}><Icons.x size={12} /></Button>
         </div>
@@ -92,7 +92,7 @@ export function Recorrencias() {
         {listQuery.isLoading && <Empty texto="Carregando…" />}
         {listQuery.data && recs.length === 0 && <Empty texto="Nenhuma recorrência. Cadastre aluguel, energia, salários e o sistema lança sozinho todo mês." />}
         {recs.length > 0 && (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead>
               <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                 <th style={thStyle}>Descrição</th>
@@ -195,7 +195,7 @@ function RecorrenciaForm({ onCancel, onSubmit, submitting }: { onCancel: () => v
         </Field>
         <Field label="Valor (R$)"><Input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="0,00" style={{ width: '100%' }} /></Field>
       </div>
-      {erro && <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 12 }}>{erro}</div>}
+      {erro && <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 14 }}>{erro}</div>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
         <Button variant="ghost" type="button" onClick={onCancel}>Cancelar</Button>
         <Button variant="primary" type="submit" disabled={submitting}>{submitting ? 'Salvando…' : 'Criar recorrência'}</Button>
@@ -207,12 +207,12 @@ function RecorrenciaForm({ onCancel, onSubmit, submitting }: { onCancel: () => v
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <span style={{ fontSize: 11, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</span>
+      <span style={{ fontSize: 13, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</span>
       {children}
     </label>
   );
 }
 
 function Empty({ texto }: { texto: string }) {
-  return <Card padding={48}><div style={{ textAlign: 'center', color: 'var(--fg-3)', fontSize: 12 }}>{texto}</div></Card>;
+  return <Card padding={48}><div style={{ textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>{texto}</div></Card>;
 }

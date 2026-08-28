@@ -29,7 +29,7 @@ export function EstoqueShell() {
     const primeiro = tipos[0];
     if (!primeiro) {
       return (
-        <div style={{ padding: '48px 0', textAlign: 'center', color: 'var(--fg-3)', fontSize: 13 }}>
+        <div style={{ padding: '48px 0', textAlign: 'center', color: 'var(--fg-3)', fontSize: 15 }}>
           Nenhum tipo de estoque cadastrado. O master cria os tipos em{' '}
           <Link to="/master" style={{ color: 'var(--accent)' }}>Administração do Grupo</Link>.
         </div>
@@ -63,7 +63,7 @@ export function EstoqueShell() {
             borderRadius: 'var(--r-md)',
             width: 'fit-content',
             maxWidth: '100%',
-            overflowX: 'auto',
+            flexWrap: 'wrap',
           }}
         >
           {tipos.map((t) => {
@@ -84,7 +84,7 @@ export function EstoqueShell() {
                   background: ativo ? 'var(--bg-0)' : 'transparent',
                   boxShadow: ativo ? '0 1px 2px rgb(0 0 0 / 0.18)' : 'none',
                   color: ativo ? 'var(--fg-0)' : 'var(--fg-3)',
-                  fontSize: 13,
+                  fontSize: 15,
                   fontWeight: ativo ? 600 : 500,
                   textDecoration: 'none',
                   whiteSpace: 'nowrap',

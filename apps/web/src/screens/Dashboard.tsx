@@ -143,8 +143,8 @@ export function Dashboard() {
       <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10, marginBottom: 12 }}>
         <Card padding={0}>
           <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--bd-1)' }}>
-            <div style={{ fontSize: 13, fontWeight: 600 }}>Movimentação financeira</div>
-            <div style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>Receitas vs. despesas — {new Date().getFullYear()}</div>
+            <div style={{ fontSize: 15, fontWeight: 600 }}>Movimentação financeira</div>
+            <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>Receitas vs. despesas — {new Date().getFullYear()}</div>
           </div>
           <div style={{ padding: 16, minHeight: 240 }}>
             {grafico.isLoading && <SkeletonInline texto="Carregando gráfico…" />}
@@ -155,8 +155,8 @@ export function Dashboard() {
 
         <Card padding={0}>
           <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--bd-1)' }}>
-            <div style={{ fontSize: 13, fontWeight: 600 }}>Carnes mais utilizadas</div>
-            <div style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>Últimos 7 dias</div>
+            <div style={{ fontSize: 15, fontWeight: 600 }}>Carnes mais utilizadas</div>
+            <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>Últimos 7 dias</div>
           </div>
           <div style={{ padding: 16 }}>
             <DonutDeItens itens={itensMov.data ?? []} loading={itensMov.isLoading} />
@@ -176,8 +176,8 @@ export function Dashboard() {
             }}
           >
             <div>
-              <div style={{ fontSize: 13, fontWeight: 600 }}>Itens mais movimentados</div>
-              <div style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>Top 5 — últimos 7 dias</div>
+              <div style={{ fontSize: 15, fontWeight: 600 }}>Itens mais movimentados</div>
+              <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>Top 5 — últimos 7 dias</div>
             </div>
             <Button variant="ghost" size="sm">
               Ver todos
@@ -186,7 +186,7 @@ export function Dashboard() {
           {itensMov.isLoading && <SkeletonInline texto="Carregando…" />}
           {itensMov.data && itensMov.data.length === 0 && <SkeletonInline texto="Sem movimentações no período" />}
           {itensMov.data && itensMov.data.length > 0 && (
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
               <thead>
                 <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                   <th style={{ ...thStyle, width: 48 }}>#</th>
@@ -210,7 +210,7 @@ export function Dashboard() {
                           borderRadius: 6,
                           background: 'var(--bg-2)',
                           color: 'var(--fg-2)',
-                          fontSize: 11,
+                          fontSize: 13,
                           fontWeight: 600,
                         }}
                       >
@@ -246,7 +246,7 @@ export function Dashboard() {
               justifyContent: 'space-between',
             }}
           >
-            <div style={{ fontSize: 13, fontWeight: 600 }}>Alertas recentes</div>
+            <div style={{ fontSize: 15, fontWeight: 600 }}>Alertas recentes</div>
             {(alertas.data?.totalCriticos ?? 0) > 0 && (
               <Badge tone="danger">{alertas.data!.totalCriticos} críticos</Badge>
             )}
@@ -284,8 +284,8 @@ export function Dashboard() {
                   {a.fonte === 'financeiro' ? <Icons.dollar size={14} /> : <Icons.snowflake size={14} />}
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--fg-0)' }}>{a.titulo}</div>
-                  <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>{a.fonte === 'financeiro' ? 'Despesa' : 'Estoque'}</div>
+                  <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--fg-0)' }}>{a.titulo}</div>
+                  <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{a.fonte === 'financeiro' ? 'Despesa' : 'Estoque'}</div>
                 </div>
                 <Badge
                   tone={a.severidade === 'critico' ? 'danger' : a.severidade === 'atencao' ? 'warning' : 'info'}
@@ -293,7 +293,7 @@ export function Dashboard() {
                 >
                   {a.severidade === 'critico' ? 'Crítico' : a.severidade === 'atencao' ? 'Atenção' : 'Info'}
                 </Badge>
-                <span style={{ fontSize: 11, color: 'var(--fg-3)', minWidth: 28, textAlign: 'right' }}>
+                <span style={{ fontSize: 13, color: 'var(--fg-3)', minWidth: 28, textAlign: 'right' }}>
                   {formatarRelativo(a.geradoEm)}
                 </span>
               </div>
@@ -433,7 +433,7 @@ function DonutDeItens({ itens, loading }: { itens: ItemMov[]; loading: boolean }
       </svg>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
         {fatias.map((f, i) => (
-          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11.5 }}>
+          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
             <span style={{ width: 8, height: 8, borderRadius: 8, background: f.cor }} />
             <span style={{ flex: 1, color: 'var(--fg-1)' }}>{f.nome}</span>
             <span className="mono tabular" style={{ color: 'var(--fg-2)', fontWeight: 500 }}>
@@ -448,13 +448,13 @@ function DonutDeItens({ itens, loading }: { itens: ItemMov[]; loading: boolean }
 
 function SkeletonInline({ texto }: { texto: string }) {
   return (
-    <div style={{ padding: '24px 12px', textAlign: 'center', color: 'var(--fg-3)', fontSize: 12 }}>{texto}</div>
+    <div style={{ padding: '24px 12px', textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>{texto}</div>
   );
 }
 
 function ErroInline() {
   return (
-    <div style={{ padding: 24, color: 'var(--danger)', fontSize: 12, textAlign: 'center' }}>
+    <div style={{ padding: 24, color: 'var(--danger)', fontSize: 14, textAlign: 'center' }}>
       Falha ao carregar dados da API
     </div>
   );

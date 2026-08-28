@@ -72,7 +72,7 @@ export function DashboardExecutivo() {
 
       {primeiroNegativo && (
         <Card padding={0} style={{ marginBottom: 12, background: 'var(--danger-soft)', borderColor: 'var(--danger)' }}>
-          <div style={{ padding: '11px 16px', color: 'var(--danger)', fontSize: 13, fontWeight: 600 }}>
+          <div style={{ padding: '11px 16px', color: 'var(--danger)', fontSize: 15, fontWeight: 600 }}>
             ⚠ Caixa ficará negativo em {ddmm(primeiroNegativo.data)} — saldo projetado {formatarMoeda(primeiroNegativo.saldoAcumulado)}
           </div>
         </Card>
@@ -106,30 +106,30 @@ export function DashboardExecutivo() {
         {/* Linha 4 — Fluxo */}
         <Card padding={0}>
           <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--bd-1)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--fg-1)' }}>Fluxo de caixa — próximos {horizonte} dias</span>
-            <Link to="/fluxo-caixa" style={{ fontSize: 11.5, color: 'var(--accent)', textDecoration: 'none', fontWeight: 600 }}>Ver completo →</Link>
+            <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--fg-1)' }}>Fluxo de caixa — próximos {horizonte} dias</span>
+            <Link to="/fluxo-caixa" style={{ fontSize: 13, color: 'var(--accent)', textDecoration: 'none', fontWeight: 600 }}>Ver completo →</Link>
           </div>
           <div style={{ padding: 16 }}>
-            {fluxo.isLoading && <div style={{ padding: 24, textAlign: 'center', color: 'var(--fg-3)', fontSize: 12 }}>Carregando…</div>}
-            {f && f.dias.length === 0 && <div style={{ padding: 24, textAlign: 'center', color: 'var(--fg-3)', fontSize: 12 }}>Sem movimentos previstos/realizados no período.</div>}
+            {fluxo.isLoading && <div style={{ padding: 24, textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>Carregando…</div>}
+            {f && f.dias.length === 0 && <div style={{ padding: 24, textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>Sem movimentos previstos/realizados no período.</div>}
             {f && f.dias.length > 0 && <FluxoChart dias={f.dias} saldoInicial={f.saldoInicial} />}
           </div>
         </Card>
 
         {/* Agenda financeira — eventos futuros */}
         <Card padding={0}>
-          <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--bd-1)', fontSize: 13, fontWeight: 600, color: 'var(--fg-1)' }}>Agenda financeira</div>
+          <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--bd-1)', fontSize: 15, fontWeight: 600, color: 'var(--fg-1)' }}>Agenda financeira</div>
           <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {exec.isLoading && <div style={{ color: 'var(--fg-3)', fontSize: 12, padding: 8 }}>Carregando…</div>}
-            {e && e.agenda.length === 0 && <div style={{ color: 'var(--fg-3)', fontSize: 12, padding: 8 }}>Nada agendado (defina datas previstas em contas a pagar/receber).</div>}
+            {exec.isLoading && <div style={{ color: 'var(--fg-3)', fontSize: 14, padding: 8 }}>Carregando…</div>}
+            {e && e.agenda.length === 0 && <div style={{ color: 'var(--fg-3)', fontSize: 14, padding: 8 }}>Nada agendado (defina datas previstas em contas a pagar/receber).</div>}
             {e?.agenda.map((a, i) => (
               <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '7px 10px', background: 'var(--bg-0)', border: '1px solid var(--bd-1)', borderRadius: 6 }}>
                 <span style={{ width: 6, height: 6, borderRadius: 6, background: a.tipo === 'receber' ? 'var(--success)' : 'var(--danger)', flexShrink: 0 }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 12, color: 'var(--fg-0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.parte ?? a.descricao}</div>
-                  <div style={{ fontSize: 10.5, color: 'var(--fg-3)' }}>{a.dias === 0 ? 'hoje' : `daqui ${a.dias} dia${a.dias > 1 ? 's' : ''}`} · {a.tipo === 'receber' ? 'receber' : 'pagar'}</div>
+                  <div style={{ fontSize: 14, color: 'var(--fg-0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.parte ?? a.descricao}</div>
+                  <div style={{ fontSize: 12, color: 'var(--fg-3)' }}>{a.dias === 0 ? 'hoje' : `daqui ${a.dias} dia${a.dias > 1 ? 's' : ''}`} · {a.tipo === 'receber' ? 'receber' : 'pagar'}</div>
                 </div>
-                <span className="mono tabular" style={{ fontSize: 12.5, fontWeight: 600, color: a.tipo === 'receber' ? 'var(--success)' : 'var(--danger)' }}>{formatarMoeda(a.valor)}</span>
+                <span className="mono tabular" style={{ fontSize: 14, fontWeight: 600, color: a.tipo === 'receber' ? 'var(--success)' : 'var(--danger)' }}>{formatarMoeda(a.valor)}</span>
               </div>
             ))}
           </div>
@@ -143,13 +143,13 @@ function TopList({ titulo, itens, tone, carregando }: { titulo: string; itens?: 
   const max = Math.max(1, ...(itens ?? []).map((i) => i.total));
   return (
     <Card padding={0}>
-      <div style={{ padding: '10px 13px', borderBottom: '1px solid var(--bd-1)', fontSize: 11, fontWeight: 600, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{titulo}</div>
+      <div style={{ padding: '10px 13px', borderBottom: '1px solid var(--bd-1)', fontSize: 13, fontWeight: 600, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{titulo}</div>
       <div style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {carregando && <div style={{ color: 'var(--fg-3)', fontSize: 11.5 }}>Carregando…</div>}
-        {itens && itens.length === 0 && <div style={{ color: 'var(--fg-3)', fontSize: 11.5 }}>Sem dados</div>}
+        {carregando && <div style={{ color: 'var(--fg-3)', fontSize: 13 }}>Carregando…</div>}
+        {itens && itens.length === 0 && <div style={{ color: 'var(--fg-3)', fontSize: 13 }}>Sem dados</div>}
         {(itens ?? []).slice(0, 5).map((it) => (
           <div key={it.label}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 11.5, marginBottom: 2 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13, marginBottom: 2 }}>
               <span style={{ color: 'var(--fg-1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.label}</span>
               <span className="mono tabular" style={{ color: 'var(--fg-2)', whiteSpace: 'nowrap' }}>{formatarMoeda(it.total)}</span>
             </div>

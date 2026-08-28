@@ -178,8 +178,8 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <label style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '20px 16px', border: '1.5px dashed var(--bd-2)', borderRadius: 8, background: 'var(--bg-0)', cursor: 'pointer', textAlign: 'center' }}>
             <Icons.download size={20} />
-            <span style={{ fontSize: 12.5, fontWeight: 500 }}>Selecionar arquivo XML da NF-e</span>
-            <span style={{ fontSize: 11, color: 'var(--fg-3)' }}>ou cole o conteúdo abaixo</span>
+            <span style={{ fontSize: 14, fontWeight: 500 }}>Selecionar arquivo XML da NF-e</span>
+            <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>ou cole o conteúdo abaixo</span>
             <input type="file" accept=".xml,text/xml,application/xml" style={{ display: 'none' }} onChange={(e) => lerArquivo(e.target.files?.[0])} />
           </label>
           <textarea
@@ -187,10 +187,10 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
             onChange={(e) => setXml(e.target.value)}
             rows={6}
             placeholder="<?xml version=&quot;1.0&quot;?> … cole aqui o XML da nota"
-            style={{ width: '100%', padding: 10, borderRadius: 8, border: '1px solid var(--bd-1)', background: 'var(--bg-0)', color: 'var(--fg-0)', fontSize: 12, fontFamily: 'var(--mono, monospace)', resize: 'vertical' }}
+            style={{ width: '100%', padding: 10, borderRadius: 8, border: '1px solid var(--bd-1)', background: 'var(--bg-0)', color: 'var(--fg-0)', fontSize: 14, fontFamily: 'var(--mono, monospace)', resize: 'vertical' }}
           />
-          <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>PDF/foto e WhatsApp chegam na próxima fase. Por ora, XML da NF-e ou cadastro manual.</div>
-          {erro && <div style={{ background: 'var(--danger-soft)', color: 'var(--danger)', padding: '8px 10px', borderRadius: 7, fontSize: 12 }}>{erro}</div>}
+          <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>PDF/foto e WhatsApp chegam na próxima fase. Por ora, XML da NF-e ou cadastro manual.</div>
+          {erro && <div style={{ background: 'var(--danger-soft)', color: 'var(--danger)', padding: '8px 10px', borderRadius: 7, fontSize: 14 }}>{erro}</div>}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <Button onClick={onClose}>Cancelar</Button>
             <Button variant="primary" disabled={xml.trim().length < 40 || analisar.isPending} onClick={() => analisar.mutate()}>
@@ -210,7 +210,7 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
         {p.avisos.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {p.avisos.map((a, i) => (
-              <div key={i} style={{ display: 'flex', gap: 7, alignItems: 'flex-start', background: 'var(--warning-soft)', color: 'var(--warning)', padding: '7px 10px', borderRadius: 7, fontSize: 12 }}>
+              <div key={i} style={{ display: 'flex', gap: 7, alignItems: 'flex-start', background: 'var(--warning-soft)', color: 'var(--warning)', padding: '7px 10px', borderRadius: 7, fontSize: 14 }}>
                 <Icons.bell size={13} style={{ flexShrink: 0, marginTop: 1 }} />{a}
               </div>
             ))}
@@ -240,17 +240,17 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
         {/* Bloco 3 — Pagamento */}
         <Bloco titulo="Pagamento">
           {p.pagamento.aVista ? (
-            <div style={{ fontSize: 12.5, color: 'var(--fg-1)' }}>À vista (sem duplicatas na nota)</div>
+            <div style={{ fontSize: 14, color: 'var(--fg-1)' }}>À vista (sem duplicatas na nota)</div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {p.pagamento.parcelas.map((pc) => (
-                <div key={pc.numero} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
+                <div key={pc.numero} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
                   <span style={{ color: 'var(--fg-2)' }}>Parcela {pc.numero} · vence {dt(pc.vencimento)}</span>
                   <span className="mono tabular">{brl(pc.valor)}</span>
                 </div>
               ))}
               {!p.pagamento.conferem && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: 'var(--danger)', fontWeight: 600, borderTop: '1px solid var(--bd-1)', paddingTop: 4, marginTop: 2 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: 'var(--danger)', fontWeight: 600, borderTop: '1px solid var(--bd-1)', paddingTop: 4, marginTop: 2 }}>
                   <span>⚠ Σ parcelas ≠ total da nota</span>
                   <span className="mono tabular">{brl(p.pagamento.somaParcelas)}</span>
                 </div>
@@ -261,9 +261,9 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
 
         {/* Bloco 4 — Itens */}
         <div style={{ border: '1px solid var(--bd-1)', borderRadius: 8, overflow: 'hidden' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead>
-              <tr style={{ borderBottom: '1px solid var(--bd-1)', background: 'var(--bg-0)', color: 'var(--fg-3)', fontSize: 10.5, textTransform: 'uppercase' }}>
+              <tr style={{ borderBottom: '1px solid var(--bd-1)', background: 'var(--bg-0)', color: 'var(--fg-3)', fontSize: 12, textTransform: 'uppercase' }}>
                 <th style={thStyle}>Produto</th>
                 <th style={{ ...thStyle, textAlign: 'right' }}>Qtd</th>
                 <th style={thStyle}>UN</th>
@@ -298,7 +298,7 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
           </table>
         </div>
 
-        {erro && <div style={{ background: 'var(--danger-soft)', color: 'var(--danger)', padding: '8px 10px', borderRadius: 7, fontSize: 12 }}>{erro}</div>}
+        {erro && <div style={{ background: 'var(--danger-soft)', color: 'var(--danger)', padding: '8px 10px', borderRadius: 7, fontSize: 14 }}>{erro}</div>}
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
           <Button onClick={() => { setPreview(null); setErro(null); }}>← Voltar</Button>
           <div style={{ display: 'flex', gap: 8 }}>
@@ -320,14 +320,14 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
 function Bloco({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
     <div style={{ border: '1px solid var(--bd-1)', borderRadius: 8, padding: 12 }}>
-      <div style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>{titulo}</div>
+      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>{titulo}</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>{children}</div>
     </div>
   );
 }
 function Linha({ rotulo, valor, forte }: { rotulo: string; valor: string; forte?: boolean }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12.5 }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 14 }}>
       <span style={{ color: 'var(--fg-3)' }}>{rotulo}</span>
       <span style={{ color: 'var(--fg-0)', fontWeight: forte ? 700 : 400, textAlign: 'right' }}>{valor}</span>
     </div>
@@ -382,7 +382,7 @@ function DetalheDocumento({ documentoId, empresaId, onClose, onMudou }: { docume
       width={840}
     >
       {!d ? (
-        <div style={{ color: 'var(--fg-3)', fontSize: 12.5 }}>Carregando…</div>
+        <div style={{ color: 'var(--fg-3)', fontSize: 14 }}>Carregando…</div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {lancado && (
@@ -412,7 +412,7 @@ function DetalheDocumento({ documentoId, empresaId, onClose, onMudou }: { docume
                   <tr key={it.id} style={{ borderBottom: '1px solid var(--bd-1)' }}>
                     <td style={tdStyle}>
                       <div style={{ color: 'var(--fg-0)' }}>{it.descricaoNota}</div>
-                      <div style={{ fontSize: 10.5, color: 'var(--fg-3)' }}>{Number(it.quantidade)} {it.unidade ?? ''}</div>
+                      <div style={{ fontSize: 12, color: 'var(--fg-3)' }}>{Number(it.quantidade)} {it.unidade ?? ''}</div>
                     </td>
                     <td style={tdStyle} className="tabular">{Number(it.quantidade)}</td>
                     <td style={tdStyle} className="tabular">{brl(it.valorUnitario)}</td>
@@ -429,7 +429,7 @@ function DetalheDocumento({ documentoId, empresaId, onClose, onMudou }: { docume
                               else if (v) vincular.mutate({ itemId: it.id, produtoId: v });
                               else vincular.mutate({ itemId: it.id, statusVinculo: 'pendente' });
                             }}
-                            style={{ width: '100%', padding: '6px 8px', borderRadius: 6, border: '1px solid var(--bd-1)', background: 'var(--bg-0)', color: 'var(--fg-0)', fontSize: 12.5 }}
+                            style={{ width: '100%', padding: '6px 8px', borderRadius: 6, border: '1px solid var(--bd-1)', background: 'var(--bg-0)', color: 'var(--fg-0)', fontSize: 14 }}
                           >
                             <option value="">Selecione um produto…</option>
                             <option value="__ignorar__">⊘ Ignorar (não controlar estoque)</option>
@@ -437,7 +437,7 @@ function DetalheDocumento({ documentoId, empresaId, onClose, onMudou }: { docume
                           </select>
                           <button
                             onClick={() => setCriarPara(it)}
-                            style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 5, background: 'transparent', border: 'none', color: 'var(--accent)', fontSize: 11.5, fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                            style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 5, background: 'transparent', border: 'none', color: 'var(--accent)', fontSize: 13, fontWeight: 600, cursor: 'pointer', padding: 0 }}
                           >
                             <Icons.plus size={12} /> Criar produto
                           </button>
@@ -456,11 +456,11 @@ function DetalheDocumento({ documentoId, empresaId, onClose, onMudou }: { docume
           </div>
 
           {!lancado && pendentes > 0 && (
-            <div style={{ fontSize: 12, color: 'var(--warning)' }}>
+            <div style={{ fontSize: 14, color: 'var(--warning)' }}>
               {pendentes} item(ns) ainda precisam ser vinculados a um produto ou ignorados antes de aprovar.
             </div>
           )}
-          {erro && <div style={{ background: 'var(--danger-soft)', color: 'var(--danger)', padding: '8px 10px', borderRadius: 7, fontSize: 12 }}>{erro}</div>}
+          {erro && <div style={{ background: 'var(--danger-soft)', color: 'var(--danger)', padding: '8px 10px', borderRadius: 7, fontSize: 14 }}>{erro}</div>}
 
           {!lancado && (
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
@@ -552,7 +552,7 @@ function CriarProdutoNF({ item, empresaId, onClose, onCriado }: { item: ItemDoc;
                 key={t.slug}
                 onClick={() => setTipoEstoque(t.slug)}
                 style={{
-                  padding: '7px 12px', borderRadius: 8, fontSize: 12.5, cursor: 'pointer',
+                  padding: '7px 12px', borderRadius: 8, fontSize: 14, cursor: 'pointer',
                   border: `1px solid ${tipoEstoque === t.slug ? 'var(--accent)' : 'var(--bd-1)'}`,
                   background: tipoEstoque === t.slug ? 'var(--accent-soft)' : 'var(--bg-0)',
                   color: tipoEstoque === t.slug ? 'var(--accent)' : 'var(--fg-1)', fontWeight: tipoEstoque === t.slug ? 600 : 400,
@@ -564,7 +564,7 @@ function CriarProdutoNF({ item, empresaId, onClose, onCriado }: { item: ItemDoc;
             {!criandoTipo && (
               <button
                 onClick={() => { setCriandoTipo(true); setErro(null); }}
-                style={{ padding: '7px 12px', borderRadius: 8, fontSize: 12.5, cursor: 'pointer', border: '1px dashed var(--accent)', background: 'transparent', color: 'var(--accent)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                style={{ padding: '7px 12px', borderRadius: 8, fontSize: 14, cursor: 'pointer', border: '1px dashed var(--accent)', background: 'transparent', color: 'var(--accent)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}
               >
                 <Icons.plus size={12} /> Novo tipo
               </button>
@@ -577,7 +577,7 @@ function CriarProdutoNF({ item, empresaId, onClose, onCriado }: { item: ItemDoc;
               <Button size="sm" onClick={() => { setCriandoTipo(false); setNovoTipoNome(''); }}>Cancelar</Button>
             </div>
           )}
-          {tipos.length === 0 && !criandoTipo && <div style={{ fontSize: 11.5, color: 'var(--fg-3)', marginTop: 4 }}>Nenhum tipo ainda — clique em “+ Novo tipo”.</div>}
+          {tipos.length === 0 && !criandoTipo && <div style={{ fontSize: 13, color: 'var(--fg-3)', marginTop: 4 }}>Nenhum tipo ainda — clique em “+ Novo tipo”.</div>}
         </Campo>
 
         <div style={{ display: 'flex', gap: 10 }}>
@@ -590,8 +590,8 @@ function CriarProdutoNF({ item, empresaId, onClose, onCriado }: { item: ItemDoc;
         </div>
         <Campo label="Marca (opcional)"><Input value={marca} onChange={(e) => setMarca(e.target.value)} placeholder="—" style={{ width: '100%' }} /></Campo>
 
-        {item.gtin && <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>Código de barras da nota: <span className="mono">{item.gtin}</span> (será gravado no produto)</div>}
-        {erro && <div style={{ background: 'var(--danger-soft)', color: 'var(--danger)', padding: '8px 10px', borderRadius: 7, fontSize: 12 }}>{erro}</div>}
+        {item.gtin && <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>Código de barras da nota: <span className="mono">{item.gtin}</span> (será gravado no produto)</div>}
+        {erro && <div style={{ background: 'var(--danger-soft)', color: 'var(--danger)', padding: '8px 10px', borderRadius: 7, fontSize: 14 }}>{erro}</div>}
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <Button onClick={onClose}>Cancelar</Button>
@@ -607,7 +607,7 @@ function CriarProdutoNF({ item, empresaId, onClose, onCriado }: { item: ItemDoc;
 function Campo({ label, children, style }: { label: string; children: React.ReactNode; style?: React.CSSProperties }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 5, ...style }}>
-      <label style={{ fontSize: 11, color: 'var(--fg-3)', fontWeight: 600 }}>{label}</label>
+      <label style={{ fontSize: 13, color: 'var(--fg-3)', fontWeight: 600 }}>{label}</label>
       {children}
     </div>
   );

@@ -76,7 +76,7 @@ export function Pipeline() {
         actions={podeAcao('crm', 'criar') ? <Button icon={<Icons.plus size={13} />} variant="primary" onClick={() => setNovo(true)}>Nova oportunidade</Button> : undefined}
       />
 
-      {isLoading && <div style={{ padding: 48, textAlign: 'center', color: 'var(--fg-3)', fontSize: 12 }}>Carregando…</div>}
+      {isLoading && <div style={{ padding: 48, textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>Carregando…</div>}
 
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(${ETAPAS.length}, minmax(180px, 1fr))`, gap: 10, overflowX: 'auto', paddingBottom: 8 }}>
         {ETAPAS.map((et) => {
@@ -91,7 +91,7 @@ export function Pipeline() {
             >
               <div style={{ padding: '10px 12px', borderBottom: '1px solid var(--bd-1)', display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span style={{ width: 8, height: 8, borderRadius: 8, background: et.tone }} />
-                <span style={{ fontSize: 12, fontWeight: 600, flex: 1 }}>{et.label}</span>
+                <span style={{ fontSize: 14, fontWeight: 600, flex: 1 }}>{et.label}</span>
                 <Badge tone="neutral">{colOps.length}</Badge>
               </div>
               <div style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
@@ -106,18 +106,18 @@ export function Pipeline() {
                       cursor: 'grab', opacity: arrastando === o.id ? 0.5 : 1,
                     }}
                   >
-                    <div style={{ fontSize: 12.5, fontWeight: 500, marginBottom: 4 }}>{o.titulo}</div>
+                    <div style={{ fontSize: 14, fontWeight: 500, marginBottom: 4 }}>{o.titulo}</div>
                     {(o.cliente?.nome || o.lead?.nome) && (
-                      <div style={{ fontSize: 11, color: 'var(--fg-3)', marginBottom: 4 }}>{o.cliente?.nome ?? o.lead?.nome}</div>
+                      <div style={{ fontSize: 13, color: 'var(--fg-3)', marginBottom: 4 }}>{o.cliente?.nome ?? o.lead?.nome}</div>
                     )}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span className="mono tabular" style={{ fontSize: 12, fontWeight: 600, color: 'var(--fg-0)' }}>{formatarMoeda(Number(o.valorEstimado))}</span>
-                      <span style={{ fontSize: 10.5, color: 'var(--fg-3)' }}>{o.probabilidade}%</span>
+                      <span className="mono tabular" style={{ fontSize: 14, fontWeight: 600, color: 'var(--fg-0)' }}>{formatarMoeda(Number(o.valorEstimado))}</span>
+                      <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>{o.probabilidade}%</span>
                     </div>
                   </div>
                 ))}
                 {colOps.length > 0 && (
-                  <div style={{ fontSize: 10.5, color: 'var(--fg-3)', textAlign: 'right', paddingTop: 4 }}>
+                  <div style={{ fontSize: 12, color: 'var(--fg-3)', textAlign: 'right', paddingTop: 4 }}>
                     {formatarMoeda(totalCol)}
                   </div>
                 )}
@@ -127,7 +127,7 @@ export function Pipeline() {
         })}
       </div>
 
-      <p style={{ fontSize: 11, color: 'var(--fg-3)', marginTop: 10 }}>
+      <p style={{ fontSize: 13, color: 'var(--fg-3)', marginTop: 10 }}>
         💡 Arraste os cards entre as colunas para mover a oportunidade no funil.
       </p>
 
@@ -163,7 +163,7 @@ function OportunidadeForm({ onCancel, onSubmit, submitting }: { onCancel: () => 
       <Field label="Etapa inicial">
         <Select value={etapaLabel(etapa)} options={ETAPAS.map((e) => e.label)} onChange={(lbl) => setEtapa(ETAPAS.find((e) => e.label === lbl)!.id)} style={{ width: '100%' }} />
       </Field>
-      {erro && <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 12 }}>{erro}</div>}
+      {erro && <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 14 }}>{erro}</div>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
         <Button variant="ghost" type="button" onClick={onCancel}>Cancelar</Button>
         <Button variant="primary" type="submit" disabled={submitting}>{submitting ? 'Salvando…' : 'Criar'}</Button>
@@ -175,7 +175,7 @@ function OportunidadeForm({ onCancel, onSubmit, submitting }: { onCancel: () => 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <span style={{ fontSize: 11, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</span>
+      <span style={{ fontSize: 13, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</span>
       {children}
     </label>
   );

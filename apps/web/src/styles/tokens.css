@@ -85,7 +85,7 @@ body {
   background: var(--bg-0);
   color: var(--fg-0);
   font-family: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   font-feature-settings: 'cv11', 'ss01';

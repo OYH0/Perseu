@@ -66,7 +66,7 @@ export function Configuracoes() {
                   borderRadius: 7, border: 'none', cursor: 'pointer', textAlign: 'left',
                   background: ativo ? 'var(--bg-3)' : 'transparent',
                   color: ativo ? 'var(--fg-0)' : 'var(--fg-2)',
-                  fontSize: 13, fontWeight: ativo ? 500 : 400,
+                  fontSize: 15, fontWeight: ativo ? 500 : 400,
                 }}
               >
                 <IconC size={15} style={{ color: ativo ? 'var(--accent)' : 'var(--fg-3)' }} />
@@ -131,7 +131,7 @@ function SecaoPerfil() {
             />
           </Row>
           <Row label="Fuso horário">
-            <span style={{ fontSize: 12.5, color: 'var(--fg-2)' }}>{p?.fusoHorario ?? 'America/Fortaleza'}</span>
+            <span style={{ fontSize: 14, color: 'var(--fg-2)' }}>{p?.fusoHorario ?? 'America/Fortaleza'}</span>
           </Row>
         </div>
       </Card>
@@ -152,11 +152,11 @@ function SecaoNotificacoes() {
         {p?.lembreteVencimento && (
           <Row indent label="Dias de antecedência">
             <Select value={String(p?.diasAntecedenciaAlerta ?? 3)} options={['1', '3', '7', '15']} onChange={(v) => update.mutate({ diasAntecedenciaAlerta: parseInt(v) })} style={{ width: 80 }} />
-            <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>dia(s) antes</span>
+            <span style={{ fontSize: 14, color: 'var(--fg-3)' }}>dia(s) antes</span>
           </Row>
         )}
       </div>
-      <div style={{ padding: '12px 16px', borderTop: '1px solid var(--bd-1)', fontSize: 11.5, color: 'var(--fg-3)' }}>
+      <div style={{ padding: '12px 16px', borderTop: '1px solid var(--bd-1)', fontSize: 13, color: 'var(--fg-3)' }}>
         Notificações granulares por categoria (financeiro, estoque, CRM) e por canal (WhatsApp, push mobile)
         chegam junto com as integrações. O e-mail dispara quando o servidor de e-mail estiver configurado.
       </div>
@@ -207,8 +207,8 @@ function Ativar2FA() {
   if (backupCodes) {
     return (
       <div style={{ padding: 16 }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--success)', marginBottom: 8 }}>✓ 2FA ativado. Guarde seus backup codes — não serão exibidos de novo:</div>
-        <div className="mono" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, background: 'var(--bg-0)', border: '1px solid var(--bd-1)', borderRadius: 8, padding: 14, fontSize: 13 }}>
+        <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--success)', marginBottom: 8 }}>✓ 2FA ativado. Guarde seus backup codes — não serão exibidos de novo:</div>
+        <div className="mono" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, background: 'var(--bg-0)', border: '1px solid var(--bd-1)', borderRadius: 8, padding: 14, fontSize: 15 }}>
           {backupCodes.map((c) => <span key={c}>{c}</span>)}
         </div>
       </div>
@@ -218,19 +218,19 @@ function Ativar2FA() {
     <div style={{ padding: 16 }}>
       {!qr ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span style={{ flex: 1, fontSize: 12.5, color: 'var(--fg-2)' }}>Use um app autenticador (Google Authenticator, Authy, 1Password) para gerar códigos.</span>
+          <span style={{ flex: 1, fontSize: 14, color: 'var(--fg-2)' }}>Use um app autenticador (Google Authenticator, Authy, 1Password) para gerar códigos.</span>
           <Button variant="primary" onClick={iniciar} disabled={busy}>{busy ? 'Gerando…' : 'Configurar 2FA'}</Button>
         </div>
       ) : (
         <div style={{ display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap' }}>
           <img src={qr} alt="QR Code 2FA" style={{ width: 150, height: 150, borderRadius: 8, background: '#fff', padding: 6 }} />
           <div style={{ flex: 1, minWidth: 180 }}>
-            <div style={{ fontSize: 12, color: 'var(--fg-3)', marginBottom: 8 }}>Escaneie e digite o código de 6 dígitos:</div>
+            <div style={{ fontSize: 14, color: 'var(--fg-3)', marginBottom: 8 }}>Escaneie e digite o código de 6 dígitos:</div>
             <div style={{ display: 'flex', gap: 8 }}>
               <Input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} maxLength={6} placeholder="000000" style={{ width: 120, textAlign: 'center' }} />
               <Button variant="primary" onClick={ativar} disabled={busy || code.length !== 6}>{busy ? 'Ativando…' : 'Ativar'}</Button>
             </div>
-            {erro && <div style={{ color: 'var(--danger)', fontSize: 12, marginTop: 8 }}>{erro}</div>}
+            {erro && <div style={{ color: 'var(--danger)', fontSize: 14, marginTop: 8 }}>{erro}</div>}
           </div>
         </div>
       )}
@@ -249,14 +249,14 @@ function SessoesPanel() {
   const itens = q.data ?? [];
   return (
     <div style={{ padding: itens.length ? 0 : 16 }}>
-      {q.isLoading && <div style={{ padding: 16, fontSize: 12.5, color: 'var(--fg-3)' }}>Carregando…</div>}
-      {!q.isLoading && itens.length === 0 && <div style={{ fontSize: 12.5, color: 'var(--fg-3)' }}>Nenhuma sessão ativa.</div>}
+      {q.isLoading && <div style={{ padding: 16, fontSize: 14, color: 'var(--fg-3)' }}>Carregando…</div>}
+      {!q.isLoading && itens.length === 0 && <div style={{ fontSize: 14, color: 'var(--fg-3)' }}>Nenhuma sessão ativa.</div>}
       {itens.map((s, i) => (
         <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderBottom: i < itens.length - 1 ? '1px solid var(--bd-1)' : 'none' }}>
           <Icons.shield size={15} style={{ color: 'var(--fg-3)' }} />
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 12.5, color: 'var(--fg-1)' }}>{s.dispositivo || 'Dispositivo desconhecido'}</div>
-            <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>{s.ip ?? 'IP —'} · desde {new Date(s.createdAt).toLocaleString('pt-BR')}</div>
+            <div style={{ fontSize: 14, color: 'var(--fg-1)' }}>{s.dispositivo || 'Dispositivo desconhecido'}</div>
+            <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{s.ip ?? 'IP —'} · desde {new Date(s.createdAt).toLocaleString('pt-BR')}</div>
           </div>
           <Button size="sm" variant="danger" onClick={() => encerrar.mutate(s.id)} disabled={encerrar.isPending}>Encerrar</Button>
         </div>
@@ -279,13 +279,13 @@ function SecaoEmpresas() {
             <div style={{ width: 30, height: 30, borderRadius: 7, background: 'var(--accent-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Icons.building size={15} color="var(--accent)" />
             </div>
-            <div style={{ flex: 1, fontSize: 13, color: 'var(--fg-0)' }}>{e.nome}</div>
+            <div style={{ flex: 1, fontSize: 15, color: 'var(--fg-0)' }}>{e.nome}</div>
             <Badge tone={e.papel === 'master' ? 'warning' : e.papel === 'admin' ? 'info' : 'neutral'}>{e.papel}</Badge>
           </div>
         ))}
       </div>
       <div style={{ padding: '12px 16px', borderTop: '1px solid var(--bd-1)', display: 'flex', alignItems: 'center', gap: 10 }}>
-        <span style={{ flex: 1, fontSize: 11.5, color: 'var(--fg-3)' }}>
+        <span style={{ flex: 1, fontSize: 13, color: 'var(--fg-3)' }}>
           {ehMaster ? 'Edição de empresas, unidades, dados fiscais e branding ficam na Administração do Grupo.' : 'Só o Master do grupo edita dados das empresas.'}
         </span>
         {ehMaster && <Button size="sm" onClick={() => navigate('/master')}>Administração do Grupo</Button>}
@@ -395,16 +395,16 @@ function SecaoUsuarios() {
             )}
           </div>
 
-          {!userObj && <div style={{ fontSize: 12.5, color: 'var(--fg-3)' }}>Selecione um usuário para editar as permissões.</div>}
-          {ehMasterVinculo && <div style={{ fontSize: 12.5, color: 'var(--warning)' }}>Este vínculo é <b>Master</b> — acesso total ao grupo, sem restrição de módulo.</div>}
+          {!userObj && <div style={{ fontSize: 14, color: 'var(--fg-3)' }}>Selecione um usuário para editar as permissões.</div>}
+          {ehMasterVinculo && <div style={{ fontSize: 14, color: 'var(--warning)' }}>Este vínculo é <b>Master</b> — acesso total ao grupo, sem restrição de módulo.</div>}
 
           {userObj && vinculo && !ehMasterVinculo && (
             <div style={{ border: '1px solid var(--bd-1)', borderRadius: 8, overflow: 'hidden' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
                 <thead>
                   <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
-                    <th style={{ textAlign: 'left', padding: '9px 12px', fontSize: 11, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Módulo</th>
-                    {ACOES_RBAC.map((a) => <th key={a} style={{ padding: '9px 8px', fontSize: 11, color: 'var(--fg-3)', textTransform: 'capitalize', width: 80 }}>{a === 'visualizar' ? 'Ver' : a}</th>)}
+                    <th style={{ textAlign: 'left', padding: '9px 12px', fontSize: 13, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Módulo</th>
+                    {ACOES_RBAC.map((a) => <th key={a} style={{ padding: '9px 8px', fontSize: 13, color: 'var(--fg-3)', textTransform: 'capitalize', width: 80 }}>{a === 'visualizar' ? 'Ver' : a}</th>)}
                   </tr>
                 </thead>
                 <tbody>
@@ -438,7 +438,7 @@ function SecaoUsuarios() {
               <Button variant="primary" onClick={() => salvar.mutate()} disabled={salvar.isPending}>{salvar.isPending ? 'Salvando…' : 'Salvar permissões'}</Button>
               <Button variant="ghost" onClick={confirmarRemocao} disabled={remover.isPending} style={{ color: 'var(--danger)' }}>{remover.isPending ? 'Removendo…' : 'Remover acesso'}</Button>
               {feedback && <FeedbackPill {...feedback} />}
-              <span style={{ fontSize: 11, color: 'var(--fg-3)', marginLeft: 'auto' }}>Marcar criar/editar/excluir inclui “ver” automaticamente.</span>
+              <span style={{ fontSize: 13, color: 'var(--fg-3)', marginLeft: 'auto' }}>Marcar criar/editar/excluir inclui “ver” automaticamente.</span>
             </div>
           )}
         </div>
@@ -447,7 +447,7 @@ function SecaoUsuarios() {
       <Card padding={0}>
         <CardHeader title="Equipe, papéis e convites" subtitle="Criar usuários, papel por empresa e operadores de PDV" />
         <div style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span style={{ flex: 1, fontSize: 12, color: 'var(--fg-3)' }}>Convites, papéis (master/admin/staff) e operadores de PDV ficam na Administração do Grupo.</span>
+          <span style={{ flex: 1, fontSize: 14, color: 'var(--fg-3)' }}>Convites, papéis (master/admin/staff) e operadores de PDV ficam na Administração do Grupo.</span>
           <Button onClick={() => navigate('/master')}>Administração do Grupo</Button>
         </div>
       </Card>
@@ -469,10 +469,10 @@ function SecaoIntegracoes() {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
         {grupos.map((g) => (
           <Card key={g.titulo}>
-            <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 8 }}>{g.titulo}</div>
+            <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>{g.titulo}</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {g.itens.map((i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, color: 'var(--fg-2)' }}>
+                <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 14, color: 'var(--fg-2)' }}>
                   <span>{i}</span><Badge tone="neutral">em breve</Badge>
                 </div>
               ))}
@@ -512,7 +512,7 @@ function EmBreve({ titulo, descricao }: { titulo: string; descricao: string }) {
         <div style={{ width: 30, height: 30, borderRadius: 7, background: 'var(--bg-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
           <Icons.settings size={15} style={{ color: 'var(--fg-3)' }} />
         </div>
-        <p style={{ fontSize: 12.5, color: 'var(--fg-2)', lineHeight: 1.6, margin: 0 }}>{descricao}</p>
+        <p style={{ fontSize: 14, color: 'var(--fg-2)', lineHeight: 1.6, margin: 0 }}>{descricao}</p>
       </div>
     </Card>
   );
@@ -522,8 +522,8 @@ function EmBreve({ titulo, descricao }: { titulo: string; descricao: string }) {
 function CardHeader({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--bd-1)' }}>
-      <div style={{ fontSize: 13, fontWeight: 600 }}>{title}</div>
-      <div style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>{subtitle}</div>
+      <div style={{ fontSize: 15, fontWeight: 600 }}>{title}</div>
+      <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{subtitle}</div>
     </div>
   );
 }
@@ -531,7 +531,7 @@ function CardHeader({ title, subtitle }: { title: string; subtitle: string }) {
 function Row({ label, children, indent }: { label: string; children: ReactNode; indent?: boolean }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, paddingLeft: indent ? 18 : 0 }}>
-      <span style={{ flex: 1, fontSize: 12.5, color: 'var(--fg-1)' }}>{label}</span>
+      <span style={{ flex: 1, fontSize: 14, color: 'var(--fg-1)' }}>{label}</span>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>{children}</div>
     </div>
   );
@@ -541,8 +541,8 @@ function ToggleRow({ label, hint, value, onChange, disabled }: { label: string; 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
       <div style={{ flex: 1 }}>
-        <div style={{ fontSize: 12.5, color: 'var(--fg-1)', fontWeight: 500 }}>{label}</div>
-        {hint && <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>{hint}</div>}
+        <div style={{ fontSize: 14, color: 'var(--fg-1)', fontWeight: 500 }}>{label}</div>
+        {hint && <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{hint}</div>}
       </div>
       <button
         role="switch" aria-checked={value} disabled={disabled} onClick={() => onChange(!value)}
@@ -617,7 +617,7 @@ function AlterarSenhaForm() {
       <div />
       <Field label="Nova senha"><Input type="password" value={nova} onChange={(e) => setNova(e.target.value)} style={{ width: '100%' }} /></Field>
       <Field label="Confirmar nova senha"><Input type="password" value={conf} onChange={(e) => setConf(e.target.value)} style={{ width: '100%' }} /></Field>
-      <div style={{ gridColumn: '1 / span 2', fontSize: 11, color: 'var(--fg-3)' }}>Mínimo 8 caracteres · 1 maiúscula · 1 número · 1 caractere especial (!@#$%…)</div>
+      <div style={{ gridColumn: '1 / span 2', fontSize: 13, color: 'var(--fg-3)' }}>Mínimo 8 caracteres · 1 maiúscula · 1 número · 1 caractere especial (!@#$%…)</div>
       <div style={{ gridColumn: '1 / span 2', display: 'flex', alignItems: 'center', gap: 10 }}>
         <Button variant="primary" onClick={submit} disabled={salvando || !atual || !nova || !conf}>{salvando ? 'Salvando…' : 'Alterar senha'}</Button>
         {feedback && <FeedbackPill {...feedback} />}
@@ -628,7 +628,7 @@ function AlterarSenhaForm() {
 
 function FeedbackPill({ tipo, msg }: { tipo: 'sucesso' | 'erro'; msg: string }) {
   return (
-    <span style={{ fontSize: 12, color: tipo === 'sucesso' ? 'var(--success)' : 'var(--danger)', padding: '4px 10px', background: tipo === 'sucesso' ? 'var(--success-soft)' : 'var(--danger-soft)', borderRadius: 6 }}>
+    <span style={{ fontSize: 14, color: tipo === 'sucesso' ? 'var(--success)' : 'var(--danger)', padding: '4px 10px', background: tipo === 'sucesso' ? 'var(--success-soft)' : 'var(--danger-soft)', borderRadius: 6 }}>
       {msg}
     </span>
   );
@@ -637,7 +637,7 @@ function FeedbackPill({ tipo, msg }: { tipo: 'sucesso' | 'erro'; msg: string }) 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <span style={{ fontSize: 10.5, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>{label}</span>
+      <span style={{ fontSize: 12, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>{label}</span>
       {children}
     </label>
   );

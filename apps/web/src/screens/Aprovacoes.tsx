@@ -21,7 +21,7 @@ export function Aprovacoes() {
       {empresaId ? (
         <FilaAprovacao empresaId={empresaId} />
       ) : (
-        <div style={{ padding: 32, color: 'var(--fg-3)', fontSize: 12 }}>Selecione uma empresa.</div>
+        <div style={{ padding: 32, color: 'var(--fg-3)', fontSize: 14 }}>Selecione uma empresa.</div>
       )}
     </div>
   );

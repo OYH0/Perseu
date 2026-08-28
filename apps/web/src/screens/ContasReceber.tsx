@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Card, Input, PageHeader, Select, tdStyle, thStyle } from '../ui/primitives';
+import { Badge, Button, Card, Input, PageHeader, Select, tdStyle, thStyle, KPI } from '../ui/primitives';
 import { Modal } from '../ui/Modal';
 import { Icons } from '../ui/icons';
 import { formatarMoeda } from '@churrascaria/shared';
@@ -114,21 +114,23 @@ export function ContasReceber({ embutido }: { embutido?: boolean } = {}) {
       <PageHeader compacto={embutido} icon={<Icons.dollar size={19} />} title="Contas a Receber" subtitle="Cobranças, previsão e inadimplência" accent="var(--success)" />
       {feedback && <Feedback texto={feedback} onClose={() => setFeedback(null)} />}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 10, marginBottom: 12 }}>
+      {/* Mesmos cards do restante do Financeiro (primitivo KPI), aqui na variante
+          clicável: cada um filtra a lista. Antes era markup próprio — valor 16px,
+          rótulo 11px —, o que fazia esta tela parecer de outro produto ao lado de
+          Despesas/Receitas, que já usavam o KPI. */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10, marginBottom: 12 }}>
         {cards.map((c) => {
           const cs = buckets[c.id];
-          const ativo = bucket === c.id;
           return (
-            <button key={c.id} onClick={() => setBucket(c.id)} style={{ textAlign: 'left', cursor: 'pointer', padding: 0, background: 'none', border: 'none' }}>
-              <Card padding={0} style={{ borderColor: ativo ? `var(--${c.tone})` : 'var(--bd-1)', background: ativo ? `var(--${c.tone}-soft)` : undefined }}>
-                <div style={{ padding: '11px 13px' }}>
-                  <div style={{ fontSize: 11, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'flex', justifyContent: 'space-between' }}>
-                    <span>{c.label}</span><span style={{ color: `var(--${c.tone})`, fontWeight: 700 }}>{cs.length}</span>
-                  </div>
-                  <div className="mono tabular" style={{ fontSize: 16, fontWeight: 600, marginTop: 4, color: `var(--${c.tone})` }}>{formatarMoeda(soma(cs))}</div>
-                </div>
-              </Card>
-            </button>
+            <KPI
+              key={c.id}
+              label={c.label}
+              value={formatarMoeda(soma(cs))}
+              tone={c.tone}
+              contagem={cs.length}
+              ativo={bucket === c.id}
+              onClick={() => setBucket(c.id)}
+            />
           );
         })}
       </div>
@@ -145,7 +147,7 @@ export function ContasReceber({ embutido }: { embutido?: boolean } = {}) {
         {listQuery.data && visiveis.length === 0 && <Empty texto="Nenhuma conta neste filtro." />}
 
         {visiveis.length > 0 && (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead>
               <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                 <th style={thStyle}>Cliente</th>
@@ -186,7 +188,7 @@ export function ContasReceber({ embutido }: { embutido?: boolean } = {}) {
             </tbody>
           </table>
         )}
-        <div style={{ padding: '9px 16px', borderTop: '1px solid var(--bd-1)', fontSize: 11.5, color: 'var(--fg-3)' }}>
+        <div style={{ padding: '9px 16px', borderTop: '1px solid var(--bd-1)', fontSize: 13, color: 'var(--fg-3)' }}>
           {visiveis.length} conta(s) · saldo {formatarMoeda(soma(visiveis))}
           {(listQuery.data?.total ?? 0) >= 100 && <span style={{ marginLeft: 8, color: 'var(--warning)' }}>· exibindo as 100 mais recentes</span>}
         </div>
@@ -218,7 +220,7 @@ function RenegociarModal({ conta, onClose, onRenegociar, onInadimplencia, submit
   return (
     <Modal open onClose={onClose} title="Renegociar recebimento" subtitle={conta.descricao}>
       <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <span style={{ fontSize: 10.5, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>Nova data prevista</span>
+        <span style={{ fontSize: 12, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>Nova data prevista</span>
         <Input type="date" value={data} onChange={(e) => setData(e.target.value)} style={{ width: '100%' }} />
       </label>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 14 }}>
@@ -233,11 +235,11 @@ function RenegociarModal({ conta, onClose, onRenegociar, onInadimplencia, submit
 }
 
 function Empty({ texto }: { texto: string }) {
-  return <div style={{ padding: '48px 16px', textAlign: 'center', color: 'var(--fg-3)', fontSize: 12 }}>{texto}</div>;
+  return <div style={{ padding: '48px 16px', textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>{texto}</div>;
 }
 function Feedback({ texto, onClose }: { texto: string; onClose: () => void }) {
   return (
-    <div style={{ marginBottom: 12, padding: '10px 14px', background: 'var(--success-soft)', color: 'var(--success)', borderRadius: 6, fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 10 }}>
+    <div style={{ marginBottom: 12, padding: '10px 14px', background: 'var(--success-soft)', color: 'var(--success)', borderRadius: 6, fontSize: 14, display: 'flex', alignItems: 'center', gap: 10 }}>
       <Icons.check size={14} /><span style={{ flex: 1 }}>{texto}</span>
       <Button variant="ghost" size="iconSm" onClick={onClose}><Icons.x size={12} /></Button>
     </div>

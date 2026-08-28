@@ -155,7 +155,7 @@ export function PedidoForm({ empresaId, onCancel, onSubmit, submitting }: Props)
       <div>
         <div
           style={{
-            fontSize: 10.5,
+            fontSize: 12,
             color: 'var(--fg-3)',
             textTransform: 'uppercase',
             letterSpacing: '0.05em',
@@ -213,7 +213,7 @@ export function PedidoForm({ empresaId, onCancel, onSubmit, submitting }: Props)
           borderRadius: 6,
           display: 'flex',
           justifyContent: 'space-between',
-          fontSize: 13,
+          fontSize: 15,
         }}
       >
         <span style={{ color: 'var(--fg-2)' }}>Total</span>
@@ -229,7 +229,7 @@ export function PedidoForm({ empresaId, onCancel, onSubmit, submitting }: Props)
             borderRadius: 6,
             background: 'var(--danger-soft)',
             color: 'var(--danger)',
-            fontSize: 12,
+            fontSize: 14,
           }}
         >
           {erro}
@@ -253,7 +253,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
     <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <span
         style={{
-          fontSize: 10.5,
+          fontSize: 12,
           color: 'var(--fg-3)',
           textTransform: 'uppercase',
           letterSpacing: '0.05em',

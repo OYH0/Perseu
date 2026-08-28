@@ -46,7 +46,7 @@ export function Segmented<T extends string>({ segmentos, valor, onChange, ariaLa
         borderRadius: 'var(--r-md)',
         width: 'fit-content',
         maxWidth: '100%',
-        overflowX: 'auto',
+        flexWrap: 'wrap', // celular: quebra em duas linhas em vez de sumir com o segmento
       }}
       onKeyDown={(e) => {
         if (e.key === 'ArrowRight') { e.preventDefault(); mover(1); }
@@ -74,7 +74,7 @@ export function Segmented<T extends string>({ segmentos, valor, onChange, ariaLa
               background: ativo ? 'var(--bg-0)' : 'transparent',
               boxShadow: ativo ? '0 1px 2px rgb(0 0 0 / 0.18)' : 'none',
               color: ativo ? 'var(--fg-0)' : 'var(--fg-3)',
-              fontSize: 13,
+              fontSize: 14,
               fontWeight: ativo ? 600 : 500,
               fontFamily: 'inherit',
               cursor: 'pointer',
@@ -90,7 +90,7 @@ export function Segmented<T extends string>({ segmentos, valor, onChange, ariaLa
               <span
                 className="mono tabular"
                 style={{
-                  fontSize: 11,
+                  fontSize: 13,
                   fontWeight: 600,
                   color: ativo ? 'var(--fg-2)' : 'var(--fg-4)',
                 }}

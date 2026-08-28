@@ -155,7 +155,7 @@ export function ScannerNota({ open, onClose, onConfirmar }: Props) {
                   border: '1px solid var(--bd-1)',
                 }}
               />
-              <p style={{ fontSize: 11.5, color: 'var(--fg-3)', marginTop: 8 }}>
+              <p style={{ fontSize: 13, color: 'var(--fg-3)', marginTop: 8 }}>
                 {cameraOk
                   ? 'Aponte para o QR Code impresso no cupom/nota.'
                   : 'Iniciando câmera… autorize o acesso quando solicitado.'}
@@ -181,8 +181,8 @@ export function ScannerNota({ open, onClose, onConfirmar }: Props) {
                 }}
               >
                 <Icons.download size={22} />
-                <span style={{ fontSize: 12.5, fontWeight: 500 }}>Selecionar foto do cupom</span>
-                <span style={{ fontSize: 11, color: 'var(--fg-3)' }}>
+                <span style={{ fontSize: 14, fontWeight: 500 }}>Selecionar foto do cupom</span>
+                <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>
                   Tire/escolha uma foto onde o QR Code apareça nítido
                 </span>
                 <input
@@ -206,7 +206,7 @@ export function ScannerNota({ open, onClose, onConfirmar }: Props) {
               }}
               style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
             >
-              <span style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>
+              <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>
                 Cole a chave de acesso (44 dígitos) ou o link do QR Code da nota:
               </span>
               <Input
@@ -232,7 +232,7 @@ export function ScannerNota({ open, onClose, onConfirmar }: Props) {
                 borderRadius: 6,
                 background: 'var(--danger-soft)',
                 color: 'var(--danger)',
-                fontSize: 12,
+                fontSize: 14,
               }}
             >
               {erro}
@@ -244,7 +244,7 @@ export function ScannerNota({ open, onClose, onConfirmar }: Props) {
               marginTop: 14,
               paddingTop: 12,
               borderTop: '1px solid var(--bd-1)',
-              fontSize: 11,
+              fontSize: 13,
               color: 'var(--fg-3)',
               lineHeight: 1.5,
             }}
@@ -267,7 +267,7 @@ export function ScannerNota({ open, onClose, onConfirmar }: Props) {
               borderRadius: 6,
               background: 'var(--success-soft)',
               color: 'var(--success)',
-              fontSize: 12.5,
+              fontSize: 14,
               fontWeight: 500,
               marginBottom: 14,
             }}
@@ -328,7 +328,7 @@ function ModoBtn({
         border: `1px solid ${ativo ? 'var(--accent)' : 'var(--bd-1)'}`,
         background: ativo ? 'var(--accent-soft)' : 'transparent',
         color: ativo ? 'var(--accent)' : 'var(--fg-2)',
-        fontSize: 11.5,
+        fontSize: 13,
         fontWeight: 500,
         cursor: 'pointer',
       }}
@@ -344,7 +344,7 @@ function Campo({ label, valor, mono }: { label: string; valor: string; mono?: bo
     <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
       <span
         style={{
-          fontSize: 10,
+          fontSize: 12,
           color: 'var(--fg-3)',
           textTransform: 'uppercase',
           letterSpacing: '0.05em',
@@ -353,7 +353,7 @@ function Campo({ label, valor, mono }: { label: string; valor: string; mono?: bo
       >
         {label}
       </span>
-      <span className={mono ? 'mono' : undefined} style={{ fontSize: 12.5, color: 'var(--fg-0)', wordBreak: 'break-all' }}>
+      <span className={mono ? 'mono' : undefined} style={{ fontSize: 14, color: 'var(--fg-0)', wordBreak: 'break-all' }}>
         {valor}
       </span>
     </div>

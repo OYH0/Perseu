@@ -40,7 +40,7 @@ export function DashboardPlataforma() {
       </div>
 
       <Card padding={0}>
-        <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--bd-1)', fontSize: 12.5, fontWeight: 600 }}>
+        <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--bd-1)', fontSize: 14, fontWeight: 600 }}>
           Serviços
         </div>
         {SERVICOS.map((sv, i) => {
@@ -53,9 +53,9 @@ export function DashboardPlataforma() {
                 borderBottom: i < SERVICOS.length - 1 ? '1px solid var(--bd-1)' : 'none',
               }}
             >
-              <span style={{ fontSize: 12.5, color: 'var(--fg-1)', flex: 1 }}>{sv.label}</span>
+              <span style={{ fontSize: 14, color: 'var(--fg-1)', flex: 1 }}>{sv.label}</span>
               {q.isLoading
-                ? <span style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>verificando…</span>
+                ? <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>verificando…</span>
                 : <Badge tone={ok ? 'success' : 'danger'} dot>{ok ? 'online' : 'offline'}</Badge>}
             </div>
           );

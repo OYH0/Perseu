@@ -140,7 +140,7 @@ export function ScreenClientes() {
         )}
 
         {clientes.length > 0 && (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead>
               <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                 <th style={thStyle}>Cliente</th>
@@ -158,8 +158,8 @@ export function ScreenClientes() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
                       <Avatar name={c.nome} size={26} />
                       <div>
-                        <div style={{ fontSize: 12.5, fontWeight: 500 }}>{c.nome}</div>
-                        {c.email && <div style={{ fontSize: 11, color: 'var(--fg-3)' }}>{c.email}</div>}
+                        <div style={{ fontSize: 14, fontWeight: 500 }}>{c.nome}</div>
+                        {c.email && <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{c.email}</div>}
                       </div>
                     </div>
                   </td>
@@ -241,8 +241,8 @@ export function ScreenClientes() {
 function EmptyState({ title, hint }: { title: string; hint?: string }) {
   return (
     <div style={{ padding: '48px 16px', textAlign: 'center', color: 'var(--fg-3)' }}>
-      <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--fg-1)', marginBottom: 4 }}>{title}</div>
-      {hint && <div style={{ fontSize: 12 }}>{hint}</div>}
+      <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--fg-1)', marginBottom: 4 }}>{title}</div>
+      {hint && <div style={{ fontSize: 14 }}>{hint}</div>}
     </div>
   );
 }
@@ -256,7 +256,7 @@ function Feedback({ texto, onClose }: { texto: string; onClose: () => void }) {
         background: 'var(--success-soft)',
         color: 'var(--success)',
         borderRadius: 6,
-        fontSize: 12.5,
+        fontSize: 14,
         display: 'flex',
         alignItems: 'center',
         gap: 10,

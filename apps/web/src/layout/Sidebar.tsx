@@ -35,7 +35,7 @@ function SidebarItem({ item, collapsed, onNavigate }: { item: NavItem; collapsed
         borderRadius: 6,
         background: isActive ? 'var(--bg-3)' : 'transparent',
         color: isActive ? 'var(--fg-0)' : 'var(--fg-2)',
-        fontSize: 12.5,
+        fontSize: 14,
         fontWeight: isActive ? 500 : 400,
         textDecoration: 'none',
         justifyContent: collapsed ? 'center' : 'flex-start',
@@ -72,7 +72,7 @@ function SidebarItem({ item, collapsed, onNavigate }: { item: NavItem; collapsed
                 {item.label}
               </span>
               {item.badge && (
-                <Badge tone={item.badge.tone} style={{ height: 17, padding: '0 5px', fontSize: 10, fontWeight: 600 }}>
+                <Badge tone={item.badge.tone} style={{ height: 17, padding: '0 5px', fontSize: 12, fontWeight: 600 }}>
                   {item.badge.text}
                 </Badge>
               )}
@@ -193,10 +193,10 @@ export function Sidebar({ collapsed, onToggle, userName, mobileOpen = false, onN
           )}
           {!collapsed && (
             <div style={{ overflow: 'hidden' }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--fg-0)', lineHeight: 1.1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--fg-0)', lineHeight: 1.1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {empresaAtiva || 'Sistema'}
               </div>
-              <div style={{ fontSize: 10.5, color: 'var(--fg-3)', lineHeight: 1.2 }}>{grupoNome || '—'}</div>
+              <div style={{ fontSize: 12, color: 'var(--fg-3)', lineHeight: 1.2 }}>{grupoNome || '—'}</div>
             </div>
           )}
         </div>
@@ -236,7 +236,7 @@ export function Sidebar({ collapsed, onToggle, userName, mobileOpen = false, onN
               padding: '0 9px',
               height: 28,
               color: 'var(--fg-3)',
-              fontSize: 12,
+              fontSize: 14,
               cursor: 'pointer',
             }}
           >
@@ -246,7 +246,7 @@ export function Sidebar({ collapsed, onToggle, userName, mobileOpen = false, onN
               <kbd
                 style={{
                   fontFamily: "'Geist Mono', monospace",
-                  fontSize: 10,
+                  fontSize: 12,
                   padding: '1px 4px',
                   background: 'var(--bg-2)',
                   border: '1px solid var(--bd-1)',
@@ -279,7 +279,7 @@ export function Sidebar({ collapsed, onToggle, userName, mobileOpen = false, onN
                     background: 'transparent',
                     border: 'none',
                     color: 'var(--fg-3)',
-                    fontSize: 10.5,
+                    fontSize: 12,
                     fontWeight: 600,
                     textTransform: 'uppercase',
                     letterSpacing: '0.06em',
@@ -333,7 +333,7 @@ export function Sidebar({ collapsed, onToggle, userName, mobileOpen = false, onN
                               background: 'transparent',
                               border: 'none',
                               color: 'var(--fg-3)',
-                              fontSize: 10,
+                              fontSize: 12,
                               fontWeight: 500,
                               letterSpacing: '0.03em',
                             }}
@@ -389,7 +389,7 @@ export function Sidebar({ collapsed, onToggle, userName, mobileOpen = false, onN
               <div style={{ flex: 1, overflow: 'hidden' }}>
                 <div
                   style={{
-                    fontSize: 12,
+                    fontSize: 14,
                     fontWeight: 500,
                     color: 'var(--fg-0)',
                     lineHeight: 1.2,
@@ -401,7 +401,7 @@ export function Sidebar({ collapsed, onToggle, userName, mobileOpen = false, onN
                   {userName}
                 </div>
                 <div style={{ marginTop: 1 }}>
-                  <Badge tone={PAPEL_TONE[papelAtivo]} style={{ height: 14, padding: '0 4px', fontSize: 9, fontWeight: 600 }}>
+                  <Badge tone={PAPEL_TONE[papelAtivo]} style={{ height: 14, padding: '0 4px', fontSize: 12, fontWeight: 600 }}>
                     {PAPEL_LABEL[papelAtivo]}
                   </Badge>
                 </div>

@@ -103,3 +103,13 @@
 @media (hover: none) and (pointer: coarse) {
   button, [role='button'], a { touch-action: manipulation; }
 }
+
+/* Topbar em telas pequenas: o nome da empresa encolhe primeiro, para os controles
+   da direita (tema, notificações, sair) nunca serem empurrados para fora. */
+.nome-empresa { max-width: 200px; }
+@media (max-width: 900px) {
+  .nome-empresa { max-width: 120px; }
+}
+@media (max-width: 520px) {
+  .nome-empresa { max-width: 74px; }
+}

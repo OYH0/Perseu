@@ -115,7 +115,7 @@ export function Badge({ tone = 'neutral', dot, children, style }: BadgeProps) {
         borderRadius: 4,
         background: c.bg,
         color: c.fg,
-        fontSize: 11,
+        fontSize: 13,
         fontWeight: 500,
         whiteSpace: 'nowrap',
         ...style,
@@ -171,16 +171,29 @@ interface KPIProps {
   icon?: ReactNode;
   tone?: Tone;
   trend?: { dir: 'up' | 'down'; value: string };
+  /** Contagem à direita do rótulo (ex.: "2" contas vencidas). */
+  contagem?: number;
+  /** Torna o card um filtro clicável — mesma anatomia, comportamento diferente. */
+  onClick?: () => void;
+  /** Filtro selecionado (só faz sentido com onClick). */
+  ativo?: boolean;
 }
 
-export function KPI({ label, value, sub, icon, tone = 'neutral', trend }: KPIProps) {
+export function KPI({ label, value, sub, icon, tone = 'neutral', trend, contagem, onClick, ativo }: KPIProps) {
   const c = TONE_COLORS[tone];
-  return (
-    <Card padding={14}>
+  const corpo = (
+    <Card
+      padding={14}
+      style={
+        onClick
+          ? { borderColor: ativo ? c.fg : 'var(--bd-1)', background: ativo ? c.bg : undefined, height: '100%' }
+          : undefined
+      }
+    >
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 8 }}>
         <span
           style={{
-            fontSize: 10.5,
+            fontSize: 12,
             color: 'var(--fg-3)',
             textTransform: 'uppercase',
             letterSpacing: '0.05em',
@@ -189,6 +202,9 @@ export function KPI({ label, value, sub, icon, tone = 'neutral', trend }: KPIPro
         >
           {label}
         </span>
+        {contagem !== undefined && !icon && (
+          <span className="mono tabular" style={{ fontSize: 14, fontWeight: 700, color: c.fg }}>{contagem}</span>
+        )}
         {icon && (
           <span
             style={{
@@ -219,7 +235,7 @@ export function KPI({ label, value, sub, icon, tone = 'neutral', trend }: KPIPro
         {value}
       </div>
       {(sub || trend) && (
-        <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5 }}>
+        <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
           {trend && (
             <span style={{ color: trend.dir === 'up' ? 'var(--success)' : 'var(--danger)', fontWeight: 500 }}>
               {trend.dir === 'up' ? '↑' : '↓'} {trend.value}
@@ -229,6 +245,18 @@ export function KPI({ label, value, sub, icon, tone = 'neutral', trend }: KPIPro
         </div>
       )}
     </Card>
+  );
+
+  if (!onClick) return corpo;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={ativo}
+      style={{ display: 'block', width: '100%', textAlign: 'left', padding: 0, background: 'none', border: 'none', cursor: 'pointer', font: 'inherit' }}
+    >
+      {corpo}
+    </button>
   );
 }
 
@@ -251,7 +279,7 @@ export function Input({ icon, style, ...rest }: InputProps) {
         border: '1px solid var(--bd-1)',
         borderRadius: 6,
         color: 'var(--fg-1)',
-        fontSize: 12.5,
+        fontSize: 14,
         transition: 'border-color 0.12s, background 0.12s',
         ...style,
       }}
@@ -292,7 +320,7 @@ export function Select({ value, options, onChange, style }: SelectProps) {
         border: '1px solid var(--bd-1)',
         borderRadius: 6,
         color: 'var(--fg-0)',
-        fontSize: 12.5,
+        fontSize: 14,
         appearance: 'none',
         backgroundImage:
           "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'><path d='m6 9 6 6 6-6'/></svg>\")",
@@ -372,7 +400,7 @@ export function Avatar({ name, size = 28, role }: AvatarProps) {
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
-            fontSize: 8,
+            fontSize: 12,
             border: '1.5px solid var(--bg-0)',
           }}
         >
@@ -388,7 +416,7 @@ export function Avatar({ name, size = 28, role }: AvatarProps) {
 export const thStyle: CSSProperties = {
   padding: '9px 14px',
   textAlign: 'left',
-  fontSize: 10.5,
+  fontSize: 12,
   fontWeight: 600,
   color: 'var(--fg-3)',
   textTransform: 'uppercase',
@@ -397,7 +425,7 @@ export const thStyle: CSSProperties = {
 
 export const tdStyle: CSSProperties = {
   padding: '10px 14px',
-  fontSize: 12.5,
+  fontSize: 14,
   color: 'var(--fg-1)',
 };
 
@@ -419,7 +447,7 @@ export function PageHeader({ icon, title, subtitle, accent, actions, compacto }:
   // ações — esconder o cabeçalho inteiro levaria embora "Novo item"/"Exportar".
   if (compacto) {
     return actions ? (
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 14 }}>{actions}</div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>{actions}</div>
     ) : null;
   }
   return (
@@ -430,6 +458,8 @@ export function PageHeader({ icon, title, subtitle, accent, actions, compacto }:
         justifyContent: 'space-between',
         marginBottom: 18,
         gap: 12,
+        flexWrap: 'wrap', // no celular o título e as ações quebram em duas linhas
+
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -462,11 +492,11 @@ export function PageHeader({ icon, title, subtitle, accent, actions, compacto }:
             {title}
           </h1>
           {subtitle && (
-            <div style={{ fontSize: 12, color: 'var(--fg-3)', marginTop: 2 }}>{subtitle}</div>
+            <div style={{ fontSize: 14, color: 'var(--fg-3)', marginTop: 2 }}>{subtitle}</div>
           )}
         </div>
       </div>
-      {actions && <div style={{ display: 'flex', gap: 8 }}>{actions}</div>}
+      {actions && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{actions}</div>}
     </div>
   );
 }

@@ -222,7 +222,7 @@ export function Receitas({ embutido }: { embutido?: boolean } = {}) {
         {listQuery.data && receitas.length === 0 && <Empty texto="Nenhuma receita encontrada." />}
 
         {receitas.length > 0 && (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead>
               <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                 <th style={thStyle}>Data</th>
@@ -248,7 +248,7 @@ export function Receitas({ embutido }: { embutido?: boolean } = {}) {
                     <td style={tdStyle}>
                       <Badge tone={categoriaToneReceita(r.categoria)}>{r.categoria}</Badge>
                       {r.subcategoria && (
-                        <span style={{ fontSize: 11, color: 'var(--fg-3)', marginLeft: 6 }}>› {r.subcategoria}</span>
+                        <span style={{ fontSize: 13, color: 'var(--fg-3)', marginLeft: 6 }}>› {r.subcategoria}</span>
                       )}
                     </td>
                     <td style={tdStyle}>
@@ -295,7 +295,7 @@ export function Receitas({ embutido }: { embutido?: boolean } = {}) {
           style={{
             padding: '10px 16px',
             borderTop: '1px solid var(--bd-1)',
-            fontSize: 11.5,
+            fontSize: 13,
             color: 'var(--fg-3)',
             display: 'flex',
             justifyContent: 'space-between',
@@ -374,7 +374,7 @@ export function Receitas({ embutido }: { embutido?: boolean } = {}) {
 
 function Empty({ texto }: { texto: string }) {
   return (
-    <div style={{ padding: '48px 16px', textAlign: 'center', color: 'var(--fg-3)', fontSize: 12 }}>{texto}</div>
+    <div style={{ padding: '48px 16px', textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>{texto}</div>
   );
 }
 
@@ -387,7 +387,7 @@ function Feedback({ texto, onClose }: { texto: string; onClose: () => void }) {
         background: 'var(--success-soft)',
         color: 'var(--success)',
         borderRadius: 6,
-        fontSize: 12.5,
+        fontSize: 14,
         display: 'flex',
         alignItems: 'center',
         gap: 10,

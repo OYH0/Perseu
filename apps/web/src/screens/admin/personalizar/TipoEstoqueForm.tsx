@@ -218,7 +218,7 @@ export function TipoEstoqueForm({ initial, onCancel, onSubmit, submitting, empre
       </div>
 
       {erro && (
-        <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 12 }}>
+        <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 14 }}>
           {erro}
         </div>
       )}
@@ -238,7 +238,7 @@ export function TipoEstoqueForm({ initial, onCancel, onSubmit, submitting, empre
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <span style={{ fontSize: 10.5, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>
+      <span style={{ fontSize: 12, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 }}>
         {label}
       </span>
       {children}
@@ -301,7 +301,7 @@ function IconPicker({ value, corHex, onChange }: { value: string; corHex?: strin
           );
         })}
         {filtrados.length === 0 && (
-          <span style={{ gridColumn: '1 / -1', fontSize: 11.5, color: 'var(--fg-3)', padding: 8, textAlign: 'center' }}>
+          <span style={{ gridColumn: '1 / -1', fontSize: 13, color: 'var(--fg-3)', padding: 8, textAlign: 'center' }}>
             Nenhum ícone encontrado
           </span>
         )}
@@ -319,7 +319,7 @@ function CheckBox({ label, checked, onChange }: { label: string; checked: boolea
         onChange={(e) => onChange(e.target.checked)}
         style={{ width: 14, height: 14, accentColor: 'var(--accent)' }}
       />
-      <span style={{ fontSize: 12.5, color: 'var(--fg-1)' }}>{label}</span>
+      <span style={{ fontSize: 14, color: 'var(--fg-1)' }}>{label}</span>
     </label>
   );
 }

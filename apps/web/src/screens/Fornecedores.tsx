@@ -151,7 +151,7 @@ export function ScreenFornecedores() {
         )}
 
         {fornecedores.length > 0 && (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead>
               <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                 <th style={thStyle}>Fornecedor</th>
@@ -170,7 +170,7 @@ export function ScreenFornecedores() {
                       <div style={{ width: 28, height: 28, borderRadius: 6, background: 'var(--bg-2)', color: 'var(--fg-2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                         <Icons.truck size={14} />
                       </div>
-                      <div style={{ fontSize: 12.5, fontWeight: 500 }}>{f.nome}</div>
+                      <div style={{ fontSize: 14, fontWeight: 500 }}>{f.nome}</div>
                     </div>
                   </td>
                   <td style={tdStyle}>
@@ -251,8 +251,8 @@ export function ScreenFornecedores() {
 function EmptyState({ title, hint }: { title: string; hint?: string }) {
   return (
     <div style={{ padding: '48px 16px', textAlign: 'center', color: 'var(--fg-3)' }}>
-      <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--fg-1)', marginBottom: 4 }}>{title}</div>
-      {hint && <div style={{ fontSize: 12 }}>{hint}</div>}
+      <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--fg-1)', marginBottom: 4 }}>{title}</div>
+      {hint && <div style={{ fontSize: 14 }}>{hint}</div>}
     </div>
   );
 }
@@ -266,7 +266,7 @@ function Feedback({ texto, onClose }: { texto: string; onClose: () => void }) {
         background: 'var(--success-soft)',
         color: 'var(--success)',
         borderRadius: 6,
-        fontSize: 12.5,
+        fontSize: 14,
         display: 'flex',
         alignItems: 'center',
         gap: 10,

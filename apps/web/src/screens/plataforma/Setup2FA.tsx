@@ -28,17 +28,17 @@ export function Setup2FA({ onConcluido }: { onConcluido: () => void }) {
       <Card>
         <div style={{ padding: 8, textAlign: 'center' }}>
           <div style={{ fontSize: 28 }}>🔐</div>
-          <div style={{ fontSize: 15, fontWeight: 700, margin: '8px 0 4px' }}>2FA obrigatório para a conta Root</div>
-          <div style={{ fontSize: 12.5, color: 'var(--fg-3)', marginBottom: 16 }}>
+          <div style={{ fontSize: 16, fontWeight: 700, margin: '8px 0 4px' }}>2FA obrigatório para a conta Root</div>
+          <div style={{ fontSize: 14, color: 'var(--fg-3)', marginBottom: 16 }}>
             A plataforma só libera com autenticação em duas etapas ativa (app autenticador: Google Authenticator, 1Password, Authy…).
           </div>
 
           {backupCodes ? (
             <>
-              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--warning)', marginBottom: 8 }}>
+              <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--warning)', marginBottom: 8 }}>
                 Guarde seus backup codes — não serão exibidos de novo:
               </div>
-              <div className="mono" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, background: 'var(--bg-0)', border: '1px solid var(--bd-1)', borderRadius: 8, padding: 14, fontSize: 13, marginBottom: 14 }}>
+              <div className="mono" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, background: 'var(--bg-0)', border: '1px solid var(--bd-1)', borderRadius: 8, padding: 14, fontSize: 15, marginBottom: 14 }}>
                 {backupCodes.map((c) => <span key={c}>{c}</span>)}
               </div>
               <Button variant="primary" size="lg" onClick={onConcluido}>
@@ -48,7 +48,7 @@ export function Setup2FA({ onConcluido }: { onConcluido: () => void }) {
           ) : qr ? (
             <>
               <img src={qr} alt="QR Code 2FA" style={{ width: 190, height: 190, borderRadius: 8, background: '#fff', padding: 8 }} />
-              <div style={{ fontSize: 12, color: 'var(--fg-3)', margin: '10px 0' }}>Escaneie no app e digite o código de 6 dígitos:</div>
+              <div style={{ fontSize: 14, color: 'var(--fg-3)', margin: '10px 0' }}>Escaneie no app e digite o código de 6 dígitos:</div>
               <div style={{ display: 'flex', justifyContent: 'center' }}>
                 <Input
                   value={code}
@@ -58,7 +58,7 @@ export function Setup2FA({ onConcluido }: { onConcluido: () => void }) {
                   style={{ width: 140, textAlign: 'center' }}
                 />
               </div>
-              {erro && <div style={{ color: 'var(--danger)', fontSize: 12, marginTop: 8 }}>{erro}</div>}
+              {erro && <div style={{ color: 'var(--danger)', fontSize: 14, marginTop: 8 }}>{erro}</div>}
               <div style={{ marginTop: 12 }}>
                 <Button variant="primary" size="lg" onClick={ativar} disabled={busy || code.length !== 6}>
                   {busy ? 'Ativando…' : 'Ativar 2FA'}
@@ -67,7 +67,7 @@ export function Setup2FA({ onConcluido }: { onConcluido: () => void }) {
             </>
           ) : (
             <>
-              {erro && <div style={{ color: 'var(--danger)', fontSize: 12, marginBottom: 8 }}>{erro}</div>}
+              {erro && <div style={{ color: 'var(--danger)', fontSize: 14, marginBottom: 8 }}>{erro}</div>}
               <Button variant="primary" size="lg" onClick={iniciar} disabled={busy}>
                 {busy ? 'Gerando…' : 'Configurar 2FA agora'}
               </Button>

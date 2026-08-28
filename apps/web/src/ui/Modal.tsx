@@ -69,8 +69,8 @@ export function Modal({ open, onClose, title, subtitle, children, footer, width 
           }}
         >
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 14, fontWeight: 600 }}>{title}</div>
-            {subtitle && <div style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>{subtitle}</div>}
+            <div style={{ fontSize: 15, fontWeight: 600 }}>{title}</div>
+            {subtitle && <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{subtitle}</div>}
           </div>
           <Button variant="ghost" size="iconSm" onClick={onClose} title="Fechar (Esc)">
             <Icons.x size={14} />
@@ -137,7 +137,7 @@ export function ConfirmDialog({
         </>
       }
     >
-      <div style={{ fontSize: 13, color: 'var(--fg-1)', lineHeight: 1.5 }}>{description}</div>
+      <div style={{ fontSize: 15, color: 'var(--fg-1)', lineHeight: 1.5 }}>{description}</div>
     </Modal>
   );
 }

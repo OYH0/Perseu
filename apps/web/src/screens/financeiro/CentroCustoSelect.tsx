@@ -42,7 +42,7 @@ const selStyle: React.CSSProperties = {
   border: '1px solid var(--bd-1)',
   borderRadius: 6,
   color: 'var(--fg-0)',
-  fontSize: 12.5,
+  fontSize: 14,
   appearance: 'none',
   backgroundImage:
     "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'><path d='m6 9 6 6 6-6'/></svg>\")",

@@ -82,7 +82,7 @@ export function Relatorios({ embutido }: { embutido?: boolean } = {}) {
             background: 'var(--success-soft)',
             color: 'var(--success)',
             borderRadius: 6,
-            fontSize: 12.5,
+            fontSize: 14,
           }}
         >
           {feedback}
@@ -122,7 +122,7 @@ export function Relatorios({ embutido }: { embutido?: boolean } = {}) {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 10 }}>
             <Card padding={0}>
               <CardHeader title="Indicadores do período" subtitle="Resumo financeiro" />
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
                 <tbody>
                   <IndicadorRow label="Saldo do período" valor={data.indicadores.saldoPeriodo} positivo />
                   <IndicadorRow label="Total recebido" valor={data.indicadores.totalRecebido} tone="success" />
@@ -196,8 +196,8 @@ function KPIsConsolidado({ data }: { data: Consolidado }) {
 function CardHeader({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--bd-1)' }}>
-      <div style={{ fontSize: 13, fontWeight: 600 }}>{title}</div>
-      <div style={{ fontSize: 11.5, color: 'var(--fg-3)' }}>{subtitle}</div>
+      <div style={{ fontSize: 15, fontWeight: 600 }}>{title}</div>
+      <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{subtitle}</div>
     </div>
   );
 }
@@ -254,7 +254,7 @@ function ThreeLineChart({ data }: { data: Consolidado['evolucaoMensal'] }) {
   const PADX = 36;
   const PADY = 12;
   const drawable = ordered.filter((d) => !d.futuro);
-  if (drawable.length === 0) return <div style={{ textAlign: 'center', color: 'var(--fg-3)', fontSize: 12, padding: 32 }}>Sem dados</div>;
+  if (drawable.length === 0) return <div style={{ textAlign: 'center', color: 'var(--fg-3)', fontSize: 14, padding: 32 }}>Sem dados</div>;
   const stepX = (W - 2 * PADX) / Math.max(1, drawable.length - 1);
   const y = (v: number) => H - PADY - ((v - minVal) / range) * (H - 2 * PADY);
 
@@ -312,7 +312,7 @@ function ThreeLineChart({ data }: { data: Consolidado['evolucaoMensal'] }) {
 
 function DonutDespesas({ data }: { data: Consolidado['distribuicaoDespesas'] }) {
   if (data.length === 0) {
-    return <div style={{ textAlign: 'center', color: 'var(--fg-3)', fontSize: 12, padding: 32 }}>Sem despesas no período</div>;
+    return <div style={{ textAlign: 'center', color: 'var(--fg-3)', fontSize: 14, padding: 32 }}>Sem despesas no período</div>;
   }
   const CORES: Record<string, string> = {
     Fixas: 'var(--violet)',
@@ -349,10 +349,10 @@ function DonutDespesas({ data }: { data: Consolidado['distribuicaoDespesas'] }) 
       </svg>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
         {data.map((d, i) => (
-          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11.5 }}>
+          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
             <span style={{ width: 8, height: 8, borderRadius: 8, background: CORES[d.categoria] ?? 'var(--accent)' }} />
             <span style={{ flex: 1, color: 'var(--fg-1)' }}>{d.categoria}</span>
-            <span className="mono tabular" style={{ color: 'var(--fg-3)', fontSize: 11 }}>
+            <span className="mono tabular" style={{ color: 'var(--fg-3)', fontSize: 13 }}>
               {formatarMoeda(d.valor)}
             </span>
             <span className="mono tabular" style={{ color: 'var(--fg-2)', fontWeight: 500, minWidth: 38, textAlign: 'right' }}>
