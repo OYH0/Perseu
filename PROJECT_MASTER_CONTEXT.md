@@ -8,7 +8,10 @@
 > `[H]` = hipótese a validar · `[NV]` = não verificado nesta auditoria.
 >
 > Auditoria gerada por leitura direta do repositório `OYH0/Perseu` (branch `develop`).
-> Última atualização: 2026-06-28. **Nenhuma alteração de código foi feita — só documentação.**
+> Última atualização: **2026-08-27**. A auditoria original (2026-06-28) não alterou código;
+> a revisão de 2026-08-27 sim — fechou o vazamento multi-tenant do **ADR-019**, destravou o
+> E2E e incorporou os commits de deploy/CI/desktop de ago/2026. As seções §12, §14, §15 e §16
+> foram reescritas com o resultado; o restante segue da auditoria original.
 
 ---
 
@@ -44,7 +47,7 @@
 
 ## 2. Arquitetura Geral
 
-**Monorepo Turborepo** com 6 apps + 4 packages. Comunicação CRM↔PDV **exclusivamente por eventos versionados** (ADR-002) via **BullMQ/Redis**. `[V]`
+**Monorepo Turborepo** com 7 apps + 3 packages (`apps/desktop` entrou em ago/2026; `packages/ui` não existe mais). Comunicação CRM↔PDV **exclusivamente por eventos versionados** (ADR-002) via **BullMQ/Redis**. `[V]`
 
 ```mermaid
 flowchart TB
@@ -125,9 +128,10 @@ flowchart TB
 - **PostgreSQL 16** (alpine). ORM **Prisma** (migrations versionadas). 45 modelos. `[V]`
 
 ### DevOps
-- **Docker:** `docker-compose.yml` sobe **apenas infra** (postgres + redis). **Não há Dockerfile dos apps** → sem imagem de produção dos serviços. `[V]`
-- **CI/CD:** GitHub Actions `.github/workflows/ci.yml` — 4 jobs (shared, api, web, **e2e Playwright**), services postgres+redis. **Dispara em `push`/`PR` para `main`** — **NÃO** em `develop` (branch de trabalho atual). `[V — ⚠️ achado]`
-- **Cloud/hospedagem:** **`[NV]`** — nenhum IaC, manifesto k8s, ou config de deploy encontrado. `start-dev.ps1`/`stop-dev.ps1` são scripts locais de dev. `[V]`
+- **Docker (dev):** `docker-compose.yml` sobe **apenas infra** (postgres + redis); os bancos `pdv`/`*_test` continuam sendo criados à mão (o `scripts/postgres-init/` só roda no compose de produção). `[V]`
+- **Docker (produção):** `Dockerfile` para api, pdv-api, web e pdv-web + `docker-compose.prod.yml` + `.env.producao.example`, com um serviço `api-migrate` que roda `prisma migrate deploy` e sai. As APIs **não** são publicadas no host — só o proxy `/api` de cada front. Runbook em `DEPLOY.md`, validado por execução em 2026-08-18. `[V]`
+- **CI/CD:** GitHub Actions `.github/workflows/ci.yml` — 4 jobs (shared, api, web, **e2e Playwright**), services postgres+redis. Dispara em `push`/`PR` para **`main` e `develop`** (corrigido em ago/2026). `[V]`
+- **Cloud/hospedagem:** **`[NV]`** — não há IaC nem manifesto k8s; o deploy é o runbook manual do `DEPLOY.md` (docker compose no host). `start-dev.ps1`/`start-tudo.ps1`/`stop-dev.ps1` são scripts locais de dev (PowerShell). `[V]`
 
 ---
 
@@ -141,11 +145,11 @@ churrascaria-system/
 │  ├─ mobile/      # App Expo/React Native (expo-router)
 │  ├─ pdv-api/     # Backend PDV (Fastify), consome contracts
 │  ├─ pdv-web/     # Frontend PDV (React, offline-first, inicial)
-│  └─ landing/     # Landing page comercial
+│  ├─ landing/     # Landing page comercial
+│  └─ desktop/     # Shell Electron sobre o CRM web (Windows .exe + Linux AppImage)
 ├─ packages/
 │  ├─ shared/      # Lógica de negócio PURA + validators zod (17 módulos, c/ testes)
 │  ├─ contracts/   # Contratos de eventos versionados (zod) CRM↔PDV (BullMQ)
-│  ├─ ui/          # Componentes/primitivos de UI compartilhados
 │  └─ config/      # tsconfig/eslint compartilhados
 ├─ scripts/        # backup.ps1, restore.ps1, registrar-backup-diario.ps1 (PowerShell)
 ├─ design/         # Assets de design
@@ -153,7 +157,7 @@ churrascaria-system/
 ├─ .github/workflows/ci.yml
 ├─ docker-compose.yml  (postgres + redis)
 ├─ turbo.json · package.json (workspaces) · package-lock.json
-├─ ARCHITECTURE_DECISIONS.md  (ADR-001..018)
+├─ ARCHITECTURE_DECISIONS.md  (ADR-001..019)
 ├─ COMO_RODAR.md · README.md
 └─ start-dev.ps1 · stop-dev.ps1 · .prettierrc · .gitignore
 ```
@@ -327,11 +331,13 @@ Prefixos e guarda de módulo verificados em `apps/api/src/server.ts:153-179`:
 - **SQL Injection:** mitigado por Prisma (queries parametrizadas); sem SQL cru exceto `SELECT 1` health. `[V]`
 - **CSP/Headers:** `@fastify/helmet` com CSP endurecida (server.ts:61-80). ✅
 - **CORS:** restrito a `FRONTEND_URL`/`LANDING_URL` em produção. ✅
-- **Rate limit:** global 100/min + login 5/15min. ✅
+- **Rate limit:** global 100/min + rotas de credencial 5/min por IP. `LOGIN_RATE_LIMIT_MAX` afrouxa o limite fora de produção (o E2E estourava os 5/min e derrubava testes sem relação com auth); em produção o override é ignorado. ✅ `[V]`
 - **XSS/CSRF/SSRF:** **`[NV]`** — XSS depende do front (React escapa por padrão; checar `dangerouslySetInnerHTML`); CSRF (API é Bearer-token, não cookie de sessão → baixo risco); SSRF (checar fetch externos: health do PDV, Resend).
 - **ACHADO (Médio) — `/export` sem RBAC de módulo:** `GET /export/*.pdf` não passa por `requireModulo('financeiro')`; um usuário da empresa **sem** permissão financeiro pode exportar despesas/receitas em PDF (intra-tenant; isolamento de empresa preservado). Evidência: `server.ts:172`, `export.routes.ts:11-12`. `[V]`
 - **ACHADO (Médio) — fail-open silencioso da revogação:** sem log/métrica (ADR-018 gap). `[V]`
-- **HIPÓTESE — master desvinculado em rota só-`requireModulo` sem escopo de empresa:** refutada p/ listagens (escopoEmpresa); não verificada p/ mutações por id. Validar varrendo POST/PUT/DELETE dos módulos `comModulo`. `[H]`
+- **CONFIRMADO e CORRIGIDO (Crítico) — vazamento entre tenants (ADR-019).** A hipótese abaixo, deixada em aberto na auditoria de junho, se confirmou em 2026-08-27 — e era pior do que o previsto: não estava só em mutações por id, estava também nas **listagens**. Reproduzido com 3 tenants de demonstração, autenticado como master de um deles: `/admin/usuarios` devolvia os 11 usuários dos 3 grupos (e-mail, último login, 2FA, papéis, permissões), `/admin/estrutura` os 3 grupos, `/empresas` as 3 empresas e `/despesas` as 18 despesas — 6 de cada tenant; `/despesas?empresaId=<alheio>` e `/despesas/kpis?empresaId=<alheio>` entregavam contas a pagar nominais e totais do concorrente (conferidos contra `sum()` no banco). Causa: rotas que escapavam o escopo à mão com `papel === 'master' ? undefined`, tratando master como superusuário global — papel que é do DEV (ADR-013). Corrigido: 8 rotas reescritas sobre `escopoEmpresa`, guard único `podeAcessarEmpresa` em 62 pontos e, numa segunda varredura, 19 rotas por `:id` que confiavam no id — incluindo `DELETE` cross-tenant de item de estoque, cliente, fornecedor, receita, pedido, funcionário e operador de PDV. `[V — ADR-019, commits 00721d5/f139f47/6cf8d93]`
+- **HIPÓTESE ORIGINAL (junho), agora resolvida:** ~~master desvinculado em rota só-`requireModulo` sem escopo de empresa: refutada p/ listagens (escopoEmpresa); não verificada p/ mutações por id. Validar varrendo POST/PUT/DELETE dos módulos `comModulo`.~~ A varredura foi feita; ver o item acima. `[V]`
+- **Cobertura de regressão:** `multiempresa.test.ts` saiu de 11 para **31 casos** — antes só cobria admin × empresa **dentro** do mesmo grupo, e por isso a suíte ficou verde durante todo o período do vazamento. Os 20 casos novos foram verificados **falhando** contra o código anterior. `[V]`
 
 ---
 
@@ -347,27 +353,34 @@ Prefixos e guarda de módulo verificados em `apps/api/src/server.ts:153-179`:
 
 ## 14. Estado Atual do Projeto
 
-- **Funcionando (verificado por testes nesta sessão):** Compras-motor, Conciliação (+auto), RBAC completo, Financeiro/Centro de Custo. shared **209** testes / API **242** testes observados verdes nesta sessão (CI é o gate autoritativo). `[V — execuções desta sessão]`
+- **Funcionando (verificado por execução em 2026-08-27):** Compras-motor, Conciliação (+auto), RBAC completo, Financeiro/Centro de Custo. Contagens reais: shared **209**, API **262**, pdv-api **65**, web unit **9**, E2E **7**. `[V]`
+- **CI verde em `develop`** desde 2026-08-27, depois de ~2 meses vermelho: o E2E quebrava por um rótulo de KPI obsoleto (`Receita hoje` virou `Receita` com os KPIs por período, ADR-017) somado ao rate limit de login derrubando um teste sem relação com auth. `[V — runs 33132027890 em diante]`
 - **Parcial:** PDV (eventos ok, web inicial), Mobile (existe, profundidade `[NV]`), Faturamento (modelos sim, gateway não), Observabilidade (logs pino + health; sem métricas/alertas/tracing).
-- **Quebrado:** **nenhum confirmado** nesta auditoria `[NV — não rodei a suíte completa neste turno de auditoria; última execução verde foi em turno anterior]`.
-- **Pendente:** troca de papel, frete no CMV, NF-e parcelada real, observabilidade do fail-open, deploy/CI em `develop`.
+- **Quebrado:** nenhum. Suíte completa executada em 2026-08-27 (262/262 na API, 209/209 no shared) e CI verde no HEAD. `[V]`
+- **Pendente:** troca de papel, frete no CMV, NF-e parcelada real, observabilidade do fail-open, `/export` sob `comModulo`, cópia externa do backup.
 
 ---
 
 ## 15. Débito Técnico (priorizado)
 
 **Alta**
-- CI dispara só em `main`; trabalho ocorre em `develop` → PRs/pushes em develop **não rodam CI**. `[V]`
-- Ausência de pipeline de deploy/rollback e de Dockerfile dos apps (sem imagem de produção). `[V]`
-- Restore de backup **não comprovadamente testado** + `backups/` possivelmente versionado. `[H/V]`
+- **Backup mora em um disco só.** A cópia externa existe no `scripts/backup.ps1`, mas só liga se `BACKUP_DIR_EXTERNO` estiver definido (`registrar-backup-diario.ps1 -BackupDirExterno ...`). Perder a máquina = perder banco **e** backup — P2 do `BACKUP_AUDIT.md`. `[V]`
+- **Deploy é manual.** O runbook do `DEPLOY.md` está validado por execução, mas não há pipeline: nada automatiza build de imagem, publicação e rollback. `[V]`
+
+**Resolvidos em ago/2026** (mantidos aqui como histórico)
+- ~~CI dispara só em `main`~~ → roda em `main` e `develop`. `[V]`
+- ~~Sem Dockerfile/imagem de produção~~ → Dockerfiles dos 4 serviços + `docker-compose.prod.yml` + `DEPLOY.md`. `[V]`
+- ~~Restore não comprovadamente testado~~ → DR provado por execução em 2026-07-04 (`BACKUP_AUDIT.md` §3); `backups/` está no `.gitignore`. `[V]`
+- ~~Vazamento multi-tenant~~ → ADR-019 (§12). `[V]`
+- ~~README com contagens desatualizadas + referência órfã~~ → corrigido. `[V]`
 
 **Média**
-- `/export` sem RBAC de módulo (§12). `[V]`
+- `/export` sem RBAC de módulo (§12) — junto com a observabilidade do fail-open, um dos dois achados de segurança ainda abertos. `[V]`
 - Observabilidade do fail-open de revogação inexistente (ADR-018). `[V]`
 - Retenção/pruning de tabelas append-only (AuditLog etc.). `[V]`
 - `montarCandidatos` (conciliação) sem filtro de data → escala ruim. `[V]`
 - Acoplamento de Redis no caminho autenticado (latência global). `[V]`
-- README com contagens de teste desatualizadas + referência órfã a `spec-driven-system.md`. `[V]`
+- **Réplica do PDV acumula órfãos a cada `db:seed:demo -- --reset`**: o reset recria as empresas com ids novos e o CRM não pode limpar o banco do PDV (ADR-001), então as linhas antigas ficam (invisíveis no PDV, que filtra pelas empresas autorizadas). O seed imprime o `TRUNCATE` a rodar à mão. `[V]`
 
 **Baixa**
 - Matriz RBAC da UI não expõe ação `exportar` (backend aceita). `[V — turno anterior]`
@@ -378,14 +391,14 @@ Prefixos e guarda de módulo verificados em `apps/api/src/server.ts:153-179`:
 ## 16. Roadmap Técnico
 
 **Curto prazo (homologação, sem features novas)**
-1. Corrigir trigger do CI para `develop` (ou política de PR). `[recomendação]`
+1. Ligar a cópia externa do backup (`BACKUP_DIR_EXTERNO`) — é a única dívida Alta que sobrou.
 2. Homologar ciclos (checklist ADR-018 + XML real + extrato real).
-3. Testar **restore** de backup ponta a ponta; confirmar `.gitignore` de `backups/`.
-4. Fechar achados Médios baratos: `/export` sob `comModulo`; atualizar README.
+3. Fechar o achado Médio barato: `/export` sob `comModulo`.
+4. ~~Corrigir trigger do CI para `develop`~~, ~~testar restore ponta a ponta~~ e ~~atualizar README~~ — feitos.
 
 **Médio prazo (prontidão de produção)**
 5. Observabilidade: logs estruturados + métricas (incl. fail-open) + alertas + tracing.
-6. Dockerfile dos apps + pipeline deploy/rollback + estratégia de migração em prod.
+6. Pipeline de deploy/rollback automatizado (o runbook manual e as imagens já existem — `DEPLOY.md`).
 7. Retenção/particionamento de tabelas append-only.
 8. Conciliação operacional real (PIX com tarifa, cartão N→1, boleto) — orientado por métricas de uso.
 
@@ -397,6 +410,6 @@ Prefixos e guarda de módulo verificados em `apps/api/src/server.ts:153-179`:
 
 ## 17. Notas de manutenção deste documento
 
-- Este arquivo é **memória permanente**: ao concluir uma frente, atualize §14/§15 e os ADRs (`ARCHITECTURE_DECISIONS.md`, fonte primária das decisões 001-018).
+- Este arquivo é **memória permanente**: ao concluir uma frente, atualize §14/§15 e os ADRs (`ARCHITECTURE_DECISIONS.md`, fonte primária das decisões 001-019).
 - **O que NÃO foi verificado nesta auditoria** (para um próximo passe): endpoints completos por módulo; telas do Mobile e do PDV-web; `npm audit`/`outdated`/dead-code; profiling de performance; conteúdo de `apps/landing`, `packages/ui`, `packages/contracts` (apenas propósito inferido); o arquivo `spec-driven-system.md` (referenciado, não localizado).
 - Para verificação independente: `git log --oneline origin/develop`, `git show <hash>`, `npm run -w @churrascaria/api test`, Swagger em `/docs` (dev).

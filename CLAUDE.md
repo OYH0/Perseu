@@ -275,7 +275,7 @@ npm run format                       # prettier na raiz
 
 ## 14. Dívidas Técnicas Conhecidas
 
-Fonte completa e priorizada: **`PROJECT_MASTER_CONTEXT.md` §15** — que ainda **não** reflete os commits de deploy/CI/desktop de ago/2026; confie no resumo abaixo e no código. Resumo:
+Fonte completa e priorizada: **`PROJECT_MASTER_CONTEXT.md` §15** (atualizado em 2026-08-27). Resumo:
 - **Alta:** backup mora **em um disco só** — a cópia externa existe mas só liga se `BACKUP_DIR_EXTERNO` estiver definido (`scripts/registrar-backup-diario.ps1 -BackupDirExterno ...`), P2 do `BACKUP_AUDIT.md`. (~~CI só em `main`~~ → resolvido: dispara em `main` **e** `develop`. ~~Sem Dockerfile/deploy/rollback~~ → resolvido: Dockerfiles + `docker-compose.prod.yml` + `DEPLOY.md`. ~~Restore não testado~~ → resolvido: DR provado por execução em 2026-07-04, `BACKUP_AUDIT.md` §3.)
 - **Média:** `/export` sem RBAC de módulo (bypass intra-tenant de financeiro); fail-open da revogação sem observabilidade (ADR-018); retenção/pruning de tabelas append-only; `montarCandidatos` (conciliação) sem filtro de data; Redis no caminho autenticado (latência global). (~~README desatualizado~~ → resolvido em 2026-08-27: contagens reais e referência órfã removida.)
 - **Baixa:** matriz RBAC da UI não expõe `exportar`; edição de permissão só no próximo login (consciente).
