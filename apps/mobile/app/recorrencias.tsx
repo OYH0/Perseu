@@ -45,7 +45,7 @@ export default function Recorrencias() {
             <Card style={{ padding: 12, borderLeftWidth: 3, borderLeftColor: r.ativa ? cor : C.fg4 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text numberOfLines={1} style={{ fontSize: 13.5, fontWeight: '600', color: C.fg0, marginBottom: 4 }}>
+                  <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '600', color: C.fg0, marginBottom: 4 }}>
                     {r.descricao}
                   </Text>
                   <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -55,13 +55,13 @@ export default function Recorrencias() {
                   </View>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={{ fontFamily: 'monospace', fontSize: 15, fontWeight: '700', color: C.fg0 }}>
+                  <Text style={{ fontFamily: 'monospace', fontSize: 16, fontWeight: '700', color: C.fg0 }}>
                     {fmtMoeda(Number(r.valor))}
                   </Text>
-                  <Text style={{ fontSize: 10.5, color: C.fg3, marginTop: 2 }}>todo dia {r.diaVencimento}</Text>
+                  <Text style={{ fontSize: 12, color: C.fg3, marginTop: 2 }}>todo dia {r.diaVencimento}</Text>
                 </View>
               </View>
-              <Text style={{ fontSize: 10.5, color: C.fg4, marginTop: 6 }}>
+              <Text style={{ fontSize: 12, color: C.fg4, marginTop: 6 }}>
                 próxima geração {fmtDiaMes(r.proximaGeracao)}
               </Text>
             </Card>

@@ -35,19 +35,19 @@ export default function Pipeline() {
     <Card key={o.id} style={{ padding: 11 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text numberOfLines={1} style={{ fontSize: 12.5, fontWeight: '600', color: C.fg0 }}>
+          <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '600', color: C.fg0 }}>
             {o.titulo}
           </Text>
-          <Text numberOfLines={1} style={{ fontSize: 11, color: C.fg3, marginTop: 2 }}>
+          <Text numberOfLines={1} style={{ fontSize: 13, color: C.fg3, marginTop: 2 }}>
             {o.cliente?.nome ?? o.lead?.nome ?? 'sem contato vinculado'}
             {o.dataFechamentoPrevista ? ' · prev. ' + fmtDiaMes(o.dataFechamentoPrevista) : ''}
           </Text>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Text style={{ fontFamily: 'monospace', fontSize: 13, fontWeight: '700', color: C.fg0 }}>
+          <Text style={{ fontFamily: 'monospace', fontSize: 15, fontWeight: '700', color: C.fg0 }}>
             {fmtMoeda(Number(o.valorEstimado ?? 0))}
           </Text>
-          <Text style={{ fontSize: 10, color: C.fg4, marginTop: 1 }}>{o.probabilidade}%</Text>
+          <Text style={{ fontSize: 12, color: C.fg4, marginTop: 1 }}>{o.probabilidade}%</Text>
         </View>
       </View>
     </Card>
@@ -82,7 +82,7 @@ export default function Pipeline() {
               action={
                 <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
                   <Badge tone={e.tone}>{itens.length}</Badge>
-                  <Text style={{ fontSize: 11.5, color: C.fg3 }}>{fmtCompact(total)}</Text>
+                  <Text style={{ fontSize: 13, color: C.fg3 }}>{fmtCompact(total)}</Text>
                 </View>
               }
             >

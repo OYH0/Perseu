@@ -37,12 +37,12 @@ export default function Fornecedores() {
               <Icons.truck size={18} color={C.accent} />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '600', color: C.fg0 }}>{f.nome}</Text>
-              <Text numberOfLines={1} style={{ fontSize: 11.5, color: C.fg3, marginTop: 1 }}>{f.cidade ?? f.telefone ?? f.email ?? f.cnpj ?? '—'}</Text>
+              <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '600', color: C.fg0 }}>{f.nome}</Text>
+              <Text numberOfLines={1} style={{ fontSize: 13, color: C.fg3, marginTop: 1 }}>{f.cidade ?? f.telefone ?? f.email ?? f.cnpj ?? '—'}</Text>
             </View>
             <View style={{ alignItems: 'flex-end', gap: 4 }}>
               <Badge tone="accent">{f.categoria}</Badge>
-              {f.volume30d > 0 && <Text style={{ fontFamily: 'monospace', fontSize: 11, color: C.fg3 }}>{fmtCompact(f.volume30d)}/30d</Text>}
+              {f.volume30d > 0 && <Text style={{ fontFamily: 'monospace', fontSize: 13, color: C.fg3 }}>{fmtCompact(f.volume30d)}/30d</Text>}
             </View>
           </Card>
         )}

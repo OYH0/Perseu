@@ -92,10 +92,10 @@ export default function CompraDetalhe() {
                         borderBottomColor: C.bd1,
                       }}
                     >
-                      <Text style={{ flex: 1, fontSize: 12.5, color: C.fg1 }}>
+                      <Text style={{ flex: 1, fontSize: 14, color: C.fg1 }}>
                         Parcela {p.numero} · vence {fmtDiaMes(p.vencimento)}
                       </Text>
-                      <Text style={{ fontFamily: 'monospace', fontSize: 12.5, color: C.fg0, fontWeight: '600' }}>
+                      <Text style={{ fontFamily: 'monospace', fontSize: 14, color: C.fg0, fontWeight: '600' }}>
                         {fmtMoeda(Number(p.valor))}
                       </Text>
                     </View>
@@ -110,21 +110,21 @@ export default function CompraDetalhe() {
                   const tone = vinculoTone[it.statusVinculo] ?? 'neutral';
                   return (
                     <Card key={it.id} style={{ padding: 11 }}>
-                      <Text numberOfLines={2} style={{ fontSize: 12.5, color: C.fg0, fontWeight: '500', marginBottom: 5 }}>
+                      <Text numberOfLines={2} style={{ fontSize: 14, color: C.fg0, fontWeight: '500', marginBottom: 5 }}>
                         {it.descricaoNota}
                       </Text>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                         <Badge tone={tone}>{it.statusVinculo}</Badge>
-                        <Text style={{ fontSize: 11, color: C.fg3 }}>
+                        <Text style={{ fontSize: 13, color: C.fg3 }}>
                           {Number(it.quantidade)} {it.unidade ?? ''} × {fmtMoeda(Number(it.valorUnitario))}
                         </Text>
                         <View style={{ flex: 1 }} />
-                        <Text style={{ fontFamily: 'monospace', fontSize: 12.5, color: C.fg0, fontWeight: '600' }}>
+                        <Text style={{ fontFamily: 'monospace', fontSize: 14, color: C.fg0, fontWeight: '600' }}>
                           {fmtMoeda(Number(it.valorLiquido ?? it.valorTotal))}
                         </Text>
                       </View>
                       {(it.produto?.nome ?? it.produtoNomeSnapshot) && (
-                        <Text style={{ fontSize: 10.5, color: C.fg4, marginTop: 4 }}>
+                        <Text style={{ fontSize: 12, color: C.fg4, marginTop: 4 }}>
                           → {it.produto?.nome ?? it.produtoNomeSnapshot}
                           {it.confianca != null ? ' · ' + Number(it.confianca).toFixed(0) + '%' : ''}
                         </Text>
@@ -137,14 +137,14 @@ export default function CompraDetalhe() {
 
             {erro && (
               <Card style={{ padding: 11, borderLeftWidth: 3, borderLeftColor: C.danger }}>
-                <Text style={{ fontSize: 12, color: C.danger }}>{erro}</Text>
+                <Text style={{ fontSize: 14, color: C.danger }}>{erro}</Text>
               </Card>
             )}
 
             {d.status === 'lancado' ? (
               <Card style={{ padding: 12, borderLeftWidth: 3, borderLeftColor: C.success }}>
-                <Text style={{ fontSize: 12.5, color: C.success, fontWeight: '600' }}>Documento já lançado</Text>
-                <Text style={{ fontSize: 11.5, color: C.fg3, marginTop: 3 }}>
+                <Text style={{ fontSize: 14, color: C.success, fontWeight: '600' }}>Documento já lançado</Text>
+                <Text style={{ fontSize: 13, color: C.fg3, marginTop: 3 }}>
                   Estoque, custo médio e conta a pagar já foram gerados.
                 </Text>
               </Card>
@@ -160,14 +160,14 @@ export default function CompraDetalhe() {
                   opacity: aprovar.isPending ? 0.6 : 1,
                 }}
               >
-                <Text style={{ color: podeAprovar ? '#fff' : C.fg3, fontSize: 13.5, fontWeight: '700' }}>
+                <Text style={{ color: podeAprovar ? '#fff' : C.fg3, fontSize: 15, fontWeight: '700' }}>
                   {aprovar.isPending ? 'Aprovando…' : 'Aprovar e lançar'}
                 </Text>
               </Pressable>
             )}
 
             {!podeAprovar && d.status === 'conferencia' && (
-              <Text style={{ fontSize: 11.5, color: C.fg3, textAlign: 'center' }}>
+              <Text style={{ fontSize: 13, color: C.fg3, textAlign: 'center' }}>
                 Resolva os {pendentes.length} item(ns) pendente(s) no CRM web antes de aprovar.
               </Text>
             )}

@@ -67,14 +67,14 @@ export default function EstoqueSlug() {
               <Card style={{ padding: 12, borderLeftWidth: 3, borderLeftColor: cor }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ fontSize: 13.5, fontWeight: '600', color: C.fg0, marginBottom: 4 }}>{it.nome}</Text>
+                    <Text style={{ fontSize: 15, fontWeight: '600', color: C.fg0, marginBottom: 4 }}>{it.nome}</Text>
                     <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
                       {!!it.categoria && <Badge tone={catTone(it.categoria)}>{it.categoria}</Badge>}
                     </View>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text style={{ fontFamily: 'monospace', fontSize: 22, fontWeight: '700', color: cor }}>{it.quantidadeAtual}</Text>
-                    <Text style={{ fontSize: 10, color: C.fg3, marginTop: 2 }}>min {it.quantidadeMinima}</Text>
+                    <Text style={{ fontSize: 12, color: C.fg3, marginTop: 2 }}>min {it.quantidadeMinima}</Text>
                   </View>
                   <Icons.chevRight size={15} color={C.fg3} />
                 </View>

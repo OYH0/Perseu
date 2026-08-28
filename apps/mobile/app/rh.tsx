@@ -47,11 +47,11 @@ export default function RH() {
           return (
             <Card style={{ padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <View style={{ width: 40, height: 40, borderRadius: 40, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: C.violet, fontWeight: '700', fontSize: 14 }}>{ini}</Text>
+                <Text style={{ color: C.violet, fontWeight: '700', fontSize: 15 }}>{ini}</Text>
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '600', color: C.fg0 }}>{c.nome}</Text>
-                <Text numberOfLines={1} style={{ fontSize: 11.5, color: C.fg3, marginTop: 1 }}>{c.cargo}</Text>
+                <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '600', color: C.fg0 }}>{c.nome}</Text>
+                <Text numberOfLines={1} style={{ fontSize: 13, color: C.fg3, marginTop: 1 }}>{c.cargo}</Text>
               </View>
               <Badge tone={tone} dot>{c.status}</Badge>
             </Card>

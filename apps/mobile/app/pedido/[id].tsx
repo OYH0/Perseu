@@ -70,7 +70,7 @@ export default function PedidoDetalhe() {
             <Row label="Data" value={fmtDiaMes(p.data)} />
             {p.pagamento ? <Row label="Pagamento" value={p.pagamento} /> : null}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 12, marginTop: 4, borderTopWidth: 1, borderTopColor: C.bd1 }}>
-              <Text style={{ fontSize: 13, color: C.fg2 }}>Total</Text>
+              <Text style={{ fontSize: 15, color: C.fg2 }}>Total</Text>
               <Text style={{ fontFamily: 'monospace', fontSize: 20, fontWeight: '700', color: C.fg0 }}>{fmtMoeda(Number(p.valorTotal))}</Text>
             </View>
           </Card>
@@ -81,10 +81,10 @@ export default function PedidoDetalhe() {
                 {p.itens.map((it, i, arr) => (
                   <View key={it.id} style={{ flexDirection: 'row', alignItems: 'center', padding: 12, borderBottomWidth: i < arr.length - 1 ? 1 : 0, borderBottomColor: C.bd1 }}>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text numberOfLines={1} style={{ fontSize: 13, color: C.fg0 }}>{it.produtoNome}</Text>
-                      <Text style={{ fontSize: 11, color: C.fg3, marginTop: 1 }}>{Number(it.quantidade)}× {fmtMoeda(Number(it.precoUnitario))}</Text>
+                      <Text numberOfLines={1} style={{ fontSize: 15, color: C.fg0 }}>{it.produtoNome}</Text>
+                      <Text style={{ fontSize: 13, color: C.fg3, marginTop: 1 }}>{Number(it.quantidade)}× {fmtMoeda(Number(it.precoUnitario))}</Text>
                     </View>
-                    <Text style={{ fontFamily: 'monospace', fontSize: 13, fontWeight: '600', color: C.fg0 }}>{fmtMoeda(Number(it.subtotal))}</Text>
+                    <Text style={{ fontFamily: 'monospace', fontSize: 15, fontWeight: '600', color: C.fg0 }}>{fmtMoeda(Number(it.subtotal))}</Text>
                   </View>
                 ))}
               </Card>
@@ -93,8 +93,8 @@ export default function PedidoDetalhe() {
 
           {p.observacoes ? (
             <Card style={{ padding: 14 }}>
-              <Text style={{ fontSize: 11, color: C.fg3, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 }}>Observações</Text>
-              <Text style={{ fontSize: 13, color: C.fg1 }}>{p.observacoes}</Text>
+              <Text style={{ fontSize: 13, color: C.fg3, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 }}>Observações</Text>
+              <Text style={{ fontSize: 15, color: C.fg1 }}>{p.observacoes}</Text>
             </Card>
           ) : null}
 
@@ -106,8 +106,8 @@ export default function PedidoDetalhe() {
                   <View key={h.id} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
                     <View style={{ width: 8, height: 8, borderRadius: 8, backgroundColor: eventoCor(h.evento), marginTop: 5 }} />
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={{ fontSize: 12.5, color: C.fg1 }}>{h.descricao}</Text>
-                      <Text style={{ fontSize: 11, color: C.fg3, marginTop: 1 }}>
+                      <Text style={{ fontSize: 14, color: C.fg1 }}>{h.descricao}</Text>
+                      <Text style={{ fontSize: 13, color: C.fg3, marginTop: 1 }}>
                         {h.usuarioEmail ?? 'sistema'} · {new Date(h.createdAt).toLocaleString('pt-BR')}
                       </Text>
                     </View>
@@ -130,7 +130,7 @@ export default function PedidoDetalhe() {
             >
               {cancelar.isPending && <ActivityIndicator size="small" color={C.danger} />}
               <Icons.x size={15} color={C.danger} />
-              <Text style={{ color: C.danger, fontSize: 14, fontWeight: '600' }}>Cancelar pedido</Text>
+              <Text style={{ color: C.danger, fontSize: 15, fontWeight: '600' }}>Cancelar pedido</Text>
             </Pressable>
           )}
         </ScrollView>
@@ -142,8 +142,8 @@ export default function PedidoDetalhe() {
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 5 }}>
-      <Text style={{ fontSize: 12.5, color: C.fg3 }}>{label}</Text>
-      <Text style={{ fontSize: 13, color: C.fg0, fontWeight: '500' }}>{value}</Text>
+      <Text style={{ fontSize: 14, color: C.fg3 }}>{label}</Text>
+      <Text style={{ fontSize: 15, color: C.fg0, fontWeight: '500' }}>{value}</Text>
     </View>
   );
 }

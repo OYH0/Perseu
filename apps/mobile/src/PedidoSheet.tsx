@@ -86,16 +86,16 @@ export function PedidoSheet({ open, onClose, empresaId }: { open: boolean; onClo
       {/* Itens */}
       <View style={{ gap: 10 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={{ fontSize: 11, color: C.fg3, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 }}>Itens</Text>
+          <Text style={{ fontSize: 13, color: C.fg3, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 }}>Itens</Text>
           <Pressable onPress={addLinha} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Icons.plus size={13} color={C.accent} /><Text style={{ color: C.accent, fontSize: 12, fontWeight: '500' }}>Adicionar</Text>
+            <Icons.plus size={13} color={C.accent} /><Text style={{ color: C.accent, fontSize: 14, fontWeight: '500' }}>Adicionar</Text>
           </Pressable>
         </View>
 
         {linhas.map((l, i) => (
           <View key={i} style={{ backgroundColor: C.bg2, borderWidth: 1, borderColor: C.bd1, borderRadius: 10, padding: 10, gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={{ fontSize: 11, color: C.fg3 }}>Item {i + 1}</Text>
+              <Text style={{ fontSize: 13, color: C.fg3 }}>Item {i + 1}</Text>
               {linhas.length > 1 && (
                 <Pressable onPress={() => rmLinha(i)} hitSlop={8}><Icons.trash size={13} color={C.danger} /></Pressable>
               )}
@@ -104,7 +104,7 @@ export function PedidoSheet({ open, onClose, empresaId }: { open: boolean; onClo
               <SelectField label="Produto" value={l.produtoNome} options={produtos.map((p) => p.nome)}
                 onChange={(nome) => { const p = produtos.find((x) => x.nome === nome); setLinha(i, { produtoNome: nome, produtoId: p?.id ?? '' }); }} />
             ) : (
-              <Text style={{ fontSize: 11.5, color: C.fg3 }}>Nenhum produto no estoque desta empresa.</Text>
+              <Text style={{ fontSize: 13, color: C.fg3 }}>Nenhum produto no estoque desta empresa.</Text>
             )}
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <View style={{ flex: 1 }}><LabeledInput label="Qtd" value={l.qtd} onChangeText={(v) => setLinha(i, { qtd: v })} placeholder="0" keyboardType="decimal-pad" /></View>

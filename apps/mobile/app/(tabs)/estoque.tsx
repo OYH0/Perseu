@@ -40,7 +40,7 @@ export default function Estoque() {
                 <IconBtn onPress={() => router.push('/aprovacoes')}><Icons.check size={16} color={pendentes > 0 ? C.warning : C.fg1} /></IconBtn>
                 {pendentes > 0 && (
                   <View style={{ position: 'absolute', top: -3, right: -3, minWidth: 16, height: 16, paddingHorizontal: 3, borderRadius: 8, backgroundColor: C.danger, alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ color: '#fff', fontSize: 9.5, fontWeight: '700' }}>{pendentes}</Text>
+                    <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{pendentes}</Text>
                   </View>
                 )}
               </View>
@@ -99,15 +99,15 @@ export default function Estoque() {
                 />
               );
             })}
-            {resumo.length === 0 && <Text style={{ fontSize: 12, color: C.fg3, padding: 16, textAlign: 'center' }}>Nenhum tipo de estoque configurado.</Text>}
+            {resumo.length === 0 && <Text style={{ fontSize: 14, color: C.fg3, padding: 16, textAlign: 'center' }}>Nenhum tipo de estoque configurado.</Text>}
           </Card>
         </Section>
 
         {(carnesQ.data?.length ?? 0) > 0 && (
           <Card style={{ padding: 14 }}>
             <View style={{ marginBottom: 10 }}>
-              <Text style={{ fontSize: 13, fontWeight: '600', color: C.fg0 }}>Carnes mais usadas</Text>
-              <Text style={{ fontSize: 11, color: C.fg3 }}>Últimos 7 dias</Text>
+              <Text style={{ fontSize: 15, fontWeight: '600', color: C.fg0 }}>Carnes mais usadas</Text>
+              <Text style={{ fontSize: 13, color: C.fg3 }}>Últimos 7 dias</Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
               <Donut data={carnesQ.data!} size={118} thickness={17} />
@@ -115,8 +115,8 @@ export default function Estoque() {
                 {carnesQ.data!.slice(0, 5).map((c) => (
                   <View key={c.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <View style={{ width: 6, height: 6, borderRadius: 6, backgroundColor: c.color }} />
-                    <Text numberOfLines={1} style={{ flex: 1, color: C.fg1, fontSize: 11 }}>{c.name}</Text>
-                    <Text style={{ fontFamily: 'monospace', color: C.fg2, fontWeight: '500', fontSize: 11 }}>{c.pct}%</Text>
+                    <Text numberOfLines={1} style={{ flex: 1, color: C.fg1, fontSize: 13 }}>{c.name}</Text>
+                    <Text style={{ fontFamily: 'monospace', color: C.fg2, fontWeight: '500', fontSize: 13 }}>{c.pct}%</Text>
                   </View>
                 ))}
               </View>

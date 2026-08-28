@@ -33,9 +33,9 @@ export default function Relatorios() {
       />
       <View style={{ paddingHorizontal: 16, gap: 14 }}>
         <GradientCard colors={[`${C.accent}28`, C.bg1]} style={{ padding: 18 }}>
-          <Text style={{ fontSize: 10.5, color: C.accent, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 6 }}>Resultado do mês</Text>
+          <Text style={{ fontSize: 12, color: C.accent, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 6 }}>Resultado do mês</Text>
           <Text style={{ fontFamily: 'monospace', fontSize: 28, fontWeight: '700', color: C.fg0, letterSpacing: -0.6 }}>{k ? fmtCompact(k.lucroLiquido) : '—'}</Text>
-          <Text style={{ fontSize: 11.5, color: C.fg2, marginTop: 6 }}>Margem {margem}%</Text>
+          <Text style={{ fontSize: 13, color: C.fg2, marginTop: 6 }}>Margem {margem}%</Text>
         </GradientCard>
 
         <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -45,8 +45,8 @@ export default function Relatorios() {
 
         <Card style={{ padding: 14 }}>
           <View style={{ marginBottom: 10 }}>
-            <Text style={{ fontSize: 13, fontWeight: '600', color: C.fg0 }}>Receitas vs Despesas</Text>
-            <Text style={{ fontSize: 11, color: C.fg3 }}>Ano corrente</Text>
+            <Text style={{ fontSize: 15, fontWeight: '600', color: C.fg0 }}>Receitas vs Despesas</Text>
+            <Text style={{ fontSize: 13, color: C.fg3 }}>Ano corrente</Text>
           </View>
           {barras.length > 0 ? <Bars data={barras} height={120} /> : <Hint text="Sem dados no período" />}
           <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.bd1 }}>
@@ -70,8 +70,8 @@ export default function Relatorios() {
 function Tot({ label, value, color }: { label: string; value: string; color: string }) {
   return (
     <View style={{ alignItems: 'center' }}>
-      <Text style={{ fontSize: 10.5, color: C.fg3, marginBottom: 2 }}>{label}</Text>
-      <Text style={{ fontFamily: 'monospace', fontSize: 14, fontWeight: '700', color }}>{value}</Text>
+      <Text style={{ fontSize: 12, color: C.fg3, marginBottom: 2 }}>{label}</Text>
+      <Text style={{ fontFamily: 'monospace', fontSize: 15, fontWeight: '700', color }}>{value}</Text>
     </View>
   );
 }

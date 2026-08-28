@@ -42,7 +42,7 @@ export function MobileTabBar({ state, navigation }: TabBarProps) {
           return (
             <Pressable key={route.key} onPress={onPress} style={{ flex: 1, alignItems: 'center', gap: 3, paddingVertical: 4 }}>
               <Icon size={20} color={isActive ? C.accent : C.fg3} strokeWidth={isActive ? 2.3 : 1.9} />
-              <Text style={{ fontSize: 9.5, fontWeight: isActive ? '600' : '500', color: isActive ? C.accent : C.fg3 }}>{meta.label}</Text>
+              <Text style={{ fontSize: 12, fontWeight: isActive ? '600' : '500', color: isActive ? C.accent : C.fg3 }}>{meta.label}</Text>
             </Pressable>
           );
         })}

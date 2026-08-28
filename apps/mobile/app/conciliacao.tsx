@@ -89,26 +89,26 @@ export default function Conciliacao() {
       <Card style={{ padding: 12, borderLeftWidth: 3, borderLeftColor: cor }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '600', color: C.fg0, marginBottom: 4 }}>
+            <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '600', color: C.fg0, marginBottom: 4 }}>
               {t.descricao}
             </Text>
             <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
               <Badge tone={statusTone[t.status] ?? 'neutral'}>{t.status}</Badge>
-              <Text style={{ fontSize: 11, color: C.fg3 }}>{fmtDiaMes(t.data)}</Text>
+              <Text style={{ fontSize: 13, color: C.fg3 }}>{fmtDiaMes(t.data)}</Text>
             </View>
           </View>
-          <Text style={{ fontFamily: 'monospace', fontSize: 14.5, fontWeight: '700', color: cor }}>
+          <Text style={{ fontFamily: 'monospace', fontSize: 15, fontWeight: '700', color: cor }}>
             {fmtMoeda(t.valor)}
           </Text>
         </View>
 
         {t.status === 'pendente' && melhor && (
           <View style={{ marginTop: 10, borderTopWidth: 1, borderTopColor: C.bd1, paddingTop: 9 }}>
-            <Text style={{ fontSize: 11, color: C.fg3, marginBottom: 2 }}>
+            <Text style={{ fontSize: 13, color: C.fg3, marginBottom: 2 }}>
               Sugestão · {melhor.label} · {melhor.valorExato ? 'valor exato' : 'valor aprox.'}
               {melhor.diffDias > 0 ? ' · ' + melhor.diffDias + 'd' : ''}
             </Text>
-            <Text numberOfLines={1} style={{ fontSize: 12, color: C.fg1, marginBottom: 8 }}>
+            <Text numberOfLines={1} style={{ fontSize: 14, color: C.fg1, marginBottom: 8 }}>
               {melhor.descricao} — {fmtMoeda(melhor.valor)}
             </Text>
             <Pressable
@@ -116,13 +116,13 @@ export default function Conciliacao() {
               disabled={conciliar.isPending}
               style={{ backgroundColor: C.bg2, borderRadius: 8, paddingVertical: 9, alignItems: 'center' }}
             >
-              <Text style={{ color: C.accent, fontSize: 12.5, fontWeight: '600' }}>Conciliar com esta sugestão</Text>
+              <Text style={{ color: C.accent, fontSize: 14, fontWeight: '600' }}>Conciliar com esta sugestão</Text>
             </Pressable>
           </View>
         )}
 
         {t.status === 'pendente' && !melhor && (
-          <Text style={{ fontSize: 11, color: C.fg4, marginTop: 8 }}>Sem sugestão automática.</Text>
+          <Text style={{ fontSize: 13, color: C.fg4, marginTop: 8 }}>Sem sugestão automática.</Text>
         )}
       </Card>
     );
@@ -158,10 +158,10 @@ export default function Conciliacao() {
             <Chips options={FILTROS} value={filtro} onChange={setFiltro} />
             {msg && (
               <Card style={{ padding: 10, borderLeftWidth: 3, borderLeftColor: C.info }}>
-                <Text style={{ fontSize: 12, color: C.fg1 }}>{msg}</Text>
+                <Text style={{ fontSize: 14, color: C.fg1 }}>{msg}</Text>
               </Card>
             )}
-            <Text style={{ fontSize: 11, color: C.fg4 }}>
+            <Text style={{ fontSize: 13, color: C.fg4 }}>
               O raio ⚡ roda a conciliação automática. Importar OFX/CSV fica no CRM web.
             </Text>
           </View>

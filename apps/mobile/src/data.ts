@@ -490,7 +490,15 @@ export function useFluxoCaixa(empresaId?: string, horizonte: string = '30', sald
 }
 
 /* ---------- DRE ---------- */
-export interface LinhaDRE { rotulo: string; valor: number; tipo?: string; destaque?: boolean; nivel?: number }
+/** Espelha `GET /relatorios/dre`: a API manda `label`/`tipo`. A interface antiga
+ *  declarava `rotulo`/`destaque`/`nivel`, que não existem na resposta — o DRE do
+ *  celular vinha renderizando a tabela SEM os nomes das linhas, só os valores. */
+export interface LinhaDRE {
+  chave: string;
+  label: string;
+  valor: number;
+  tipo: 'receita' | 'deducao' | 'subtotal' | 'resultado';
+}
 export interface DreResp {
   periodo: { tipo: string; inicio: string; fim: string };
   receitaLiquida: number;
@@ -514,15 +522,29 @@ export function useDre(empresaId?: string, periodo = 'mes') {
 }
 
 /* ---------- Dashboard executivo ---------- */
+/**
+ * Espelha `GET /financeiro/dashboard-executivo`.
+ *
+ * A interface anterior descrevia outra resposta inteira (receita/despesa/lucro/
+ * margemPct/inadimplencia, e topCategorias com {nome,valor}) — nada disso é
+ * enviado. A tela mostrava R$ 0,00 em todos os indicadores e "R$ NaN" na lista.
+ * O `[k: string]: unknown` no fim é que escondia o erro: com index signature,
+ * qualquer acesso passa no typecheck. Por isso ele não volta aqui.
+ */
+export interface TopItem { label: string; total: number }
+
 export interface ExecutivoResp {
-  receita: { atual: number; anterior: number };
-  despesa: { atual: number; anterior: number };
-  lucro: { atual: number; anterior: number };
-  margemPct: number;
-  ticketMedio?: number;
-  inadimplencia?: { valor: number; qtd: number };
-  topCategorias?: { nome: string; valor: number }[];
-  [k: string]: unknown;
+  risco: {
+    contasVencidas: number;
+    valorVencido: number;
+    recebimentosVencidos: number;
+    valorAReceberVencido: number;
+  };
+  topClientes: TopItem[];
+  topFornecedores: TopItem[];
+  topCategorias: TopItem[];
+  topCentrosCusto: TopItem[];
+  agenda: { tipo: string; descricao: string; parte: string | null; valor: number; data: string; dias: number }[];
 }
 
 export function useDashboardExecutivo(empresaId?: string, periodo = 'mes') {
@@ -677,7 +699,10 @@ export function useOportunidades(empresaId?: string) {
   return useQuery({
     queryKey: ['oportunidades', empresaId],
     queryFn: async () =>
-      (await api.get<{ data: Oportunidade[] }>('/oportunidades', { params: { empresaId, pageSize: 200 } })).data.data,
+      // `/oportunidades` devolve um ARRAY, não um envelope paginado. O `.data.data`
+      // daqui virava undefined — a query estourava ("Query data cannot be undefined")
+      // e o Pipeline mostrava 0 oportunidades mesmo com negócios em aberto.
+      (await api.get<Oportunidade[]>('/oportunidades', { params: { empresaId, pageSize: 200 } })).data,
     enabled: enabled(empresaId),
   });
 }

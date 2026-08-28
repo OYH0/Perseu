@@ -54,34 +54,38 @@ export default function Dre() {
 
             {d.avisoCentro && (
               <Card style={{ padding: 11, borderLeftWidth: 3, borderLeftColor: C.warning }}>
-                <Text style={{ fontSize: 12, color: C.warning }}>{d.avisoCentro}</Text>
+                <Text style={{ fontSize: 14, color: C.warning }}>{d.avisoCentro}</Text>
               </Card>
             )}
 
             <Section title="Demonstrativo">
               <Card style={{ padding: 0 }}>
-                {d.linhas.map((l, i) => (
+                {d.linhas.map((l, i) => {
+                  const destaque = l.tipo === 'subtotal' || l.tipo === 'resultado';
+                  return (
                   <View
-                    key={`${l.rotulo}-${i}`}
+                    key={l.chave}
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
                       paddingVertical: 10,
                       paddingHorizontal: 12,
-                      paddingLeft: 12 + (l.nivel ?? 0) * 12,
+                      // dedução recua: mostra que ela desce do subtotal acima.
+                      paddingLeft: l.tipo === 'deducao' ? 24 : 12,
                       borderBottomWidth: i < d.linhas.length - 1 ? 1 : 0,
                       borderBottomColor: C.bd1,
-                      backgroundColor: l.destaque ? C.bg2 : 'transparent',
+                      backgroundColor: destaque ? C.bg2 : 'transparent',
                     }}
                   >
-                    <Text numberOfLines={1} style={{ flex: 1, fontSize: 12.5, color: l.destaque ? C.fg0 : C.fg1, fontWeight: l.destaque ? '700' : '400' }}>
-                      {l.rotulo}
+                    <Text numberOfLines={1} style={{ flex: 1, fontSize: 14, color: destaque ? C.fg0 : C.fg1, fontWeight: destaque ? '700' : '400' }}>
+                      {l.label}
                     </Text>
-                    <Text style={{ fontFamily: 'monospace', fontSize: 12.5, fontWeight: l.destaque ? '700' : '500', color: l.valor < 0 ? C.danger : l.destaque ? C.fg0 : C.fg1 }}>
+                    <Text style={{ fontFamily: 'monospace', fontSize: 14, fontWeight: destaque ? '700' : '500', color: l.valor < 0 ? C.danger : destaque ? C.fg0 : C.fg1 }}>
                       {fmtMoeda(l.valor)}
                     </Text>
                   </View>
-                ))}
+                  );
+                })}
               </Card>
             </Section>
           </>

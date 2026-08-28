@@ -20,7 +20,7 @@ export function Badge({ tone = 'neutral', dot, children, style }: { tone?: Tone;
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 5, backgroundColor: bg, alignSelf: 'flex-start' }, style]}>
       {dot && <View style={{ width: 5, height: 5, borderRadius: 5, backgroundColor: fg }} />}
-      <Text style={{ fontSize: 11, fontWeight: '500', color: fg }}>{children}</Text>
+      <Text style={{ fontSize: 13, fontWeight: '500', color: fg }}>{children}</Text>
     </View>
   );
 }
@@ -49,7 +49,7 @@ export function KPI({ label, value, sub, tone = 'neutral', icon, trend }: { labe
   return (
     <Card style={{ padding: 13, flex: 1 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
-        <Text style={{ fontSize: 10, color: C.fg3, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 }}>{label}</Text>
+        <Text style={{ fontSize: 12, color: C.fg3, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 }}>{label}</Text>
         {icon && <View style={{ width: 22, height: 22, borderRadius: 6, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>}
       </View>
       <Text style={{ fontFamily: MONO, fontSize: 21, fontWeight: '700', color: tone === 'neutral' ? C.fg0 : fg, letterSpacing: -0.4 }}>{value}</Text>
@@ -58,10 +58,10 @@ export function KPI({ label, value, sub, tone = 'neutral', icon, trend }: { labe
           {trend && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 1 }}>
               {trend.dir === 'up' ? <Icons.arrowUp size={9} color={C.success} /> : <Icons.arrowDown size={9} color={C.danger} />}
-              <Text style={{ color: trend.dir === 'up' ? C.success : C.danger, fontWeight: '500', fontSize: 10.5 }}>{trend.value}</Text>
+              <Text style={{ color: trend.dir === 'up' ? C.success : C.danger, fontWeight: '500', fontSize: 12 }}>{trend.value}</Text>
             </View>
           )}
-          <Text style={{ fontSize: 10.5, color: C.fg3 }}>{sub}</Text>
+          <Text style={{ fontSize: 12, color: C.fg3 }}>{sub}</Text>
         </View>
       )}
     </Card>
@@ -76,7 +76,7 @@ export function TopBar({ title, subtitle, leading, trailing, padBottom = 12 }: {
       {leading}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text numberOfLines={1} style={{ fontSize: 18, fontWeight: '700', letterSpacing: -0.36, color: C.fg0 }}>{title}</Text>
-        {subtitle && <Text numberOfLines={1} style={{ fontSize: 11.5, color: C.fg3, marginTop: 2 }}>{subtitle}</Text>}
+        {subtitle && <Text numberOfLines={1} style={{ fontSize: 13, color: C.fg3, marginTop: 2 }}>{subtitle}</Text>}
       </View>
       {trailing}
     </View>
@@ -95,7 +95,7 @@ export function IconBtn({ children, onPress, badge, active }: { children: ReactN
       {children}
       {badge && (
         <View style={{ position: 'absolute', top: -3, right: -3, minWidth: 16, height: 16, paddingHorizontal: 4, backgroundColor: C.danger, borderRadius: 16, borderWidth: 2, borderColor: C.bg0, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: '#fff', fontSize: 9.5, fontWeight: '700' }}>{badge}</Text>
+          <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{badge}</Text>
         </View>
       )}
     </Pressable>
@@ -107,7 +107,7 @@ export function Section({ title, action, children, style }: { title: string; act
   return (
     <View style={style}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 8 }}>
-        <Text style={{ fontSize: 13, fontWeight: '600', color: C.fg1, letterSpacing: -0.13 }}>{title}</Text>
+        <Text style={{ fontSize: 15, fontWeight: '600', color: C.fg1, letterSpacing: -0.13 }}>{title}</Text>
         {action}
       </View>
       {children}
@@ -125,8 +125,8 @@ export function ListRow({ icon, title, desc, right, tone = 'neutral', onPress, l
     }, pressed && onPress && { backgroundColor: C.bg2 }]}>
       {icon !== undefined && <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} style={{ fontSize: 13.5, fontWeight: '500', color: C.fg0 }}>{title}</Text>
-        {desc && <Text numberOfLines={1} style={{ fontSize: 11.5, color: C.fg3, marginTop: 1 }}>{desc}</Text>}
+        <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '500', color: C.fg0 }}>{title}</Text>
+        {desc && <Text numberOfLines={1} style={{ fontSize: 13, color: C.fg3, marginTop: 1 }}>{desc}</Text>}
       </View>
       {right}
     </Pressable>
@@ -152,7 +152,7 @@ export function Chips({ options, value, onChange }: { options: string[]; value: 
               onPress={() => onChange(f)}
               style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 99, backgroundColor: active ? C.accent : C.bg2, borderWidth: 1, borderColor: active ? C.accent : C.bd1 }}
             >
-              <Text style={{ color: active ? '#fff' : C.fg1, fontSize: 12, fontWeight: '500' }}>{f}</Text>
+              <Text style={{ color: active ? '#fff' : C.fg1, fontSize: 14, fontWeight: '500' }}>{f}</Text>
             </Pressable>
           );
         })}
@@ -211,5 +211,5 @@ export function Bars({ data, height = 100 }: { data: { m: string; rec: number; d
 
 /* ---------- Empty / Loading ---------- */
 export function Hint({ text }: { text: string }) {
-  return <Text style={{ fontSize: 12, color: C.fg3, textAlign: 'center', paddingVertical: 32 }}>{text}</Text>;
+  return <Text style={{ fontSize: 14, color: C.fg3, textAlign: 'center', paddingVertical: 32 }}>{text}</Text>;
 }

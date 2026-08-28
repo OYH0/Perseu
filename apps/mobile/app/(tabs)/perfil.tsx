@@ -32,7 +32,7 @@ export default function Perfil() {
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: '600', color: C.fg0 }}>{usuario.nome}</Text>
-            <Text numberOfLines={1} style={{ fontSize: 12, color: C.fg3, marginBottom: 6 }}>{usuario.email}</Text>
+            <Text numberOfLines={1} style={{ fontSize: 14, color: C.fg3, marginBottom: 6 }}>{usuario.email}</Text>
             <Badge tone={isMaster ? 'warning' : 'info'}>{PAPEL_LABEL[usuario.papel] ?? usuario.papel}</Badge>
           </View>
         </Card>
@@ -93,7 +93,7 @@ export default function Perfil() {
 
         <Pressable onPress={logout} style={({ pressed }) => [{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, padding: 12 }, pressed && { opacity: 0.6 }]}>
           <Icons.logout size={14} color={C.danger} />
-          <Text style={{ color: C.danger, fontSize: 13, fontWeight: '500' }}>Sair</Text>
+          <Text style={{ color: C.danger, fontSize: 15, fontWeight: '500' }}>Sair</Text>
         </Pressable>
       </View>
     </ScrollView>
@@ -104,7 +104,7 @@ function Stat({ value, label }: { value: string; label: string }) {
   return (
     <Card style={{ padding: 12, flex: 1, alignItems: 'center' }}>
       <Text style={{ fontFamily: 'monospace', fontSize: 20, fontWeight: '700', color: C.fg0 }}>{value}</Text>
-      <Text style={{ fontSize: 10.5, color: C.fg3, marginTop: 2 }}>{label}</Text>
+      <Text style={{ fontSize: 12, color: C.fg3, marginTop: 2 }}>{label}</Text>
     </Card>
   );
 }

@@ -20,8 +20,8 @@ export function FormSheet({
         <View style={{ backgroundColor: C.bg1, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderWidth: 1, borderColor: C.bd2, maxHeight: '88%', paddingBottom: Math.max(insets.bottom, 12) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: C.bd1 }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 15, fontWeight: '700', color: C.fg0 }}>{title}</Text>
-              {subtitle && <Text style={{ fontSize: 11.5, color: C.fg3, marginTop: 2 }}>{subtitle}</Text>}
+              <Text style={{ fontSize: 16, fontWeight: '700', color: C.fg0 }}>{title}</Text>
+              {subtitle && <Text style={{ fontSize: 13, color: C.fg3, marginTop: 2 }}>{subtitle}</Text>}
             </View>
             <Pressable onPress={onClose} hitSlop={10} style={{ width: 32, height: 32, borderRadius: 9, backgroundColor: C.bg2, alignItems: 'center', justifyContent: 'center' }}>
               <Icons.x size={15} color={C.fg1} />
@@ -32,18 +32,18 @@ export function FormSheet({
             {children}
             {erro && (
               <View style={{ backgroundColor: C.dangerSoft, borderRadius: 8, padding: 10 }}>
-                <Text style={{ color: C.danger, fontSize: 12.5 }}>{erro}</Text>
+                <Text style={{ color: C.danger, fontSize: 14 }}>{erro}</Text>
               </View>
             )}
           </ScrollView>
 
           <View style={{ flexDirection: 'row', gap: 10, padding: 16, borderTopWidth: 1, borderTopColor: C.bd1 }}>
             <Pressable onPress={onClose} disabled={submitting} style={({ pressed }) => [{ flex: 1, paddingVertical: 13, borderRadius: 11, borderWidth: 1, borderColor: C.bd2, alignItems: 'center' }, pressed && { opacity: 0.7 }]}>
-              <Text style={{ color: C.fg1, fontSize: 14, fontWeight: '500' }}>Cancelar</Text>
+              <Text style={{ color: C.fg1, fontSize: 15, fontWeight: '500' }}>Cancelar</Text>
             </Pressable>
             <Pressable onPress={onSubmit} disabled={submitting} style={({ pressed }) => [{ flex: 1.4, paddingVertical: 13, borderRadius: 11, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 }, pressed && { opacity: 0.85 }, submitting && { opacity: 0.7 }]}>
               {submitting && <ActivityIndicator color="#fff" size="small" />}
-              <Text style={{ color: '#fff', fontSize: 14, fontWeight: '600' }}>{submitting ? 'Salvando…' : submitLabel}</Text>
+              <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600' }}>{submitting ? 'Salvando…' : submitLabel}</Text>
             </Pressable>
           </View>
         </View>
@@ -87,8 +87,8 @@ export function ActionSheet({
         <View style={{ backgroundColor: C.bg1, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderWidth: 1, borderColor: C.bd2, paddingBottom: Math.max(insets.bottom, 12) }}>
           <View style={{ padding: 16, borderBottomWidth: 1, borderBottomColor: C.bd1, flexDirection: 'row', alignItems: 'center' }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 15, fontWeight: '700', color: C.fg0 }}>{title}</Text>
-              {subtitle && <Text numberOfLines={1} style={{ fontSize: 11.5, color: C.fg3, marginTop: 2 }}>{subtitle}</Text>}
+              <Text style={{ fontSize: 16, fontWeight: '700', color: C.fg0 }}>{title}</Text>
+              {subtitle && <Text numberOfLines={1} style={{ fontSize: 13, color: C.fg3, marginTop: 2 }}>{subtitle}</Text>}
             </View>
             <Pressable onPress={onClose} hitSlop={10} style={{ width: 32, height: 32, borderRadius: 9, backgroundColor: C.bg2, alignItems: 'center', justifyContent: 'center' }}>
               <Icons.x size={15} color={C.fg1} />
@@ -114,8 +114,8 @@ export function ActionSheet({
                     </View>
                   )}
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 14, fontWeight: '600', color: a.tone === 'danger' ? C.danger : C.fg0 }}>{a.label}</Text>
-                    {a.desc && <Text style={{ fontSize: 11.5, color: C.fg3, marginTop: 1 }}>{a.desc}</Text>}
+                    <Text style={{ fontSize: 15, fontWeight: '600', color: a.tone === 'danger' ? C.danger : C.fg0 }}>{a.label}</Text>
+                    {a.desc && <Text style={{ fontSize: 13, color: C.fg3, marginTop: 1 }}>{a.desc}</Text>}
                   </View>
                 </Pressable>
               );
@@ -161,20 +161,20 @@ export function SelectField({
     <View style={{ gap: 6 }}>
       <Text style={labelStyle}>{label}</Text>
       <Pressable onPress={() => options.length > 0 && setOpen(true)} style={[fieldStyle, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
-        <Text style={{ color: value ? C.fg0 : C.fg4, fontSize: 15 }}>{value || placeholder}</Text>
+        <Text style={{ color: value ? C.fg0 : C.fg4, fontSize: 16 }}>{value || placeholder}</Text>
         <Icons.chevDown size={16} color={C.fg3} />
       </Pressable>
 
       <Modal visible={open} animationType="fade" transparent onRequestClose={() => setOpen(false)}>
         <Pressable onPress={() => setOpen(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: 28 }}>
           <View style={{ backgroundColor: C.bg1, borderRadius: 16, borderWidth: 1, borderColor: C.bd2, maxHeight: '70%', overflow: 'hidden' }}>
-            <Text style={{ fontSize: 13, fontWeight: '600', color: C.fg1, padding: 14, borderBottomWidth: 1, borderBottomColor: C.bd1 }}>{label}</Text>
+            <Text style={{ fontSize: 15, fontWeight: '600', color: C.fg1, padding: 14, borderBottomWidth: 1, borderBottomColor: C.bd1 }}>{label}</Text>
             <ScrollView>
               {options.map((opt) => {
                 const sel = opt === value;
                 return (
                   <Pressable key={opt} onPress={() => { onChange(opt); setOpen(false); }} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 13, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: C.bd1 }, pressed && { backgroundColor: C.bg2 }]}>
-                    <Text style={{ color: sel ? C.accent : C.fg0, fontSize: 14, fontWeight: sel ? '600' : '400' }}>{opt}</Text>
+                    <Text style={{ color: sel ? C.accent : C.fg0, fontSize: 15, fontWeight: sel ? '600' : '400' }}>{opt}</Text>
                     {sel && <Icons.check size={16} color={C.accent} />}
                   </Pressable>
                 );
@@ -187,5 +187,5 @@ export function SelectField({
   );
 }
 
-const labelStyle = { fontSize: 11, color: C.fg3, fontWeight: '600' as const, textTransform: 'uppercase' as const, letterSpacing: 0.5 };
-const fieldStyle = { backgroundColor: C.bg2, borderWidth: 1, borderColor: C.bd1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, color: C.fg0 } as const;
+const labelStyle = { fontSize: 13, color: C.fg3, fontWeight: '600' as const, textTransform: 'uppercase' as const, letterSpacing: 0.5 };
+const fieldStyle = { backgroundColor: C.bg2, borderWidth: 1, borderColor: C.bd1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, color: C.fg0 } as const;

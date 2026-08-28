@@ -66,7 +66,7 @@ export default function Home() {
         {/* Hero — receita do mês */}
         <GradientCard colors={[`${C.accent}30`, C.bg1]} locations={[0, 0.55]} style={{ padding: 16, borderColor: `${C.accent}30` }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <Text style={{ fontSize: 10.5, color: C.accent, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.6 }}>Receita do mês</Text>
+            <Text style={{ fontSize: 12, color: C.accent, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.6 }}>Receita do mês</Text>
             {k && variacao(k.receitaHoje, k.receitaAnterior) && (
               <Badge tone={variacao(k.receitaHoje, k.receitaAnterior)!.dir === 'up' ? 'success' : 'danger'} dot>
                 {(variacao(k.receitaHoje, k.receitaAnterior)!.dir === 'up' ? '+' : '-') + variacao(k.receitaHoje, k.receitaAnterior)!.value}
@@ -77,8 +77,8 @@ export default function Home() {
             {k ? fmtMoeda(k.receitaHoje) : '—'}
           </Text>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
-            <Text style={{ fontSize: 11.5, color: C.fg2 }}>Lucro: <Text style={{ color: C.fg0, fontWeight: '600' }}>{k ? fmtCompact(k.lucroLiquido) : '—'}</Text></Text>
-            <Text style={{ fontSize: 11.5, color: C.fg2 }}>Margem {margem}%</Text>
+            <Text style={{ fontSize: 13, color: C.fg2 }}>Lucro: <Text style={{ color: C.fg0, fontWeight: '600' }}>{k ? fmtCompact(k.lucroLiquido) : '—'}</Text></Text>
+            <Text style={{ fontSize: 13, color: C.fg2 }}>Margem {margem}%</Text>
           </View>
         </GradientCard>
 
@@ -97,10 +97,10 @@ export default function Home() {
         {/* Gráfico */}
         <Card style={{ padding: 14 }}>
           <View style={{ marginBottom: 10 }}>
-            <Text style={{ fontSize: 13, fontWeight: '600', color: C.fg0 }}>Receitas vs Despesas</Text>
-            <Text style={{ fontSize: 11, color: C.fg3 }}>Últimos 6 meses</Text>
+            <Text style={{ fontSize: 15, fontWeight: '600', color: C.fg0 }}>Receitas vs Despesas</Text>
+            <Text style={{ fontSize: 13, color: C.fg3 }}>Últimos 6 meses</Text>
           </View>
-          {barras.length > 0 ? <Bars data={barras} /> : <Text style={{ fontSize: 12, color: C.fg3, paddingVertical: 20, textAlign: 'center' }}>Sem dados no período</Text>}
+          {barras.length > 0 ? <Bars data={barras} /> : <Text style={{ fontSize: 14, color: C.fg3, paddingVertical: 20, textAlign: 'center' }}>Sem dados no período</Text>}
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 14, marginTop: 8 }}>
             <Legend color={C.success} label="Receitas" />
             <Legend color={C.danger} label="Despesas" />
@@ -115,7 +115,7 @@ export default function Home() {
         </Section>
 
         {/* Alertas recentes */}
-        <Section title="Alertas recentes" action={<Pressable onPress={() => router.push('/alertas')}><Text style={{ color: C.accent, fontSize: 12, fontWeight: '500' }}>Ver todos</Text></Pressable>}>
+        <Section title="Alertas recentes" action={<Pressable onPress={() => router.push('/alertas')}><Text style={{ color: C.accent, fontSize: 14, fontWeight: '500' }}>Ver todos</Text></Pressable>}>
           <Card style={{ padding: 0 }}>
             {(alertasQ.data?.data ?? []).slice(0, 4).map((a, i, arr) => (
               <ListRow
@@ -128,7 +128,7 @@ export default function Home() {
               />
             ))}
             {(!alertasQ.data || alertasQ.data.data.length === 0) && (
-              <Text style={{ fontSize: 12, color: C.fg3, padding: 16, textAlign: 'center' }}>Nenhum alerta ativo 🎉</Text>
+              <Text style={{ fontSize: 14, color: C.fg3, padding: 16, textAlign: 'center' }}>Nenhum alerta ativo 🎉</Text>
             )}
           </Card>
         </Section>
@@ -139,21 +139,21 @@ export default function Home() {
             {movimentados.slice(0, 4).map((it, i, arr) => (
               <ListRow
                 key={it.itemId}
-                icon={<Text style={{ fontFamily: 'monospace', fontSize: 11, fontWeight: '700', color: C.fg2 }}>{i + 1}</Text>}
+                icon={<Text style={{ fontFamily: 'monospace', fontSize: 13, fontWeight: '700', color: C.fg2 }}>{i + 1}</Text>}
                 title={it.nome}
                 desc={`↑ ${it.entradas} · ↓ ${it.saidas}`}
                 tone="neutral"
                 right={
                   <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={{ fontFamily: 'monospace', fontSize: 14, fontWeight: '600', color: C.fg0 }}>{it.totalMovimentacoes}</Text>
-                    <Text style={{ fontSize: 10, color: C.fg3 }}>movim.</Text>
+                    <Text style={{ fontFamily: 'monospace', fontSize: 15, fontWeight: '600', color: C.fg0 }}>{it.totalMovimentacoes}</Text>
+                    <Text style={{ fontSize: 12, color: C.fg3 }}>movim.</Text>
                   </View>
                 }
                 last={i === arr.length - 1}
               />
             ))}
             {movimentados.length === 0 && (
-              <Text style={{ fontSize: 12, color: C.fg3, padding: 16, textAlign: 'center' }}>Sem movimentações no período</Text>
+              <Text style={{ fontSize: 14, color: C.fg3, padding: 16, textAlign: 'center' }}>Sem movimentações no período</Text>
             )}
           </Card>
         </Section>
@@ -166,7 +166,7 @@ function Legend({ color, label }: { color: string; label: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
       <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: color }} />
-      <Text style={{ fontSize: 11, color: C.fg2 }}>{label}</Text>
+      <Text style={{ fontSize: 13, color: C.fg2 }}>{label}</Text>
     </View>
   );
 }
@@ -180,7 +180,7 @@ function Shortcut({ label, icon, tone, onPress }: { label: string; icon: IconNam
       <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
         <Icon size={18} color={fg} />
       </View>
-      <Text style={{ fontSize: 11, fontWeight: '500', color: C.fg1 }}>{label}</Text>
+      <Text style={{ fontSize: 13, fontWeight: '500', color: C.fg1 }}>{label}</Text>
     </Pressable>
   );
 }

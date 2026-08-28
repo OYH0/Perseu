@@ -36,15 +36,15 @@ export default function Clientes() {
           return (
             <Card style={{ padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <View style={{ width: 40, height: 40, borderRadius: 40, backgroundColor: C.infoSoft, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: C.info, fontWeight: '700', fontSize: 14 }}>{ini}</Text>
+                <Text style={{ color: C.info, fontWeight: '700', fontSize: 15 }}>{ini}</Text>
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '600', color: C.fg0 }}>{c.nome}</Text>
-                <Text numberOfLines={1} style={{ fontSize: 11.5, color: C.fg3, marginTop: 1 }}>{c.telefone ?? c.email ?? c.cpfCnpj ?? '—'}</Text>
+                <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '600', color: C.fg0 }}>{c.nome}</Text>
+                <Text numberOfLines={1} style={{ fontSize: 13, color: C.fg3, marginTop: 1 }}>{c.telefone ?? c.email ?? c.cpfCnpj ?? '—'}</Text>
               </View>
               <View style={{ alignItems: 'flex-end', gap: 4 }}>
                 <Badge tone={c.segmento === 'PJ' ? 'violet' : 'info'}>{c.segmento}</Badge>
-                {c.totalCompras > 0 && <Text style={{ fontFamily: 'monospace', fontSize: 11.5, color: C.fg2 }}>{fmtMoeda(c.totalCompras)}</Text>}
+                {c.totalCompras > 0 && <Text style={{ fontFamily: 'monospace', fontSize: 13, color: C.fg2 }}>{fmtMoeda(c.totalCompras)}</Text>}
               </View>
             </Card>
           );

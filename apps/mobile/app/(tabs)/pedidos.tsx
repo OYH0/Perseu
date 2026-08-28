@@ -53,17 +53,17 @@ export default function Pedidos() {
             <Card key={p.id} style={{ padding: 13 }} onPress={() => router.push({ pathname: '/pedido/[id]', params: { id: p.id } })}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={{ fontFamily: 'monospace', fontSize: 11, color: C.fg3, marginBottom: 2 }}>{p.numero}</Text>
-                  <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '600', color: C.fg0 }}>{parte}</Text>
+                  <Text style={{ fontFamily: 'monospace', fontSize: 13, color: C.fg3, marginBottom: 2 }}>{p.numero}</Text>
+                  <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '600', color: C.fg0 }}>{parte}</Text>
                 </View>
                 <Badge tone={statusTone[p.status] ?? 'neutral'} dot>{p.status}</Badge>
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, borderTopWidth: 1, borderTopColor: C.bd1 }}>
                 <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
                   <Badge tone={tipoTone[p.tipo] ?? 'neutral'}>{p.tipo}</Badge>
-                  <Text style={{ fontFamily: 'monospace', fontSize: 11, color: C.fg3 }}>{fmtDiaMes(p.data)}</Text>
+                  <Text style={{ fontFamily: 'monospace', fontSize: 13, color: C.fg3 }}>{fmtDiaMes(p.data)}</Text>
                 </View>
-                <Text style={{ fontFamily: 'monospace', fontSize: 15, fontWeight: '700', color: C.fg0 }}>{fmtMoeda(Number(p.valorTotal))}</Text>
+                <Text style={{ fontFamily: 'monospace', fontSize: 16, fontWeight: '700', color: C.fg0 }}>{fmtMoeda(Number(p.valorTotal))}</Text>
               </View>
             </Card>
           );

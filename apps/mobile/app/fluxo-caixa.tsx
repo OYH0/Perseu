@@ -62,14 +62,14 @@ export default function FluxoCaixa() {
                     return (
                       <Card key={d.data} style={{ padding: 11 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                          <Text style={{ fontFamily: 'monospace', fontSize: 12, color: C.fg2, width: 46 }}>{ddmm(d.data)}</Text>
+                          <Text style={{ fontFamily: 'monospace', fontSize: 14, color: C.fg2, width: 46 }}>{ddmm(d.data)}</Text>
                           <View style={{ flex: 1, gap: 2 }}>
-                            {entra > 0 && <Text style={{ fontSize: 12, color: C.success }}>+ {fmtMoeda(entra)}</Text>}
-                            {sai > 0 && <Text style={{ fontSize: 12, color: C.danger }}>− {fmtMoeda(sai)}</Text>}
+                            {entra > 0 && <Text style={{ fontSize: 14, color: C.success }}>+ {fmtMoeda(entra)}</Text>}
+                            {sai > 0 && <Text style={{ fontSize: 14, color: C.danger }}>− {fmtMoeda(sai)}</Text>}
                           </View>
                           <View style={{ alignItems: 'flex-end' }}>
-                            <Text style={{ fontSize: 10, color: C.fg3 }}>acumulado</Text>
-                            <Text style={{ fontFamily: 'monospace', fontSize: 13, fontWeight: '700', color: d.saldoAcumulado >= 0 ? C.fg0 : C.danger }}>
+                            <Text style={{ fontSize: 12, color: C.fg3 }}>acumulado</Text>
+                            <Text style={{ fontFamily: 'monospace', fontSize: 15, fontWeight: '700', color: d.saldoAcumulado >= 0 ? C.fg0 : C.danger }}>
                               {fmtCompact(d.saldoAcumulado)}
                             </Text>
                           </View>

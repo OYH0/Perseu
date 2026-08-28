@@ -157,7 +157,7 @@ function AjusteForm({ item, open, onClose, onBack }: { item: ItemEstoque; open: 
   return (
     <FormSheet open={open} onClose={onBack} title="Perda / ajuste" subtitle={item.nome} onSubmit={submit} submitting={criar.isPending} submitLabel="Registrar" erro={erro}>
       <SelectField label="Motivo" value={motivoLabel} options={MOTIVOS.map((m) => m.label)} onChange={setMotivoLabel} />
-      <Text style={{ fontSize: 11.5, color: motivo.tipo === 'entrada' ? C.success : C.warning }}>
+      <Text style={{ fontSize: 13, color: motivo.tipo === 'entrada' ? C.success : C.warning }}>
         {motivo.tipo === 'entrada' ? '↑ Soma ao estoque' : '↓ Baixa do estoque'}
       </Text>
       <LabeledInput label="Quantidade" value={qtd} onChangeText={setQtd} placeholder="0" keyboardType="decimal-pad" autoFocus />
@@ -179,8 +179,8 @@ function ExtratoSheet({ item, open, onClose }: { item: ItemEstoque; open: boolea
         <View style={{ backgroundColor: C.bg1, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderWidth: 1, borderColor: C.bd2, maxHeight: '85%', paddingBottom: Math.max(insets.bottom, 12) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: C.bd1 }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 15, fontWeight: '700', color: C.fg0 }}>Extrato</Text>
-              <Text numberOfLines={1} style={{ fontSize: 11.5, color: C.fg3, marginTop: 2 }}>{item.nome}</Text>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: C.fg0 }}>Extrato</Text>
+              <Text numberOfLines={1} style={{ fontSize: 13, color: C.fg3, marginTop: 2 }}>{item.nome}</Text>
             </View>
             <Pressable onPress={onClose} hitSlop={10} style={{ width: 32, height: 32, borderRadius: 9, backgroundColor: C.bg2, alignItems: 'center', justifyContent: 'center' }}>
               <Icons.x size={15} color={C.fg1} />
@@ -188,7 +188,7 @@ function ExtratoSheet({ item, open, onClose }: { item: ItemEstoque; open: boolea
           </View>
           <ScrollView contentContainerStyle={{ padding: 16, gap: 8 }}>
             {extratoQ.isLoading && <View style={{ padding: 20, alignItems: 'center' }}><ActivityIndicator color={C.accent} /></View>}
-            {extratoQ.data && movs.length === 0 && <Text style={{ fontSize: 12.5, color: C.fg3, textAlign: 'center', padding: 16 }}>Nenhuma movimentação registrada.</Text>}
+            {extratoQ.data && movs.length === 0 && <Text style={{ fontSize: 14, color: C.fg3, textAlign: 'center', padding: 16 }}>Nenhuma movimentação registrada.</Text>}
             {movs.map((m) => {
               const entrada = m.tipo === 'entrada';
               const cor = m.status === 'pendente' ? C.warning : m.status === 'recusada' ? C.danger : entrada ? C.success : C.info;
@@ -200,11 +200,11 @@ function ExtratoSheet({ item, open, onClose }: { item: ItemEstoque; open: boolea
               return (
                 <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 11, borderRadius: 11, borderWidth: 1, borderColor: C.bd1, backgroundColor: C.bg2, borderLeftWidth: 3, borderLeftColor: cor }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ fontSize: 13, fontWeight: '600', color: C.fg0 }}>{titulo}</Text>
-                    <Text style={{ fontSize: 11, color: C.fg3, marginTop: 1 }}>{quem} · {data}{m.status && m.status !== 'aprovada' ? ` · ${m.status}` : ''}</Text>
-                    {!!m.observacao && <Text numberOfLines={2} style={{ fontSize: 11, color: C.fg3, marginTop: 2, fontStyle: 'italic' }}>{m.observacao}</Text>}
+                    <Text style={{ fontSize: 15, fontWeight: '600', color: C.fg0 }}>{titulo}</Text>
+                    <Text style={{ fontSize: 13, color: C.fg3, marginTop: 1 }}>{quem} · {data}{m.status && m.status !== 'aprovada' ? ` · ${m.status}` : ''}</Text>
+                    {!!m.observacao && <Text numberOfLines={2} style={{ fontSize: 13, color: C.fg3, marginTop: 2, fontStyle: 'italic' }}>{m.observacao}</Text>}
                   </View>
-                  <Text style={{ fontFamily: 'monospace', fontSize: 15, fontWeight: '700', color: cor }}>{entrada ? '+' : '−'}{m.quantidade}</Text>
+                  <Text style={{ fontFamily: 'monospace', fontSize: 16, fontWeight: '700', color: cor }}>{entrada ? '+' : '−'}{m.quantidade}</Text>
                 </View>
               );
             })}

@@ -60,16 +60,16 @@ export default function Receitas() {
               <Card style={{ padding: 12, borderLeftWidth: 3, borderLeftColor: cor }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text numberOfLines={1} style={{ fontSize: 13.5, fontWeight: '600', color: C.fg0, marginBottom: 4 }}>{r.descricao}</Text>
+                    <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '600', color: C.fg0, marginBottom: 4 }}>{r.descricao}</Text>
                     <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                       <Badge tone="neutral">{r.categoria}{r.subcategoria ? ` › ${r.subcategoria}` : ''}</Badge>
-                      {r.cliente?.nome ? <Text style={{ fontSize: 11, color: C.fg3 }}>{r.cliente.nome}</Text> : null}
-                      <Text style={{ fontSize: 11, color: C.fg3 }}>{fmtDiaMes(r.data)}</Text>
+                      {r.cliente?.nome ? <Text style={{ fontSize: 13, color: C.fg3 }}>{r.cliente.nome}</Text> : null}
+                      <Text style={{ fontSize: 13, color: C.fg3 }}>{fmtDiaMes(r.data)}</Text>
                     </View>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={{ fontFamily: 'monospace', fontSize: 15, fontWeight: '700', color: C.fg0 }}>{fmtMoeda(Number(r.valor))}</Text>
-                    <Text style={{ fontSize: 10.5, color: cor, marginTop: 2 }}>{r.status}</Text>
+                    <Text style={{ fontFamily: 'monospace', fontSize: 16, fontWeight: '700', color: C.fg0 }}>{fmtMoeda(Number(r.valor))}</Text>
+                    <Text style={{ fontSize: 12, color: cor, marginTop: 2 }}>{r.status}</Text>
                   </View>
                 </View>
               </Card>

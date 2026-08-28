@@ -75,7 +75,7 @@ export default function Compras() {
               />
             </View>
             <Chips options={FILTROS} value={filtro} onChange={setFiltro} />
-            <Text style={{ fontSize: 11, color: C.fg4 }}>
+            <Text style={{ fontSize: 13, color: C.fg4 }}>
               A importação de XML fica no CRM web. Aqui você confere e aprova.
             </Text>
           </View>
@@ -92,22 +92,22 @@ export default function Compras() {
               <Card style={{ padding: 12, borderLeftWidth: 3, borderLeftColor: cor }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text numberOfLines={1} style={{ fontSize: 13.5, fontWeight: '600', color: C.fg0, marginBottom: 4 }}>
+                    <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '600', color: C.fg0, marginBottom: 4 }}>
                       {d.fornecedorNome ?? 'Fornecedor não identificado'}
                     </Text>
                     <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                       <Badge tone={tone}>{statusLabel[d.status] ?? d.status}</Badge>
                       {d.numeroNota && <Badge tone="neutral">NF {d.numeroNota}</Badge>}
                       {d._count?.itens != null && (
-                        <Text style={{ fontSize: 11, color: C.fg3 }}>{d._count.itens} itens</Text>
+                        <Text style={{ fontSize: 13, color: C.fg3 }}>{d._count.itens} itens</Text>
                       )}
                     </View>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={{ fontFamily: 'monospace', fontSize: 15, fontWeight: '700', color: C.fg0 }}>
+                    <Text style={{ fontFamily: 'monospace', fontSize: 16, fontWeight: '700', color: C.fg0 }}>
                       {d.valorTotal != null ? fmtMoeda(Number(d.valorTotal)) : '—'}
                     </Text>
-                    <Text style={{ fontSize: 10.5, color: C.fg3, marginTop: 2 }}>
+                    <Text style={{ fontSize: 12, color: C.fg3, marginTop: 2 }}>
                       {fmtDiaMes(d.dataEmissao ?? d.recebidoEm)}
                     </Text>
                   </View>

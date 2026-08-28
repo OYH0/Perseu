@@ -76,15 +76,15 @@ export default function Aprovacoes() {
               <Card style={{ padding: 13, borderLeftWidth: 3, borderLeftColor: cor, gap: 10 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ fontSize: 14, fontWeight: '600', color: C.fg0 }}>{a.item?.nome ?? 'Item'}</Text>
+                    <Text style={{ fontSize: 15, fontWeight: '600', color: C.fg0 }}>{a.item?.nome ?? 'Item'}</Text>
                     <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}>
                       <Badge tone={entrada ? 'success' : 'warning'}>{a.motivo ? (MOTIVO_LABEL[a.motivo] ?? a.motivo) : 'ajuste'}</Badge>
-                      <Text style={{ fontSize: 11, color: C.fg3 }}>por {a.createdBy?.nome ?? '—'}</Text>
+                      <Text style={{ fontSize: 13, color: C.fg3 }}>por {a.createdBy?.nome ?? '—'}</Text>
                     </View>
                   </View>
                   <Text style={{ fontFamily: 'monospace', fontSize: 20, fontWeight: '700', color: cor }}>{entrada ? '+' : '−'}{a.quantidade}</Text>
                 </View>
-                {!!a.observacao && <Text style={{ fontSize: 11.5, color: C.fg3, fontStyle: 'italic' }}>“{a.observacao}”</Text>}
+                {!!a.observacao && <Text style={{ fontSize: 13, color: C.fg3, fontStyle: 'italic' }}>“{a.observacao}”</Text>}
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   <Pressable
                     disabled={processando}
@@ -92,7 +92,7 @@ export default function Aprovacoes() {
                     style={({ pressed }) => [{ flex: 1, flexDirection: 'row', gap: 6, paddingVertical: 11, borderRadius: 10, backgroundColor: C.successSoft, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.7 }, processando && { opacity: 0.5 }]}
                   >
                     {processando ? <ActivityIndicator size="small" color={C.success} /> : <Icons.check size={15} color={C.success} />}
-                    <Text style={{ color: C.success, fontWeight: '600', fontSize: 13 }}>Aprovar</Text>
+                    <Text style={{ color: C.success, fontWeight: '600', fontSize: 15 }}>Aprovar</Text>
                   </Pressable>
                   <Pressable
                     disabled={processando}
@@ -100,7 +100,7 @@ export default function Aprovacoes() {
                     style={({ pressed }) => [{ flex: 1, flexDirection: 'row', gap: 6, paddingVertical: 11, borderRadius: 10, backgroundColor: C.dangerSoft, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.7 }, processando && { opacity: 0.5 }]}
                   >
                     <Icons.x size={15} color={C.danger} />
-                    <Text style={{ color: C.danger, fontWeight: '600', fontSize: 13 }}>Recusar</Text>
+                    <Text style={{ color: C.danger, fontWeight: '600', fontSize: 15 }}>Recusar</Text>
                   </Pressable>
                 </View>
               </Card>

@@ -62,13 +62,13 @@ export default function Leads() {
           <Card style={{ padding: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text numberOfLines={1} style={{ fontSize: 13.5, fontWeight: '600', color: C.fg0, marginBottom: 4 }}>
+                <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '600', color: C.fg0, marginBottom: 4 }}>
                   {l.nome}
                 </Text>
                 <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                   <Badge tone={statusTone[l.status] ?? 'neutral'}>{l.status}</Badge>
                   <Badge tone="neutral">{l.origem}</Badge>
-                  <Text style={{ fontSize: 11, color: C.fg3 }}>{fmtDiaMes(l.createdAt)}</Text>
+                  <Text style={{ fontSize: 13, color: C.fg3 }}>{fmtDiaMes(l.createdAt)}</Text>
                 </View>
               </View>
             </View>
@@ -81,7 +81,7 @@ export default function Leads() {
                     style={{ flex: 1, backgroundColor: C.bg2, borderRadius: 8, paddingVertical: 9, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 6 }}
                   >
                     <Icons.send size={13} color={C.success} />
-                    <Text style={{ color: C.success, fontSize: 12, fontWeight: '600' }}>Ligar</Text>
+                    <Text style={{ color: C.success, fontSize: 14, fontWeight: '600' }}>Ligar</Text>
                   </Pressable>
                 )}
                 {l.email && (
@@ -90,7 +90,7 @@ export default function Leads() {
                     style={{ flex: 1, backgroundColor: C.bg2, borderRadius: 8, paddingVertical: 9, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 6 }}
                   >
                     <Icons.send size={13} color={C.info} />
-                    <Text style={{ color: C.info, fontSize: 12, fontWeight: '600' }}>E-mail</Text>
+                    <Text style={{ color: C.info, fontSize: 14, fontWeight: '600' }}>E-mail</Text>
                   </Pressable>
                 )}
               </View>

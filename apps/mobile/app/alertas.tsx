@@ -37,10 +37,10 @@ export default function Alertas() {
                 {tone === 'danger' ? <Icons.alertTri size={17} color={cor} /> : tone === 'warning' ? <Icons.alert size={17} color={cor} /> : <Icons.info size={17} color={cor} />}
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ fontSize: 13, fontWeight: '600', color: C.fg0, marginBottom: 2 }}>{a.titulo}</Text>
-                <Text numberOfLines={2} style={{ fontSize: 11.5, color: C.fg3 }}>{a.descricao}</Text>
+                <Text style={{ fontSize: 15, fontWeight: '600', color: C.fg0, marginBottom: 2 }}>{a.titulo}</Text>
+                <Text numberOfLines={2} style={{ fontSize: 13, color: C.fg3 }}>{a.descricao}</Text>
               </View>
-              <Text style={{ fontSize: 10.5, color: C.fg3 }}>{fmtDiaMes(a.geradoEm)}</Text>
+              <Text style={{ fontSize: 12, color: C.fg3 }}>{fmtDiaMes(a.geradoEm)}</Text>
             </Card>
           );
         })}

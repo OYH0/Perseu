@@ -48,7 +48,7 @@ export default function Login() {
             <Icons.flame size={32} color="#fff" strokeWidth={2.2} />
           </LinearGradient>
           <Text style={{ fontSize: 22, fontWeight: '700', color: C.fg0, letterSpacing: -0.4 }}>Camerino</Text>
-          <Text style={{ fontSize: 13, color: C.fg3, marginTop: 4 }}>Gestão do seu negócio</Text>
+          <Text style={{ fontSize: 15, color: C.fg3, marginTop: 4 }}>Gestão do seu negócio</Text>
         </View>
 
         {/* Form */}
@@ -80,7 +80,7 @@ export default function Login() {
 
           {erro && (
             <View style={{ backgroundColor: C.dangerSoft, borderRadius: 8, padding: 10 }}>
-              <Text style={{ color: C.danger, fontSize: 12.5 }}>{erro}</Text>
+              <Text style={{ color: C.danger, fontSize: 14 }}>{erro}</Text>
             </View>
           )}
 
@@ -93,11 +93,11 @@ export default function Login() {
             }, pressed && { opacity: 0.85 }, loading && { opacity: 0.7 }]}
           >
             {loading && <ActivityIndicator color="#fff" size="small" />}
-            <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600' }}>{loading ? 'Entrando…' : 'Entrar'}</Text>
+            <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>{loading ? 'Entrando…' : 'Entrar'}</Text>
           </Pressable>
         </View>
 
-        <Text style={{ textAlign: 'center', color: C.fg4, fontSize: 11, marginTop: 28 }}>
+        <Text style={{ textAlign: 'center', color: C.fg4, fontSize: 13, marginTop: 28 }}>
           Acesso restrito · dados protegidos
         </Text>
       </View>
@@ -108,7 +108,7 @@ export default function Login() {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <View style={{ gap: 6 }}>
-      <Text style={{ fontSize: 11, color: C.fg3, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 }}>{label}</Text>
+      <Text style={{ fontSize: 13, color: C.fg3, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 }}>{label}</Text>
       {children}
     </View>
   );
@@ -121,6 +121,6 @@ const inputStyle = {
   borderRadius: 10,
   paddingHorizontal: 14,
   paddingVertical: 12,
-  fontSize: 15,
+  fontSize: 16,
   color: C.fg0,
 } as const;
