@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 > Guia operacional para uma IA desenvolvedora (Claude Code) atuar como **Tech Lead**, não
 > como gerador de código. Leitura obrigatória no início de cada sessão.
 >
-> **Fontes de verdade:** `ARCHITECTURE_DECISIONS.md` (ADR-001..018, decisões) e
+> **Fontes de verdade:** `ARCHITECTURE_DECISIONS.md` (ADR-001..019, decisões) e
 > `PROJECT_MASTER_CONTEXT.md` (mapa técnico total). Em conflito, o **código** vence — verifique.
 > **Regra de ouro:** evidência > narrativa. Nunca declarar "pronto/testado/funciona" sem
 > rodar e mostrar a saída.
@@ -79,6 +79,7 @@ Testes usam bancos `churrascaria_test` / `pdv_test`.
 - **(ADR-015)** Landing é projeto independente (camada comercial).
 - **(ADR-016)** **Compras é o motor**: documento → extração (XML determinístico, sem IA) → matching → aprovação → **cascata** (estoque + custo médio + conta a pagar + pedido + fornecedor + auditoria). Importar **não** tem efeito colateral; só aprovar dispara cascata. Cascata é **idempotente**.
 - **(ADR-017)** Período financeiro é **único e global** (`apps/api/src/lib/periodo.ts` + `PeriodoContext`). Não reimplemente cálculo de intervalo por tela.
+- **(ADR-019)** **Escopo vem do token.** Toda query sensível usa `escopoEmpresa(user, empresaId)` e todo guard de rota usa `podeAcessarEmpresa(user, empresaId)`. **Só `ehDev` escapa do escopo** — `papel === 'master'` NUNCA significa "vê tudo" (master é dono do grupo; o login já expandiu o `empresaIds` dele para o grupo). Rota de listagem nova exige teste cross-tenant em `multiempresa.test.ts`.
 - **(ADR-018)** Off-boarding remove **vínculo** (não usuário); bloqueia último master; revogação **imediata por empresa** via Redis no `authenticate` (**fail-open**, custo: 1 `mget`/request). Edição de permissão vale no próximo login.
 
 ---
@@ -263,7 +264,7 @@ npm run format                       # prettier na raiz
 ## 13. Áreas Sensíveis (alto cuidado, alto blast radius)
 
 - **Auth / `middleware/auth.ts` / `plugins/jwt.ts`**: roda em ~100% das rotas. Mudança aqui afeta tudo. Revogação depende de Redis (fail-open).
-- **RBAC** (os dois sistemas): bug = vazamento cross-tenant ou bypass de permissão.
+- **RBAC** (os dois sistemas): bug = vazamento cross-tenant ou bypass de permissão. Já aconteceu (ADR-019): rota que escapa o escopo à mão com `papel === 'master' ? undefined` entrega dados de outros tenants — e a suíte não pega, porque só testava isolamento dentro do grupo.
 - **Compras-motor** (`modules/compras/*`, `shared/nfe-xml.ts`): cascata transacional, idempotência, custo médio — erro vira dado financeiro/estoque errado.
 - **Financeiro** (despesas/receitas/ledgers, centro de custo, conciliação): dinheiro; ledgers imutáveis (ADR-007).
 - **Conciliação** (`modules/financeiro/conciliacao.routes.ts`): auto-conciliação só em match seguro/único (anti falso-positivo).

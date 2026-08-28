@@ -9,7 +9,7 @@
 | Item | Valor |
 | --- | --- |
 | Status do PDV Web | Operação real (saiu de MVP) |
-| Última atualização | 2026-06-07 |
+| Última atualização | 2026-08-27 |
 | Formato | [ADR](https://adr.github.io/) leve |
 
 ## Mapa rápido do sistema
@@ -786,3 +786,73 @@ Off-boarding
 Cancelamento de convite
   [ ] criar convite → cancelar → abrir link antigo → mensagem de erro correta (convite inválido)
 ```
+
+---
+
+## ADR-019 — Escopo de tenant vem do token: master é dono do grupo, não da plataforma
+
+**Status:** Aceito e implementado (2026-08-27). Endurece o
+[ADR-009](#adr-009--isolamento-multiempresa) e o [ADR-013](#adr-013--dev--master).
+
+**Contexto.** Reportado como "na tela de Administração do Grupo aparecem usuários de
+outras lojas". Reproduzido com os três tenants de demonstração e era mais grave: não
+eram outras lojas do grupo, eram **outros grupos**. Autenticado como master do TechCell:
+
+| Rota | Vazava |
+| --- | --- |
+| `GET /admin/usuarios` | 11 usuários dos 3 grupos — e-mail, último login, 2FA, papéis e permissões alheios |
+| `GET /admin/estrutura` | os 3 grupos, com empresas e unidades |
+| `GET /empresas` | as 3 empresas da plataforma |
+| `GET /empresas/:id/unidades` | lojas de outro tenant |
+| `GET /despesas` | 18 despesas, 6 de cada tenant |
+| `GET /despesas?empresaId=<alheio>` | contas a pagar nominais do concorrente |
+| `GET /despesas/kpis?empresaId=<alheio>` | totais financeiros, idênticos ao `sum()` no banco |
+
+**Causa.** Duas convenções conviviam. O helper `escopoEmpresa()` sempre disse que só o
+DEV enxerga todos os grupos, e o `buildTokenPayload` já expande o `empresaIds` do master
+para todas as empresas **do próprio grupo**. Mas essas rotas escapavam o escopo à mão —
+`const empresaIdsFiltro = user.papel === 'master' ? undefined : user.empresaIds` — e
+`undefined` no Prisma significa *sem filtro*, isto é, a plataforma inteira. Tratavam
+master como superusuário global, que é o papel do DEV (ADR-013). Contribuiu para o
+engano o **docblock do próprio `escopoEmpresa`**, que descrevia "master + sem empresaId
+→ todas as empresas" — comportamento que a implementação nunca teve.
+
+**Decisão.**
+
+1. **O escopo vem sempre do token.** Toda leitura/escrita sensível filtra por
+   `empresaId: escopoEmpresa(user, empresaId)`. É proibido montar o filtro à mão, e
+   proibido que qualquer papel de cliente resulte em `where` sem `empresaId`.
+2. **Guard único de rota:** `podeAcessarEmpresa(user, empresaId)` (`ehDev ||
+   empresaIds.includes`). Fica banido o padrão
+   `user.papel !== 'master' && !user.empresaIds.includes(id)`, que deixava o master
+   passar com o `empresaId` de qualquer tenant.
+3. **Só `ehDev` escapa do escopo.** Master é dono do **grupo**; DEV é dono da
+   plataforma. Nenhuma rota nova pode usar `papel === 'master'` como sinônimo de
+   "vê tudo".
+4. **Rota de listagem nova exige teste cross-tenant** em `multiempresa.test.ts`
+   (tenant vizinho + asserção de que não aparece). Sem isso a suíte não protege: ela
+   passou verde durante todo o período do vazamento porque só cobria admin × empresa
+   **dentro do mesmo grupo**.
+
+**Consequências.** As 8 rotas acima foram reescritas sobre `escopoEmpresa`/`ehDev`, e
+**62 guards permissivos em 12 módulos** foram trocados pelo helper. Esses 62 não
+vazavam — a query embaixo já usava `escopoEmpresa` —, mas eram a armadilha que se
+materializou em `despesas.routes.ts`, o único módulo do financeiro que nunca adotou o
+helper: lá o guard permissivo encontrou uma query sem escopo e virou vazamento
+financeiro entre concorrentes. Custo de runtime: nenhum (mesma query, mesmo índice).
+O papel de plataforma segue intacto: o DEV continua listando os 11 usuários e as 3
+empresas. O docblock enganoso do `escopoEmpresa` foi corrigido.
+
+**Onde no código.** `apps/api/src/middleware/auth.ts` (`podeAcessarEmpresa`,
+`escopoEmpresa`), `modules/admin/admin.routes.ts` (`/usuarios`, `/estrutura`),
+`modules/empresas/empresas.routes.ts`, `modules/financeiro/despesas.routes.ts`
+(listagem, `/kpis`, `/centros-custo`) e os 12 módulos com guards trocados.
+Testes: `apps/api/tests/multiempresa.test.ts` — bloco "Isolamento entre grupos
+(master não enxerga outro tenant)", 7 casos, **verificados falhando contra o código
+anterior** (`git stash` do `src`) e passando com o fix.
+
+**Roteiro de reprodução (para regressão futura).** Com `db:seed:demo`, autentique como
+`master@techcell.test` e chame `/admin/usuarios`, `/empresas`, `/admin/estrutura` e
+`/despesas`: só pode aparecer o próprio tenant. Repita passando o `empresaId` de outro
+tenant em `/despesas`, `/despesas/kpis` e `/empresas/:id/unidades`: os três devem
+responder **403**.
