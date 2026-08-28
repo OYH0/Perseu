@@ -9,6 +9,7 @@ import type { JwtPayload } from '../../middleware/auth.js';
 import { prisma } from '../../db/prisma.js';
 import { extrairDeXml, ExtracaoError, type ExtracaoDocumento } from './extrator.js';
 import { buscarXmlPorChave, buscaSefazDisponivel } from './sefaz.service.js';
+import { acharChaveNoPdf } from './pdf-chave.js';
 import {
   criarDocumento, montarPreviewXml, listarDocumentos, obterDocumento, revincularItem,
   aprovarDocumento, historicoFornecedor, criarProdutoEVincular, rastreabilidadeDocumento, CompraError,
@@ -82,6 +83,50 @@ const criarProdutoSchema = z.object({
 
 const SEM_EMPRESA = 'Usuário sem empresa ativa.';
 
+/**
+ * Identifica uma nota a partir da chave: o que os 44 dígitos revelam, a trava de
+ * duplicata e — se a busca estiver ligada — o XML oficial já analisado.
+ *
+ * Usada pela chave digitada/QR e pelo PDF (que só descobre a chave por um caminho
+ * diferente). Uma função só para os dois: o que o usuário vê não pode depender de
+ * como a chave chegou.
+ */
+async function identificarPorChave(empresaId: string, chave: string) {
+  const dados = parseChaveNFe(chave)!;
+  const existente = await prisma.documentoCompra.findFirst({
+    where: { empresaId, chaveNfe: chave },
+    select: { id: true, status: true },
+  });
+
+  const identificacao = {
+    chave,
+    uf: dados.uf,
+    emitenteCnpj: dados.cnpjEmitente,
+    emitenteCnpjFormatado: dados.cnpjFormatado,
+    modelo: dados.modelo,
+    serie: String(Number(dados.serie)),
+    numero: String(dados.numeroInt),
+    competencia: `${String(dados.mes).padStart(2, '0')}/${dados.ano}`,
+  };
+
+  if (existente) {
+    return { identificacao, jaImportado: true, documentoExistenteId: existente.id, preview: null, buscaIndisponivel: null };
+  }
+
+  const busca = await buscarXmlPorChave(empresaId, chave);
+  if (!busca.ok) {
+    return { identificacao, jaImportado: false, documentoExistenteId: null, preview: null, buscaIndisponivel: busca.motivo };
+  }
+  return {
+    identificacao,
+    jaImportado: false,
+    documentoExistenteId: null,
+    preview: await montarPreviewXml(empresaId, busca.xml),
+    xml: busca.xml,
+    buscaIndisponivel: null,
+  };
+}
+
 const comprasRoutes: FastifyPluginAsync = async (app) => {
   // GET /compras/documentos?status=
   app.get('/documentos', { onRequest: [app.authenticate] }, async (request, reply) => {
@@ -125,10 +170,6 @@ const comprasRoutes: FastifyPluginAsync = async (app) => {
   // A chave está impressa em toda DANFE e dentro do QR Code, então ela é o caminho
   // mais barato entre "o fornecedor me mandou um papel/PDF" e o XML oficial: nada
   // de OCR para adivinhar valores — lê-se a chave e busca-se o documento na fonte.
-  //
-  // Responde útil MESMO sem a busca configurada: a própria chave já identifica
-  // emitente (CNPJ), UF, modelo, série e número, e isso basta para avisar que a
-  // nota já foi importada antes de qualquer trabalho.
   app.post('/documentos/chave-preview', { onRequest: [app.authenticate] }, async (request, reply) => {
     const empresaId = resolverEmpresa(request.user as JwtPayload, request);
     if (!empresaId) return reply.code(400).send({ error: SEM_EMPRESA });
@@ -141,56 +182,14 @@ const comprasRoutes: FastifyPluginAsync = async (app) => {
         code: 'chave_invalida',
       });
     }
-    const dados = parseChaveNFe(chave)!;
-    if (dados.modelo === 'NFC-e') {
+    if (parseChaveNFe(chave)!.modelo === 'NFC-e') {
       return reply.code(422).send({
         error: 'Esta chave é de NFC-e (cupom do consumidor), não de NF-e de compra.',
         code: 'modelo_invalido',
       });
     }
-
-    // Duplicata antes de tudo: não custa nada e evita conferir de novo o que já entrou.
-    const existente = await prisma.documentoCompra.findFirst({
-      where: { empresaId, chaveNfe: chave },
-      select: { id: true, status: true },
-    });
-
-    const identificacao = {
-      chave,
-      uf: dados.uf,
-      emitenteCnpj: dados.cnpjEmitente,
-      emitenteCnpjFormatado: dados.cnpjFormatado,
-      modelo: dados.modelo,
-      serie: String(Number(dados.serie)),
-      numero: String(dados.numeroInt),
-      competencia: `${String(dados.mes).padStart(2, '0')}/${dados.ano}`,
-    };
-
-    if (existente) {
-      return reply.send({
-        identificacao,
-        jaImportado: true,
-        documentoExistenteId: existente.id,
-        preview: null,
-        buscaIndisponivel: null,
-      });
-    }
-
-    const busca = await buscarXmlPorChave(empresaId, chave);
-    if (!busca.ok) {
-      return reply.send({ identificacao, jaImportado: false, documentoExistenteId: null, preview: null, buscaIndisponivel: busca.motivo });
-    }
-
-    // Achou o XML oficial: daqui para frente é o caminho determinístico de sempre.
     try {
-      return reply.send({
-        identificacao,
-        jaImportado: false,
-        documentoExistenteId: null,
-        preview: await montarPreviewXml(empresaId, busca.xml),
-        xml: busca.xml,
-        buscaIndisponivel: null,
-      });
+      return reply.send(await identificarPorChave(empresaId, chave));
     } catch (e) { return tratar(e, reply); }
   });
 
@@ -256,12 +255,35 @@ const comprasRoutes: FastifyPluginAsync = async (app) => {
     } catch (e) { return tratar(e, reply); }
   });
 
-  // POST /compras/documentos/upload — PDF/imagem (501 até a IA entrar — seam da Fase 2).
-  app.post('/documentos/upload', { onRequest: [app.authenticate] }, async (_request, reply) => {
-    return reply.code(501).send({
-      error: 'Extração por IA (PDF/imagem) ainda não configurada. Envie o XML da NF-e ou cadastre manualmente.',
-      code: 'ia_indisponivel',
-    });
+  // POST /compras/documentos/upload — PDF (ADR-016 fase 3).
+  //
+  // Não usa OCR: a DANFE impressa traz a chave na CAMADA DE TEXTO do PDF, então
+  // basta descomprimir os content streams e procurar 44 dígitos que fechem o DV.
+  // Achou → mesmo caminho da chave digitada. Não achou (PDF que é só imagem, ou
+  // fonte sem codificação legível) → diz isso com clareza, e o usuário digita a
+  // chave ou cadastra manualmente. Nunca fica pior que antes desta rota existir.
+  app.post('/documentos/upload', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const empresaId = resolverEmpresa(request.user as JwtPayload, request);
+    if (!empresaId) return reply.code(400).send({ error: SEM_EMPRESA });
+
+    const arquivo = await request.file();
+    if (!arquivo) return reply.code(400).send({ error: 'Envie um arquivo PDF.', code: 'sem_arquivo' });
+
+    const buf = await arquivo.toBuffer();
+    if (buf.subarray(0, 5).toString('latin1') !== '%PDF-') {
+      return reply.code(422).send({ error: 'O arquivo não é um PDF.', code: 'nao_e_pdf' });
+    }
+
+    const chave = acharChaveNoPdf(buf);
+    if (!chave) {
+      return reply.code(422).send({
+        error:
+          'Não foi possível ler a chave de acesso neste PDF — ele pode ser uma imagem escaneada ' +
+          'ou usar fonte sem texto legível. Digite a chave impressa na DANFE ou cadastre manualmente.',
+        code: 'chave_nao_encontrada',
+      });
+    }
+    return reply.send(await identificarPorChave(empresaId, chave));
   });
 
   // PATCH /compras/itens/:id — vincular/ignorar/marcar como novo.

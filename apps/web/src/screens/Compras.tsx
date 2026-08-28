@@ -176,6 +176,21 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
   // Entrada por CHAVE: a nota é identificada pela própria chave (emitente, UF,
   // número) mesmo quando a busca do XML não está ligada — e a duplicata é avisada
   // antes de qualquer conferência.
+  // PDF: a chave sai da camada de texto no servidor — mesmo destino da chave
+  // digitada, só muda por onde ela chegou.
+  const porPdf = useMutation({
+    mutationFn: async (arquivo: File) => {
+      const fd = new FormData();
+      fd.append('arquivo', arquivo);
+      return (await api.post<RespostaChave>(`/compras/documentos/upload?empresaId=${empresaId}`, fd)).data;
+    },
+    onSuccess: (r) => {
+      setErro(null); setRespChave(r); setChave(r.identificacao.chave);
+      if (r.preview) { setPreview(r.preview); setXml(r.xml ?? ''); }
+    },
+    onError: (e: unknown) => setErro((e as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Falha ao ler o PDF.'),
+  });
+
   const porChave = useMutation({
     mutationFn: async () => (await api.post<RespostaChave>('/compras/documentos/chave-preview', { chave, empresaId })).data,
     onSuccess: (r) => {
@@ -259,6 +274,22 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
                 </div>
                 <Button icon={<Icons.search size={13} />} onClick={() => setScanner(true)}>QR Code</Button>
               </div>
+
+              {/* PDF da DANFE: a chave está na camada de texto, então não é OCR —
+                  é leitura direta. Se o PDF for imagem, o erro diz isso. */}
+              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '12px 14px', border: '1.5px dashed var(--bd-2)', borderRadius: 8, background: 'var(--bg-0)', cursor: porPdf.isPending ? 'progress' : 'pointer', textAlign: 'center' }}>
+                <Icons.download size={16} />
+                <span style={{ fontSize: 14 }}>
+                  {porPdf.isPending ? 'Lendo o PDF…' : 'ou envie o PDF da DANFE — a chave é lida do arquivo'}
+                </span>
+                <input
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  style={{ display: 'none' }}
+                  disabled={porPdf.isPending}
+                  onChange={(e) => { const f = e.target.files?.[0]; if (f) { setErro(null); setRespChave(null); porPdf.mutate(f); } }}
+                />
+              </label>
 
               {respChave && (
                 <div style={{ border: '1px solid var(--bd-1)', borderRadius: 8, padding: 12, background: 'var(--bg-0)', fontSize: 14 }}>

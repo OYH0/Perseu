@@ -684,9 +684,18 @@ entradas, da mais confiável para a menos, é decisão consolidada:
    **avisar duplicata antes de qualquer conferência**. Com a busca ligada, ela
    vira o XML oficial e cai no caminho 1.
 3. **PDF com camada de texto** — a DANFE impressa traz a chave como texto
-   selecionável: extrair o texto e achar a chave (`extrairChaveNFe`, que já
-   trata texto livre e URL de QR) leva ao caminho 2 **sem OCR**. Este é o ponto
-   que costuma ser subestimado: a maior parte dos PDFs não precisa de IA.
+   selecionável: extrair o texto e achar a chave leva ao caminho 2 **sem OCR**.
+   Este é o ponto que costuma ser subestimado: a maior parte dos PDFs não
+   precisa de IA. Implementado em `compras/pdf-chave.ts` **sem dependência
+   nova** — o texto do PDF vive em content streams comprimidos com Flate, e
+   `node:zlib` descomprime de fábrica; o objetivo é achar 44 dígitos, não
+   renderizar o documento. Trata literais `(texto)` e hexadecimais `<hex>`, que
+   são as duas formas em que o PDF grava texto. Limite assumido: fonte com
+   codificação própria (CID sem ToUnicode) e PDF que é só imagem não têm texto
+   legível — nesses casos a resposta é "não achei", e o usuário digita a chave.
+   Nunca fica pior que antes da rota existir. Se a taxa de acerto em notas reais
+   decepcionar, aquele arquivo é o ponto de troca por uma biblioteca completa:
+   nada mais no motor depende de como o texto foi obtido.
 4. **OCR/LLM** (`extrairPorIa`) — último recurso: foto, scan sem texto e NFS-e
    municipal, que não tem chave nacional nem trafega no DFe da SEFAZ. Aqui a
    conferência é **obrigatória** e a confiança por campo (`confiancaMedia`) é

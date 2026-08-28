@@ -31,6 +31,26 @@ const XML_CHAVE_VALIDA = `<?xml version="1.0"?>
   <total><ICMSTot><vNF>1222.50</vNF></ICMSTot></total>
  </infNFe></NFe></nfeProc>`;
 
+/** DANFE de mentira para exercitar a leitura da camada de texto (pdfkit já é dep). */
+async function gerarDanfePdf(chave: string | null): Promise<Buffer> {
+  const { default: PDFDocument } = await import('pdfkit');
+  const doc = new PDFDocument({ size: 'A4', margin: 40 });
+  const pedacos: Buffer[] = [];
+  doc.on('data', (c: Buffer) => pedacos.push(c));
+  const pronto = new Promise<Buffer>((res) => doc.on('end', () => res(Buffer.concat(pedacos))));
+
+  doc.fontSize(16).text('DANFE - Documento Auxiliar da NF-e', { align: 'center' });
+  doc.moveDown().fontSize(9).text('EMITENTE: Frigorifico XYZ Ltda   CNPJ: 12.345.678/0001-90');
+  if (chave) {
+    doc.moveDown().text('CHAVE DE ACESSO');
+    doc.fontSize(11).text(chave.replace(/(\d{4})/g, '$1 ').trim());
+  } else {
+    doc.moveDown().text('Documento sem chave legivel');
+  }
+  doc.end();
+  return pronto;
+}
+
 async function seedProdutos(empresaId: string) {
   const p = getPrisma();
   await p.itemEstoque.create({ data: { empresaId, tipoEstoque: 'carnes', nome: 'Picanha', categoria: 'Bovinos', quantidadeAtual: 120, quantidadeMinima: 20, custoUnitario: 45.0 } });
@@ -487,5 +507,65 @@ describe('#68 Compras como motor', () => {
     });
     expect(r.statusCode).toBe(422);
     expect(r.json().code).toBe('chave_invalida');
+  });
+
+  /* ── PDF: chave pela camada de texto (ADR-016 fase 3) ────────────────────── */
+
+  it('PDF: acha a chave na camada de texto e identifica a nota', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const app = await getApp();
+
+    const pdf = await gerarDanfePdf(CHAVE_VALIDA);
+    const form = new FormData();
+    form.append('arquivo', new Blob([new Uint8Array(pdf)], { type: 'application/pdf' }), 'danfe.pdf');
+
+    const r = await app.inject({
+      method: 'POST', url: '/compras/documentos/upload',
+      headers: { authorization: `Bearer ${token}` },
+      payload: form,
+    });
+    expect(r.statusCode).toBe(200);
+    const b = r.json();
+    expect(b.identificacao.chave).toBe(CHAVE_VALIDA);
+    expect(b.identificacao.emitenteCnpj).toBe('12345678000190');
+    expect(b.jaImportado).toBe(false);
+  });
+
+  it('PDF sem camada de texto: recusa com motivo claro, não com erro genérico', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const app = await getApp();
+
+    // PDF válido, mas sem nenhum número: é o caso do scan/foto.
+    const pdf = await gerarDanfePdf(null);
+    const form = new FormData();
+    form.append('arquivo', new Blob([new Uint8Array(pdf)], { type: 'application/pdf' }), 'foto.pdf');
+
+    const r = await app.inject({
+      method: 'POST', url: '/compras/documentos/upload',
+      headers: { authorization: `Bearer ${token}` },
+      payload: form,
+    });
+    expect(r.statusCode).toBe(422);
+    expect(r.json().code).toBe('chave_nao_encontrada');
+    expect(r.json().error).toMatch(/imagem escaneada|digite a chave/i);
+  });
+
+  it('PDF: arquivo que não é PDF é recusado antes de qualquer processamento', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const app = await getApp();
+
+    const form = new FormData();
+    form.append('arquivo', new Blob([new TextEncoder().encode('isto nao e um pdf')], { type: 'application/pdf' }), 'x.pdf');
+
+    const r = await app.inject({
+      method: 'POST', url: '/compras/documentos/upload',
+      headers: { authorization: `Bearer ${token}` },
+      payload: form,
+    });
+    expect(r.statusCode).toBe(422);
+    expect(r.json().code).toBe('nao_e_pdf');
   });
 });
