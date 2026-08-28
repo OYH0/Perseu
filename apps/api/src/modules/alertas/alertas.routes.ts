@@ -41,6 +41,11 @@ const alertasRoutes: FastifyPluginAsync = async (app) => {
   // PATCH /alertas/:id/lido — marca como lido (não remove — erro #14.2)
   app.patch('/:id/lido', { onRequest: [app.authenticate] }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const alerta = await prisma.alerta.findUnique({ where: { id }, select: { empresaId: true } });
+    if (!alerta) return reply.code(404).send({ error: 'Alerta não encontrado' });
+    if (!podeAcessarEmpresa(request.user as JwtPayload, alerta.empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
     await prisma.alerta.update({ where: { id }, data: { lido: true } });
     return reply.send({ ok: true });
   });

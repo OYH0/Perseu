@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../../db/prisma.js';
-import type { JwtPayload } from '../../middleware/auth.js';
+import { type JwtPayload, ehDev } from '../../middleware/auth.js';
 import { publicarOperadorUpsert, publicarOperadorRemovido } from '../../eventos/publisher.js';
 import { registrarAuditoria } from '../audit/audit.service.js';
 
@@ -123,6 +123,10 @@ const operadoresRoutes: FastifyPluginAsync = async (app) => {
     const { id } = request.params as { id: string };
     const op = await prisma.operadorCaixa.findUnique({ where: { id } });
     if (!op) return reply.code(404).send({ error: 'Operador não encontrado' });
+    // OperadorCaixa pertence ao GRUPO (não tem empresaId): o escopo é o grupo do token.
+    if (!ehDev(user) && op.grupoId !== user.grupoId) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
     await prisma.operadorCaixa.delete({ where: { id } });
     await publicarOperadorRemovido(id);
     await registrarAuditoria({ req: request, acao: 'delete', modulo: 'operador-caixa', entidadeId: id, descricao: `Removeu operador ${op.nome} (${op.codigo})` });

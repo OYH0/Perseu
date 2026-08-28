@@ -196,6 +196,9 @@ const receitasRoutes: FastifyPluginAsync = async (app) => {
     if (!receita || receita.deletedAt) return reply.code(404).send({ error: 'Receita não encontrada' });
     const user = request.user as JwtPayload;
     if (user.papel === 'staff') return reply.code(403).send({ error: 'Ação requer papel Admin ou Master' });
+    if (!podeAcessarEmpresa(user, receita.empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
     await prisma.receita.update({ where: { id }, data: { deletedAt: new Date() } });
     await invalidarCache(receita.empresaId);
     await registrarAuditoria({

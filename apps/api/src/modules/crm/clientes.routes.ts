@@ -145,6 +145,9 @@ const clientesRoutes: FastifyPluginAsync = async (app) => {
     if (user.papel === 'staff') return reply.code(403).send({ error: 'Ação requer papel Admin ou Master' });
     const cliente = await prisma.cliente.findUnique({ where: { id } });
     if (!cliente || cliente.deletedAt) return reply.code(404).send({ error: 'Cliente não encontrado' });
+    if (!podeAcessarEmpresa(user, cliente.empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
     await prisma.cliente.update({ where: { id }, data: { deletedAt: new Date() } });
     return reply.send({ ok: true });
   });

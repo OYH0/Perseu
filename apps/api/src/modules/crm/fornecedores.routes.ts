@@ -140,6 +140,9 @@ const fornecedoresRoutes: FastifyPluginAsync = async (app) => {
     if (user.papel === 'staff') return reply.code(403).send({ error: 'Ação requer papel Admin ou Master' });
     const fornecedor = await prisma.fornecedor.findUnique({ where: { id } });
     if (!fornecedor || fornecedor.deletedAt) return reply.code(404).send({ error: 'Fornecedor não encontrado' });
+    if (!podeAcessarEmpresa(user, fornecedor.empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
     await prisma.fornecedor.update({ where: { id }, data: { deletedAt: new Date() } });
     return reply.send({ ok: true });
   });

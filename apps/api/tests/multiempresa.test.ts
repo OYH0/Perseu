@@ -397,3 +397,99 @@ describe('Estoque: rotas por id não atravessam tenant', () => {
     expect(res.json()).toHaveLength(0);
   });
 });
+
+/**
+ * Varredura dos demais módulos (ADR-019, terceira leva).
+ *
+ * Mesmo padrão do estoque: rota por :id que confia no id e nunca confere de quem
+ * é o recurso. As de DELETE eram destrutivas cross-tenant — daí cada caso aqui
+ * asserir o EFEITO no banco, não só o status.
+ */
+describe('Rotas por id em outros módulos não atravessam tenant', () => {
+  beforeAll(async () => { await getApp(); });
+  afterAll(async () => { await closeAll(); });
+  beforeEach(async () => { await resetDb(); });
+
+  async function tenantVizinho() {
+    const p = getPrisma();
+    const empresaC = await p.empresa.create({ data: { nome: 'Empresa C (outro tenant)' } });
+    return { p, empresaC };
+  }
+
+  it('DELETE /clientes/:id alheio → 403 e o cliente continua vivo', async () => {
+    const seed = await seedSimples();
+    const { p, empresaC } = await tenantVizinho();
+    const cliente = await p.cliente.create({ data: { empresaId: empresaC.id, nome: 'Cliente do vizinho', segmento: 'PF' } });
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    const res = await app.inject({ method: 'DELETE', url: `/clientes/${cliente.id}`, headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(403);
+    expect((await p.cliente.findUnique({ where: { id: cliente.id } }))?.deletedAt).toBeNull();
+  });
+
+  it('DELETE /fornecedores/:id alheio → 403', async () => {
+    const seed = await seedSimples();
+    const { p, empresaC } = await tenantVizinho();
+    const f = await p.fornecedor.create({ data: { empresaId: empresaC.id, nome: 'Fornec do vizinho', categoria: 'X' } });
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    const res = await app.inject({ method: 'DELETE', url: `/fornecedores/${f.id}`, headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(403);
+    expect((await p.fornecedor.findUnique({ where: { id: f.id } }))?.deletedAt).toBeNull();
+  });
+
+  it('DELETE /receitas/:id alheia → 403 e a receita continua viva', async () => {
+    const seed = await seedSimples();
+    const { p, empresaC } = await tenantVizinho();
+    const r = await p.receita.create({ data: { empresaId: empresaC.id, descricao: 'Receita do vizinho', categoria: 'Vendas', data: new Date(), valor: 500, status: 'Pendente' } });
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    const res = await app.inject({ method: 'DELETE', url: `/receitas/${r.id}`, headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(403);
+    expect((await p.receita.findUnique({ where: { id: r.id } }))?.deletedAt).toBeNull();
+  });
+
+  it('DELETE /rh/funcionarios/:id alheio → 403 e não vira Desligado', async () => {
+    const seed = await seedSimples();
+    const { p, empresaC } = await tenantVizinho();
+    const unidadeC = await p.unidade.create({ data: { empresaId: empresaC.id, nome: 'Loja C', codigo: 'C1', cidade: 'Recife' } });
+    const func = await p.funcionario.create({
+      data: { empresaId: empresaC.id, unidadeId: unidadeC.id, nome: 'Funcionário do vizinho', cargo: 'Caixa', salario: 2000, dataAdmissao: new Date(), status: 'Ativo' },
+    });
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    const res = await app.inject({ method: 'DELETE', url: `/rh/funcionarios/${func.id}`, headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(403);
+    expect((await p.funcionario.findUnique({ where: { id: func.id } }))?.status).toBe('Ativo');
+  });
+
+  it('DELETE /pedidos/:id alheio → 403 e GET /pedidos/:id/historico alheio → 403', async () => {
+    const seed = await seedSimples();
+    const { p, empresaC } = await tenantVizinho();
+    const pedido = await p.pedido.create({
+      data: { empresaId: empresaC.id, numero: `PED-VIZINHO-${Date.now()}`, tipo: 'Venda', data: new Date(), valorTotal: 100, status: 'Pendente' },
+    });
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+
+    const del = await app.inject({ method: 'DELETE', url: `/pedidos/${pedido.id}`, headers: { authorization: `Bearer ${token}` } });
+    expect(del.statusCode).toBe(403);
+    expect((await p.pedido.findUnique({ where: { id: pedido.id } }))?.deletedAt).toBeNull();
+
+    const hist = await app.inject({ method: 'GET', url: `/pedidos/${pedido.id}/historico`, headers: { authorization: `Bearer ${token}` } });
+    expect(hist.statusCode).toBe(403);
+  });
+
+  it('PATCH /alertas/:id/lido alheio → 403 e o alerta segue não lido', async () => {
+    const seed = await seedSimples();
+    const { p, empresaC } = await tenantVizinho();
+    const alerta = await p.alerta.create({
+      data: { empresaId: empresaC.id, severidade: 'atencao', fonte: 'estoque', titulo: 'Alerta do vizinho', descricao: 'x', chaveUnica: `k-vizinho-${Date.now()}`, lido: false },
+    });
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    const res = await app.inject({ method: 'PATCH', url: `/alertas/${alerta.id}/lido`, headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(403);
+    expect((await p.alerta.findUnique({ where: { id: alerta.id } }))?.lido).toBe(false);
+  });
+});

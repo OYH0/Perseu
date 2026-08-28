@@ -153,6 +153,11 @@ const leadsRoutes: FastifyPluginAsync = async (app) => {
   // GET /leads/:id/historico
   app.get('/:id/historico', { onRequest: [app.authenticate] }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const lead = await prisma.lead.findUnique({ where: { id }, select: { empresaId: true } });
+    if (!lead) return reply.code(404).send({ error: 'Lead não encontrado' });
+    if (!podeAcessarEmpresa(request.user as JwtPayload, lead.empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
     const historico = await prisma.leadHistorico.findMany({ where: { leadId: id }, orderBy: { createdAt: 'desc' } });
     return reply.send(historico);
   });

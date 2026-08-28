@@ -134,6 +134,9 @@ const rhRoutes: FastifyPluginAsync = async (app) => {
     if (user.papel === 'staff') return reply.code(403).send({ error: 'Acesso não autorizado' });
     const funcionario = await prisma.funcionario.findUnique({ where: { id } });
     if (!funcionario || funcionario.deletedAt) return reply.code(404).send({ error: 'Funcionário não encontrado' });
+    if (!podeAcessarEmpresa(user, funcionario.empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
     await prisma.funcionario.update({
       where: { id },
       data: { status: 'Desligado', dataDesligamento: new Date(), deletedAt: new Date() },

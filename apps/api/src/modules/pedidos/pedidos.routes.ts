@@ -236,6 +236,11 @@ const pedidosRoutes: FastifyPluginAsync = async (app) => {
   // GET /pedidos/:id/historico — linha do tempo do pedido
   app.get('/:id/historico', { onRequest: [app.authenticate] }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const pedido = await prisma.pedido.findUnique({ where: { id }, select: { empresaId: true } });
+    if (!pedido) return reply.code(404).send({ error: 'Pedido não encontrado' });
+    if (!podeAcessarEmpresa(request.user as JwtPayload, pedido.empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
     const historico = await prisma.pedidoHistorico.findMany({
       where: { pedidoId: id },
       orderBy: { createdAt: 'desc' },
@@ -291,6 +296,9 @@ const pedidosRoutes: FastifyPluginAsync = async (app) => {
     if (user.papel === 'staff') return reply.code(403).send({ error: 'Ação requer papel Admin ou Master' });
     const pedido = await prisma.pedido.findUnique({ where: { id } });
     if (!pedido || pedido.deletedAt) return reply.code(404).send({ error: 'Pedido não encontrado' });
+    if (!podeAcessarEmpresa(user, pedido.empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
     await prisma.pedido.update({ where: { id }, data: { deletedAt: new Date() } });
     return reply.send({ ok: true });
   });

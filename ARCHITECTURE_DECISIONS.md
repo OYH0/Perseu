@@ -834,6 +834,26 @@ engano o **docblock do próprio `escopoEmpresa`**, que descrevia "master + sem e
    passou verde durante todo o período do vazamento porque só cobria admin × empresa
    **dentro do mesmo grupo**.
 
+**Sub-caso: rota por `:id` (varredura de 2026-08-27).** Escopar a listagem não basta.
+Uma rota que recebe o id do recurso e o carrega direto (`findUnique({ where: { id } })`)
+atravessa tenant mesmo com a listagem correta — bastava um token válido de qualquer
+grupo mais o id. A regra: **carregue o recurso, confira a empresa DELE, só então
+opere** (`if (!podeAcessarEmpresa(user, recurso.empresaId)) → 403`), que é o idiom que
+o `PUT /estoque/itens/:id` já usava. Para recursos sem `empresaId` o escopo é o do
+dono: `OperadorCaixa` pertence ao **grupo** (`op.grupoId !== user.grupoId`). Rotas por
+QR/código respondem **404**, não 403, para não confirmar a existência do código.
+
+A varredura achou 19 rotas assim. As destrutivas eram cross-tenant de verdade:
+`DELETE` de item de estoque (que ainda publicava `produto.removido` no PDV do dono),
+de cliente, fornecedor, receita, pedido, funcionário e operador de caixa; `POST` de
+movimentação e transferência de estoque; e um `deleteMany` de descongelamento filtrado
+por um `empresaId` vindo do **body**, sem checagem nenhuma. As de leitura entregavam
+ledger de estoque (com nome e e-mail de quem criou/aprovou no outro grupo), histórico
+de pedido e de lead. Ficou registrado o que **já estava certo** e serve de referência:
+`admin/config.routes.ts` (25 rotas, todas com `empresa.grupoId !== grupoId → 404`),
+`compras` (`findFirst({ where: { id, empresaId } })`), `backup`, `conciliação` e
+`centro-custo`.
+
 **Consequências.** As 8 rotas acima foram reescritas sobre `escopoEmpresa`/`ehDev`, e
 **62 guards permissivos em 12 módulos** foram trocados pelo helper. Esses 62 não
 vazavam — a query embaixo já usava `escopoEmpresa` —, mas eram a armadilha que se
