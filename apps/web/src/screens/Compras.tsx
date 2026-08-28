@@ -5,6 +5,8 @@ import { useAuth } from '../auth/AuthContext';
 import { useGrupo } from '../grupo/GrupoContext';
 import { Badge, Button, Card, Input, PageHeader, thStyle, tdStyle } from '../ui/primitives';
 import { Modal } from '../ui/Modal';
+import { Segmented } from '../ui/Segmented';
+import { ScannerNota } from '../ui/ScannerNota';
 import { Icons } from '../ui/icons';
 import { RastreabilidadeTimeline } from './rastreabilidade/Timeline';
 
@@ -146,10 +148,40 @@ interface PreviewCompra {
   avisos: string[];
 }
 
+interface IdentificacaoChave {
+  chave: string; uf: string; emitenteCnpj: string; emitenteCnpjFormatado: string;
+  modelo: string; serie: string; numero: string; competencia: string;
+}
+interface RespostaChave {
+  identificacao: IdentificacaoChave;
+  jaImportado: boolean;
+  documentoExistenteId: string | null;
+  preview: PreviewCompra | null;
+  xml?: string;
+  buscaIndisponivel: string | null;
+}
+
 function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; onClose: () => void; onCriado: (id: string) => void }) {
+  const [modo, setModo] = useState<'xml' | 'chave'>('xml');
   const [xml, setXml] = useState('');
+  const [chave, setChave] = useState('');
+  const [scanner, setScanner] = useState(false);
+  const [respChave, setRespChave] = useState<RespostaChave | null>(null);
   const [preview, setPreview] = useState<PreviewCompra | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+
+  // Entrada por CHAVE: a nota é identificada pela própria chave (emitente, UF,
+  // número) mesmo quando a busca do XML não está ligada — e a duplicata é avisada
+  // antes de qualquer conferência.
+  const porChave = useMutation({
+    mutationFn: async () => (await api.post<RespostaChave>('/compras/documentos/chave-preview', { chave, empresaId })).data,
+    onSuccess: (r) => {
+      setErro(null);
+      setRespChave(r);
+      if (r.preview) { setPreview(r.preview); setXml(r.xml ?? ''); }
+    },
+    onError: (e: unknown) => setErro((e as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Chave inválida.'),
+  });
 
   const analisar = useMutation({
     mutationFn: async () => (await api.post<PreviewCompra>('/compras/documentos/xml-preview', { xml, empresaId })).data,
@@ -171,34 +203,113 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
     setXml(await file.text());
   }
 
-  // ── Etapa 1: upload/colar XML ──
+  // ── Etapa 1: como o documento entra ──
   if (!preview) {
     return (
-      <Modal open onClose={onClose} title="Receber documento de compra" subtitle="XML da NF-e — você confere os dados antes de gravar" width={560}>
+      <>
+      <Modal open onClose={onClose} title="Receber documento de compra" subtitle="Nada é gravado antes de você conferir" width={560}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <label style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '20px 16px', border: '1.5px dashed var(--bd-2)', borderRadius: 8, background: 'var(--bg-0)', cursor: 'pointer', textAlign: 'center' }}>
-            <Icons.download size={20} />
-            <span style={{ fontSize: 14, fontWeight: 500 }}>Selecionar arquivo XML da NF-e</span>
-            <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>ou cole o conteúdo abaixo</span>
-            <input type="file" accept=".xml,text/xml,application/xml" style={{ display: 'none' }} onChange={(e) => lerArquivo(e.target.files?.[0])} />
-          </label>
-          <textarea
-            value={xml}
-            onChange={(e) => setXml(e.target.value)}
-            rows={6}
-            placeholder="<?xml version=&quot;1.0&quot;?> … cole aqui o XML da nota"
-            style={{ width: '100%', padding: 10, borderRadius: 8, border: '1px solid var(--bd-1)', background: 'var(--bg-0)', color: 'var(--fg-0)', fontSize: 14, fontFamily: 'var(--mono, monospace)', resize: 'vertical' }}
+          {/* Duas portas para o mesmo motor: o XML é o insumo ideal; a chave é o
+              que existe impresso quando o fornecedor mandou papel ou PDF. */}
+          <Segmented
+            ariaLabel="Forma de entrada do documento"
+            segmentos={[
+              { id: 'xml', label: 'XML da NF-e' },
+              { id: 'chave', label: 'Chave de acesso' },
+            ]}
+            valor={modo}
+            onChange={(m) => { setModo(m); setErro(null); setRespChave(null); }}
           />
-          <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>PDF/foto e WhatsApp chegam na próxima fase. Por ora, XML da NF-e ou cadastro manual.</div>
+
+          {modo === 'xml' && (
+            <>
+              <label style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '20px 16px', border: '1.5px dashed var(--bd-2)', borderRadius: 8, background: 'var(--bg-0)', cursor: 'pointer', textAlign: 'center' }}>
+                <Icons.download size={20} />
+                <span style={{ fontSize: 14, fontWeight: 500 }}>Selecionar arquivo XML da NF-e</span>
+                <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>ou cole o conteúdo abaixo</span>
+                <input type="file" accept=".xml,text/xml,application/xml" style={{ display: 'none' }} onChange={(e) => lerArquivo(e.target.files?.[0])} />
+              </label>
+              <textarea
+                value={xml}
+                onChange={(e) => setXml(e.target.value)}
+                rows={6}
+                placeholder="<?xml version=&quot;1.0&quot;?> … cole aqui o XML da nota"
+                style={{ width: '100%', padding: 10, borderRadius: 8, border: '1px solid var(--bd-1)', background: 'var(--bg-0)', color: 'var(--fg-0)', fontSize: 14, fontFamily: 'var(--mono, monospace)', resize: 'vertical' }}
+              />
+            </>
+          )}
+
+          {modo === 'chave' && (
+            <>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+                <div style={{ flex: 1 }}>
+                  <label style={{ fontSize: 13, color: 'var(--fg-3)', display: 'block', marginBottom: 4 }}>
+                    Chave de acesso — 44 dígitos impressos na DANFE
+                  </label>
+                  <Input
+                    value={chave}
+                    onChange={(e) => setChave(e.target.value)}
+                    placeholder="0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000"
+                    style={{ width: '100%', fontFamily: 'var(--mono, monospace)' }}
+                  />
+                </div>
+                <Button icon={<Icons.search size={13} />} onClick={() => setScanner(true)}>QR Code</Button>
+              </div>
+
+              {respChave && (
+                <div style={{ border: '1px solid var(--bd-1)', borderRadius: 8, padding: 12, background: 'var(--bg-0)', fontSize: 14 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
+                    <Campo label="Emitente (CNPJ)"><span style={{ fontSize: 14, color: 'var(--fg-0)' }}>{respChave.identificacao.emitenteCnpjFormatado}</span></Campo>
+                    <Campo label="UF"><span style={{ fontSize: 14, color: 'var(--fg-0)' }}>{respChave.identificacao.uf}</span></Campo>
+                    <Campo label="Nota"><span style={{ fontSize: 14, color: 'var(--fg-0)' }}>{`nº ${respChave.identificacao.numero} · série ${respChave.identificacao.serie}`}</span></Campo>
+                    <Campo label="Competência"><span style={{ fontSize: 14, color: 'var(--fg-0)' }}>{respChave.identificacao.competencia}</span></Campo>
+                  </div>
+                  {respChave.jaImportado && (
+                    <div style={{ marginTop: 10, background: 'var(--warning-soft)', color: 'var(--warning)', padding: '8px 10px', borderRadius: 7 }}>
+                      Esta nota já foi importada. Abra o documento existente em vez de lançar de novo.
+                    </div>
+                  )}
+                  {respChave.buscaIndisponivel && !respChave.jaImportado && (
+                    <div style={{ marginTop: 10, color: 'var(--fg-2)', lineHeight: 1.5 }}>
+                      {respChave.buscaIndisponivel}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div style={{ fontSize: 13, color: 'var(--fg-3)', lineHeight: 1.5 }}>
+                A chave identifica a nota na hora. Com a busca automática ligada, o XML
+                oficial vem da SEFAZ — sem digitar valor nenhum.
+              </div>
+            </>
+          )}
+
           {erro && <div style={{ background: 'var(--danger-soft)', color: 'var(--danger)', padding: '8px 10px', borderRadius: 7, fontSize: 14 }}>{erro}</div>}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
             <Button onClick={onClose}>Cancelar</Button>
-            <Button variant="primary" disabled={xml.trim().length < 40 || analisar.isPending} onClick={() => analisar.mutate()}>
-              {analisar.isPending ? 'Lendo…' : 'Analisar'}
-            </Button>
+            {modo === 'xml' ? (
+              <Button variant="primary" disabled={xml.trim().length < 40 || analisar.isPending} onClick={() => analisar.mutate()}>
+                {analisar.isPending ? 'Lendo…' : 'Analisar'}
+              </Button>
+            ) : respChave?.jaImportado && respChave.documentoExistenteId ? (
+              <Button variant="primary" onClick={() => onCriado(respChave.documentoExistenteId!)}>Abrir documento</Button>
+            ) : (
+              <Button variant="primary" disabled={chave.replace(/\D/g, '').length < 44 || porChave.isPending} onClick={() => porChave.mutate()}>
+                {porChave.isPending ? 'Consultando…' : 'Identificar nota'}
+              </Button>
+            )}
           </div>
         </div>
       </Modal>
+      {scanner && (
+        <ScannerNota
+          open
+          onClose={() => setScanner(false)}
+          onConfirmar={(c) => { setChave(c.chave); setScanner(false); porChave.mutate(); }}
+        />
+      )}
+      </>
     );
   }
 

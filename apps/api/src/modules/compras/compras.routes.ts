@@ -4,9 +4,11 @@
  */
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { extrairChaveNFe, parseChaveNFe } from '@churrascaria/shared';
 import type { JwtPayload } from '../../middleware/auth.js';
 import { prisma } from '../../db/prisma.js';
 import { extrairDeXml, ExtracaoError, type ExtracaoDocumento } from './extrator.js';
+import { buscarXmlPorChave, buscaSefazDisponivel } from './sefaz.service.js';
 import {
   criarDocumento, montarPreviewXml, listarDocumentos, obterDocumento, revincularItem,
   aprovarDocumento, historicoFornecedor, criarProdutoEVincular, rastreabilidadeDocumento, CompraError,
@@ -24,6 +26,9 @@ function resolverEmpresa(user: JwtPayload, request: FastifyRequest): string | nu
   if (pedido && user.empresaIds.includes(pedido)) return pedido;
   return user.empresaIds[0] ?? null;
 }
+
+/** Aceita a chave crua, com máscara, ou o conteúdo do QR Code da DANFE. */
+const chaveSchema = z.object({ chave: z.string().min(20).max(300), empresaId: z.string().uuid().optional() });
 
 function tratar(e: unknown, reply: FastifyReply): void {
   if (e instanceof CompraError || e instanceof ExtracaoError) {
@@ -108,6 +113,89 @@ const comprasRoutes: FastifyPluginAsync = async (app) => {
     try {
       return reply.send(await montarPreviewXml(empresaId, xml));
     } catch (e) { return tratar(e, reply); }
+  });
+
+  // POST /compras/documentos/chave-preview — entrada por CHAVE de acesso (ADR-016).
+  //
+  // A chave está impressa em toda DANFE e dentro do QR Code, então ela é o caminho
+  // mais barato entre "o fornecedor me mandou um papel/PDF" e o XML oficial: nada
+  // de OCR para adivinhar valores — lê-se a chave e busca-se o documento na fonte.
+  //
+  // Responde útil MESMO sem a busca configurada: a própria chave já identifica
+  // emitente (CNPJ), UF, modelo, série e número, e isso basta para avisar que a
+  // nota já foi importada antes de qualquer trabalho.
+  app.post('/documentos/chave-preview', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const empresaId = resolverEmpresa(request.user as JwtPayload, request);
+    if (!empresaId) return reply.code(400).send({ error: SEM_EMPRESA });
+    const { chave: entrada } = chaveSchema.parse(request.body);
+
+    const chave = extrairChaveNFe(entrada);
+    if (!chave) {
+      return reply.code(422).send({
+        error: 'Chave de acesso inválida. Confira os 44 dígitos impressos na DANFE (ou aponte a câmera para o QR Code).',
+        code: 'chave_invalida',
+      });
+    }
+    const dados = parseChaveNFe(chave)!;
+    if (dados.modelo === 'NFC-e') {
+      return reply.code(422).send({
+        error: 'Esta chave é de NFC-e (cupom do consumidor), não de NF-e de compra.',
+        code: 'modelo_invalido',
+      });
+    }
+
+    // Duplicata antes de tudo: não custa nada e evita conferir de novo o que já entrou.
+    const existente = await prisma.documentoCompra.findFirst({
+      where: { empresaId, chaveNfe: chave },
+      select: { id: true, status: true },
+    });
+
+    const identificacao = {
+      chave,
+      uf: dados.uf,
+      emitenteCnpj: dados.cnpjEmitente,
+      emitenteCnpjFormatado: dados.cnpjFormatado,
+      modelo: dados.modelo,
+      serie: String(Number(dados.serie)),
+      numero: String(dados.numeroInt),
+      competencia: `${String(dados.mes).padStart(2, '0')}/${dados.ano}`,
+    };
+
+    if (existente) {
+      return reply.send({
+        identificacao,
+        jaImportado: true,
+        documentoExistenteId: existente.id,
+        preview: null,
+        buscaIndisponivel: null,
+      });
+    }
+
+    const busca = await buscarXmlPorChave(empresaId, chave);
+    if (!busca.ok) {
+      return reply.send({ identificacao, jaImportado: false, documentoExistenteId: null, preview: null, buscaIndisponivel: busca.motivo });
+    }
+
+    // Achou o XML oficial: daqui para frente é o caminho determinístico de sempre.
+    try {
+      return reply.send({
+        identificacao,
+        jaImportado: false,
+        documentoExistenteId: null,
+        preview: await montarPreviewXml(empresaId, busca.xml),
+        xml: busca.xml,
+        buscaIndisponivel: null,
+      });
+    } catch (e) { return tratar(e, reply); }
+  });
+
+  // GET /compras/capacidades — o que esta empresa consegue fazer hoje. A UI usa
+  // para não oferecer um caminho que vai falhar (ex.: prometer busca na SEFAZ sem
+  // certificado configurado).
+  app.get('/capacidades', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const empresaId = resolverEmpresa(request.user as JwtPayload, request);
+    if (!empresaId) return reply.code(400).send({ error: SEM_EMPRESA });
+    return reply.send({ xml: true, chave: true, buscaSefaz: buscaSefazDisponivel(empresaId), ocr: false });
   });
 
   // POST /compras/documentos/xml — CONFIRMA: extrai e grava (após o preview).

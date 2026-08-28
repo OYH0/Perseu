@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
-import { Modal } from '../../ui/Modal';
-import { Button, Input } from '../../ui/primitives';
-import { Icons } from '../../ui/icons';
+import { Modal } from './Modal';
+import { Button, Input } from './primitives';
+import { Icons } from './icons';
 import { extrairChaveNFe, parseChaveNFe, type ChaveNFe } from '@churrascaria/shared';
+
+/**
+ * Leitor de chave de acesso (QR da DANFE, imagem ou digitação).
+ *
+ * Vivia em `screens/despesas/` e servia só ao lançamento de despesa. Subiu para
+ * `ui/` quando Compras passou a receber documento por chave (ADR-016): a chave
+ * não é assunto de uma tela, é uma forma de entrada do sistema.
+ */
 
 type Modo = 'camera' | 'imagem' | 'manual';
 

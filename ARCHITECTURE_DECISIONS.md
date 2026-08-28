@@ -671,6 +671,45 @@ margem, DRE e CMV — é história própria, não correção técnica. Não codi
 
 ---
 
+### Adendo (2026-08-28) — como o documento ENTRA no motor
+
+O motor sempre teve uma entrada (XML) e um seam para as outras. A ordem das
+entradas, da mais confiável para a menos, é decisão consolidada:
+
+1. **XML da NF-e** — determinístico, sem custo, com validade jurídica. Preferido
+   sempre que existir (`extrairDeXml`).
+2. **Chave de acesso** (44 dígitos: digitada, colada ou lida do QR da DANFE) —
+   `POST /compras/documentos/chave-preview`. A chave sozinha já identifica
+   emitente, UF, modelo, série e número (`parseChaveNFe`), o que basta para
+   **avisar duplicata antes de qualquer conferência**. Com a busca ligada, ela
+   vira o XML oficial e cai no caminho 1.
+3. **PDF com camada de texto** — a DANFE impressa traz a chave como texto
+   selecionável: extrair o texto e achar a chave (`extrairChaveNFe`, que já
+   trata texto livre e URL de QR) leva ao caminho 2 **sem OCR**. Este é o ponto
+   que costuma ser subestimado: a maior parte dos PDFs não precisa de IA.
+4. **OCR/LLM** (`extrairPorIa`) — último recurso: foto, scan sem texto e NFS-e
+   municipal, que não tem chave nacional nem trafega no DFe da SEFAZ. Aqui a
+   conferência é **obrigatória** e a confiança por campo (`confiancaMedia`) é
+   parte do dado, não enfeite.
+
+**Por que a ordem importa, e não é preferência de custo.** A cascata alimenta
+estoque, custo médio e conta a pagar. Um erro de leitura não produz "texto
+errado": produz dado financeiro errado num ledger que o ADR-007 proíbe
+sobrescrever. Então o sistema prefere o documento oficial ao documento
+interpretado, sempre que puder escolher.
+
+**Busca do XML por chave (fase 2).** Isolada em `compras/sefaz.service.ts`, no
+padrão do `notify.service`: funciona sem credencial, dizendo com clareza que não
+está configurada — nunca finge que buscou. `GET /compras/capacidades` expõe o que
+está ligado para a UI não oferecer caminho que vai falhar. O caminho escolhido
+(SEFAZ direta com certificado A1) tem três consequências registradas no cabeçalho
+daquele arquivo: exige **manifestação** para receber o XML completo com itens (sem
+ela vem só o resumo, que não serve para matching), o certificado é **por CNPJ** —
+e portanto por tenant, o que é decisão de guarda de credencial de terceiro ainda
+em aberto —, e **não cobre NFS-e**, que é municipal.
+
+---
+
 ## ADR-017 — Período financeiro global e unificado
 
 **Status:** Aceito e implementado.

@@ -16,6 +16,21 @@ const XML = (numero: string) => `<?xml version="1.0"?>
   </cobr>
  </infNFe></NFe></nfeProc>`;
 
+/**
+ * XML com chave de acesso de DV VÁLIDO — a do `XML()` acima foi escrita à mão e não
+ * fecha o dígito verificador. O parser de XML não valida DV (extrai o que está lá),
+ * mas a entrada por chave valida de propósito: é ela que pega digitação errada.
+ */
+const CHAVE_VALIDA = '35260612345678000190550010000000000011234560';
+const XML_CHAVE_VALIDA = `<?xml version="1.0"?>
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe">
+ <NFe><infNFe Id="NFe${CHAVE_VALIDA}">
+  <ide><nNF>1</nNF><serie>1</serie><dhEmi>2026-06-13T10:00:00-03:00</dhEmi></ide>
+  <emit><CNPJ>12345678000190</CNPJ><xNome>Frigorifico XYZ Ltda</xNome></emit>
+  <det nItem="1"><prod><cProd>PIC</cProd><xProd>PICANHA BOV RESF</xProd><uCom>KG</uCom><qCom>25.0000</qCom><vUnCom>48.9000</vUnCom><vProd>1222.50</vProd></prod></det>
+  <total><ICMSTot><vNF>1222.50</vNF></ICMSTot></total>
+ </infNFe></NFe></nfeProc>`;
+
 async function seedProdutos(empresaId: string) {
   const p = getPrisma();
   await p.itemEstoque.create({ data: { empresaId, tipoEstoque: 'carnes', nome: 'Picanha', categoria: 'Bovinos', quantidadeAtual: 120, quantidadeMinima: 20, custoUnitario: 45.0 } });
@@ -361,5 +376,75 @@ describe('#68 Compras como motor', () => {
     expect(Number(body.totalComprado)).toBe(1852.5);
     expect(body.totalNotas).toBe(1);
     expect(body.produtosFornecidos).toEqual(expect.arrayContaining(['Picanha', 'Fraldinha']));
+  });
+
+  /* ── Entrada por CHAVE de acesso (ADR-016 fase 2) ────────────────────────── */
+
+  it('CHAVE: identifica emitente/UF/número sem precisar do XML', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const app = await getApp();
+
+    const r = await app.inject({
+      method: 'POST', url: '/compras/documentos/chave-preview',
+      headers: { authorization: `Bearer ${token}` },
+      // com máscara/espaços, como quem digita olhando a DANFE
+      payload: { chave: '3526 0612 3456 7800 0190 5500 1000 0000 0000 1123 4560' },
+    });
+    expect(r.statusCode).toBe(200);
+    const b = r.json();
+    expect(b.identificacao.chave).toBe(CHAVE_VALIDA);
+    expect(b.identificacao.emitenteCnpj).toBe('12345678000190');
+    expect(b.identificacao.uf).toBe('SP'); // código 35
+    expect(b.identificacao.modelo).toBe('NF-e');
+    expect(b.jaImportado).toBe(false);
+    // Sem certificado configurado, diz o porquê em vez de fingir que buscou.
+    expect(b.preview).toBeNull();
+    expect(b.buscaIndisponivel).toMatch(/certificado digital|não configurada/i);
+  });
+
+  it('CHAVE: rejeita chave com dígito verificador errado', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const app = await getApp();
+    const r = await app.inject({
+      method: 'POST', url: '/compras/documentos/chave-preview',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { chave: '35260612345678000190550010000000000011234567' }, // DV trocado
+    });
+    expect(r.statusCode).toBe(422);
+    expect(r.json().code).toBe('chave_invalida');
+  });
+
+  it('CHAVE: avisa que a nota JÁ foi importada, antes de qualquer trabalho', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const app = await getApp();
+    const empresaId = await empresaAtiva(token);
+    await seedProdutos(empresaId);
+
+    const criado = await app.inject({
+      method: 'POST', url: '/compras/documentos/xml',
+      headers: { authorization: `Bearer ${token}` }, payload: { xml: XML_CHAVE_VALIDA },
+    });
+    expect(criado.statusCode).toBe(201);
+
+    const r = await app.inject({
+      method: 'POST', url: '/compras/documentos/chave-preview',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { chave: CHAVE_VALIDA },
+    });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().jaImportado).toBe(true);
+    expect(r.json().documentoExistenteId).toBe(criado.json().id);
+  });
+
+  it('CAPACIDADES: a UI sabe que a busca na SEFAZ está desligada', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const app = await getApp();
+    const r = await app.inject({ method: 'GET', url: '/compras/capacidades', headers: { authorization: `Bearer ${token}` } });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({ xml: true, chave: true, buscaSefaz: false, ocr: false });
   });
 });

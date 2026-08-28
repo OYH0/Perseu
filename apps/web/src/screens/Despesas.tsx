@@ -18,7 +18,7 @@ import { PeriodFilter } from '../ui/PeriodFilter';
 
 // carregado sob demanda — só baixa a lib de leitura de QR ao abrir o scanner
 const ScannerNota = lazy(() =>
-  import('./despesas/ScannerNota').then((m) => ({ default: m.ScannerNota })),
+  import('../ui/ScannerNota').then((m) => ({ default: m.ScannerNota })),
 );
 
 /** Pré-preenche o formulário a partir dos dados extraídos da chave da NF-e/NFC-e. */
