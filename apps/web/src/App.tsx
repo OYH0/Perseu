@@ -7,7 +7,6 @@ import { GrupoProvider, useGrupo } from './grupo/GrupoContext';
 import { buildNav, primeiraRota } from './nav';
 import { CommandPalette } from './layout/CommandPalette';
 import { PeriodoProvider } from './periodo/PeriodoContext';
-import { EstoqueDinamico } from './screens/EstoqueDinamico';
 import { ScreenClientes } from './screens/Clientes';
 import { ScreenFornecedores } from './screens/Fornecedores';
 import { Leads } from './screens/Leads';
@@ -15,18 +14,13 @@ import { Pipeline } from './screens/Pipeline';
 import { Recorrencias } from './screens/Recorrencias';
 import { ScreenRH } from './screens/RH';
 import { Dashboard } from './screens/Dashboard';
-import { Despesas } from './screens/Despesas';
+import { ContasShell } from './screens/financeiro/ContasShell';
+import { FluxoShell } from './screens/financeiro/FluxoShell';
+import { RelatoriosShell } from './screens/financeiro/RelatoriosShell';
+import { EstoqueShell } from './screens/estoque/EstoqueShell';
 import { DashboardExecutivo } from './screens/DashboardExecutivo';
-import { ContasPagar } from './screens/ContasPagar';
-import { ContasReceber } from './screens/ContasReceber';
-import { FluxoCaixa } from './screens/FluxoCaixa';
-import { Conciliacao } from './screens/Conciliacao';
-import { CentrosCusto } from './screens/CentrosCusto';
 import { Backups } from './screens/Backups';
 import { Pedidos } from './screens/Pedidos';
-import { Relatorios } from './screens/Relatorios';
-import { DRE } from './screens/DRE';
-import { Receitas } from './screens/Receitas';
 import { Alertas } from './screens/Alertas';
 import { Configuracoes } from './screens/Configuracoes';
 import { Inventario } from './screens/Inventario';
@@ -139,17 +133,20 @@ function Shell() {
         <div className="app-content" style={{ flex: 1, overflow: 'auto', padding: 18 }}>
           <Routes>
             <Route path="/" element={<RotaInicial />} />
-            <Route path="/despesas" element={<Despesas />} />
-            <Route path="/receitas" element={<Receitas />} />
+            {/* Financeiro: 4 destinos; cada um agrupa as visões que eram itens soltos de menu. */}
+            <Route path="/contas" element={<ContasShell />} />
+            <Route path="/fluxo-caixa" element={<FluxoShell />} />
+            <Route path="/relatorios" element={<RelatoriosShell />} />
+            {/* Caminhos antigos seguem válidos: link salvo e memória muscular não quebram. */}
+            <Route path="/contas-a-pagar" element={<Navigate to="/contas" replace />} />
+            <Route path="/contas-a-receber" element={<Navigate to="/contas?v=a-receber" replace />} />
+            <Route path="/despesas" element={<Navigate to="/contas?v=despesas" replace />} />
+            <Route path="/receitas" element={<Navigate to="/contas?v=receitas" replace />} />
+            <Route path="/conciliacao" element={<Navigate to="/fluxo-caixa?v=conciliacao" replace />} />
+            <Route path="/dre" element={<Navigate to="/relatorios" replace />} />
+            <Route path="/centros-custo" element={<Navigate to="/relatorios?v=centros" replace />} />
             <Route path="/financeiro/executivo" element={<DashboardExecutivo />} />
-            <Route path="/contas-a-pagar" element={<ContasPagar />} />
-            <Route path="/contas-a-receber" element={<ContasReceber />} />
-            <Route path="/fluxo-caixa" element={<FluxoCaixa />} />
-            <Route path="/conciliacao" element={<Conciliacao />} />
-            <Route path="/centros-custo" element={<CentrosCusto />} />
             <Route path="/backups" element={<Backups />} />
-            <Route path="/relatorios" element={<Relatorios />} />
-            <Route path="/dre" element={<DRE />} />
             <Route path="/recorrencias" element={<Recorrencias />} />
             <Route path="/inventario" element={<Inventario />} />
             <Route path="/aprovacoes" element={<Aprovacoes />} />
@@ -171,7 +168,8 @@ function Shell() {
             <Route path="/master" element={<PainelMaster />} />
             {/* /personalizar foi absorvido pelo /master (tabs internas) */}
             <Route path="/personalizar" element={<Navigate to="/master" replace />} />
-            <Route path="/estoque/:slug" element={<EstoqueDinamico />} />
+            <Route path="/estoque" element={<EstoqueShell />} />
+            <Route path="/estoque/:slug" element={<EstoqueShell />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </div>

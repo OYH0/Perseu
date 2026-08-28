@@ -21,7 +21,7 @@ interface RollupResp {
   semCentro: { despesas: number; receitas: number };
 }
 
-export function CentrosCusto() {
+export function CentrosCusto({ embutido }: { embutido?: boolean } = {}) {
   const { empresaSelecionada, podeAcao } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const periodo = usePeriodo();
@@ -70,7 +70,7 @@ export function CentrosCusto() {
 
   return (
     <div className="fade-in">
-      <PageHeader
+      <PageHeader compacto={embutido}
         icon={<Icons.layers size={19} />}
         title="Centros de Custo"
         subtitle={`${empresaSelecionada?.nome ?? 'Empresa'} · estrutura hierárquica e rollup por período`}

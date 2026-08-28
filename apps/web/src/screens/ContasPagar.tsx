@@ -38,7 +38,7 @@ function addDias(n: number) {
 }
 const ABERTO = (s: string) => s !== 'Pago' && s !== 'Cancelado';
 
-export function ContasPagar() {
+export function ContasPagar({ embutido }: { embutido?: boolean } = {}) {
   const { empresaSelecionada } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const qc = useQueryClient();
@@ -140,7 +140,7 @@ export function ContasPagar() {
 
   return (
     <div className="fade-in">
-      <PageHeader icon={<Icons.creditCard size={19} />} title="Contas a Pagar" subtitle="Operação financeira do dia a dia" accent="var(--danger)" />
+      <PageHeader compacto={embutido} icon={<Icons.creditCard size={19} />} title="Contas a Pagar" subtitle="Operação financeira do dia a dia" accent="var(--danger)" />
 
       {feedback && <Feedback texto={feedback} onClose={() => setFeedback(null)} />}
 

@@ -41,7 +41,8 @@ interface BuildNavInput {
 /**
  * Gera a estrutura de navegação a partir da configuração do grupo.
  * - Se `modulosAtivos` for vazio ou indefinido, assume todos ligados (para grupos legados).
- * - Tipos de estoque vêm do banco; cada um vira item dentro do grupo "Estoque" com rota /estoque/:slug.
+ * - Tipos de estoque NÃO viram itens de menu (ADR de IA, ago/2026): o item "Estoque"
+ *   é único e os tipos são filtro dentro da tela (`EstoqueShell`).
  * - Painel Master e Personalizar aparecem apenas para admin/master.
  */
 export function buildNav(input: BuildNavInput = {}): NavGroup[] {
@@ -62,83 +63,43 @@ export function buildNav(input: BuildNavInput = {}): NavGroup[] {
     });
   }
 
-  // ── FINANCEIRO — itens de uso diário no topo + subseções (Fluxo/Cadastros/Relatórios) ──
-  // Reduz a quantidade de itens visíveis sem esconder funcionalidades.
+  // ── FINANCEIRO — 4 destinos, um por pergunta que o usuário faz ──
+  // Eram 11 itens (3 no topo + 8 sob os subcabeçalhos Fluxo/Cadastros/Relatórios).
+  // Dois deles batiam no MESMO endpoint: "Contas a Pagar" e "Despesas" são
+  // `/despesas` com filtros diferentes — o menu obrigava a escolher entre duas
+  // portas para o mesmo dado. Agora cada destino é uma pergunta, e os recortes
+  // viraram segmentos dentro da tela (ver screens/financeiro/*Shell.tsx).
   if (ativos.has('financeiro')) {
     groups.push({
       id: 'financeiro',
       label: 'Financeiro',
-      // Topo: o que se abre todo dia.
       items: [
-        { id: 'dashboard-exec', label: 'Dashboard', icon: 'barChart', path: '/financeiro/executivo' },
-        { id: 'contas-pagar', label: 'Contas a Pagar', icon: 'creditCard', path: '/contas-a-pagar' },
-        { id: 'contas-receber', label: 'Contas a Receber', icon: 'dollar', path: '/contas-a-receber' },
-      ],
-      subgroups: [
-        {
-          id: 'fin-fluxo',
-          label: 'Fluxo', // tesouraria
-          items: [
-            { id: 'fluxo-caixa', label: 'Fluxo de Caixa', icon: 'activity', path: '/fluxo-caixa' },
-            { id: 'conciliacao', label: 'Conciliação', icon: 'check', path: '/conciliacao' },
-            { id: 'recorrencias', label: 'Recorrências', icon: 'calendar', path: '/recorrencias' },
-          ],
-        },
-        {
-          id: 'fin-cadastros',
-          label: 'Cadastros', // base de lançamentos
-          items: [
-            { id: 'despesas', label: 'Despesas', icon: 'trendingDown', path: '/despesas' },
-            { id: 'receitas', label: 'Receitas', icon: 'trending', path: '/receitas' },
-            { id: 'centros-custo', label: 'Centros de Custo', icon: 'layers', path: '/centros-custo' },
-          ],
-        },
-        {
-          id: 'fin-relatorios',
-          label: 'Relatórios', // onde se decide
-          items: [
-            { id: 'dre', label: 'DRE', icon: 'book', path: '/dre' },
-            { id: 'relatorios', label: 'Relatórios Gerais', icon: 'chart', path: '/relatorios' },
-          ],
-        },
+        { id: 'contas', label: 'Contas', icon: 'creditCard', path: '/contas' },
+        { id: 'fluxo-caixa', label: 'Fluxo de Caixa', icon: 'activity', path: '/fluxo-caixa' },
+        { id: 'relatorios', label: 'Relatórios', icon: 'chart', path: '/relatorios' },
+        { id: 'recorrencias', label: 'Recorrências', icon: 'calendar', path: '/recorrencias' },
       ],
     });
   }
 
-  // ── ESTOQUE — dinâmico a partir de TipoEstoque ──
+  // ── ESTOQUE — um destino; os tipos viram filtro dentro da tela ──
+  // Antes cada TipoEstoque cadastrado virava item de sidebar: a navegação crescia
+  // com o cadastro do cliente. O item aponta para /estoque e o shell escolhe o
+  // primeiro tipo (ver screens/estoque/EstoqueShell.tsx).
   if (ativos.has('estoque')) {
     const itensEstoque: NavItem[] = [
+      { id: 'estoque', label: 'Estoque', icon: 'package', path: '/estoque' },
       { id: 'inventario', label: 'Inventário', icon: 'layers', path: '/inventario' },
     ];
 
     // Compras (motor): documento do fornecedor → estoque + custo + financeiro (#68).
     if (ativos.has('pedidos')) {
       itensEstoque.push({ id: 'compras', label: 'Compras', icon: 'box', path: '/compras' });
+      itensEstoque.push({ id: 'pedidos', label: 'Pedidos', icon: 'cart', path: '/pedidos' });
     }
-
     // Fila de aprovação de perdas/ajustes — só gestor (admin/master)
     if (ehAdminOuMaster) {
       itensEstoque.push({ id: 'aprovacoes', label: 'Aprovações', icon: 'shield', path: '/aprovacoes' });
-    }
-
-    const tipos = (input.tiposEstoque ?? [])
-      .filter((t) => t.ativo)
-      .sort((a, b) => a.ordem - b.ordem);
-
-    for (const t of tipos) {
-      const icone = (t.icone && (t.icone in Icons) ? (t.icone as keyof typeof Icons) : 'package');
-      const item: NavItem = {
-        id: `estoque-${t.slug}`,
-        label: t.nome,
-        icon: icone,
-        path: `/estoque/${t.slug}`,
-      };
-      if (t.corHex) item.iconColor = t.corHex;
-      itensEstoque.push(item);
-    }
-
-    if (ativos.has('pedidos')) {
-      itensEstoque.push({ id: 'pedidos', label: 'Pedidos', icon: 'cart', path: '/pedidos' });
     }
     if (ativos.has('alertas')) {
       itensEstoque.push({ id: 'alertas', label: 'Alertas', icon: 'bell', path: '/alertas' });
@@ -234,6 +195,7 @@ function moduloDoItem(groupId: string, itemId: string): string | undefined {
 export function resolveCrumbs(
   pathname: string,
   groups: NavGroup[],
+  tiposEstoque?: TipoEstoqueResumo[],
 ): { group: string; label: string } {
   for (const g of groups) {
     const found = g.items.find((i) => i.path === pathname);
@@ -244,14 +206,11 @@ export function resolveCrumbs(
       if (it) return { group: g.label ?? sg.label, label: it.label };
     }
   }
-  // tenta match prefixado /estoque/:slug
+  // /estoque/:slug — o tipo não é item de menu, então o nome vem do grupo.
   if (pathname.startsWith('/estoque/')) {
     const slug = pathname.replace('/estoque/', '');
-    for (const g of groups) {
-      const it = g.items.find((i) => i.path === `/estoque/${slug}`);
-      if (it) return { group: g.label ?? 'Estoque', label: it.label };
-    }
-    return { group: 'Estoque', label: slug };
+    const tipo = tiposEstoque?.find((t) => t.slug === slug);
+    return { group: 'Estoque', label: tipo?.nome ?? slug };
   }
   return { group: 'Home', label: 'Visão Geral' };
 }

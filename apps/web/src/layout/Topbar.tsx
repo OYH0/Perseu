@@ -31,7 +31,7 @@ export function Topbar({ onOpenMenu, userName, theme, onToggleTheme, onSignOut }
       }),
     [grupo?.modulosAtivos, grupo?.tiposEstoque, usuario?.papel],
   );
-  const { group, label } = resolveCrumbs(location.pathname, navGroups);
+  const { group, label } = resolveCrumbs(location.pathname, navGroups, grupo?.tiposEstoque);
   const qc = useQueryClient();
 
   return (

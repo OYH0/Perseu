@@ -19,7 +19,7 @@ const ddmm = (iso: string) => iso.slice(5, 10).split('-').reverse().join('/');
 
 type Horizonte = '30' | '60' | '90' | 'mes' | 'ano';
 
-export function FluxoCaixa() {
+export function FluxoCaixa({ embutido }: { embutido?: boolean } = {}) {
   const { empresaSelecionada } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const [horizonte, setHorizonte] = useState<Horizonte>('30');
@@ -45,7 +45,7 @@ export function FluxoCaixa() {
 
   return (
     <div className="fade-in">
-      <PageHeader
+      <PageHeader compacto={embutido}
         icon={<Icons.activity size={19} />}
         title="Fluxo de Caixa"
         subtitle="Entradas e saídas previstas × realizadas, com saldo projetado"

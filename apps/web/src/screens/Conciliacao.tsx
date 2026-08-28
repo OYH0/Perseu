@@ -16,7 +16,7 @@ type AutoPreview = AutoResumo & { geradoEm: number };
 
 const STATUS_OPC = ['pendente', 'conciliada', 'ignorada', 'todas'];
 
-export function Conciliacao() {
+export function Conciliacao({ embutido }: { embutido?: boolean } = {}) {
   const { empresaSelecionada, podeAcao } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const podeCriar = podeAcao('financeiro', 'criar');
@@ -79,7 +79,7 @@ export function Conciliacao() {
 
   return (
     <div className="fade-in">
-      <PageHeader
+      <PageHeader compacto={embutido}
         icon={<Icons.activity size={19} />}
         title="Conciliação Bancária"
         subtitle={`${empresaSelecionada?.nome ?? 'Empresa'} · importe o extrato (OFX/CSV) e concilie com os lançamentos`}

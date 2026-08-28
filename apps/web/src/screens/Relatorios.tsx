@@ -30,7 +30,7 @@ interface Consolidado {
   evolucaoMensal: { mes: string; mesIndex: number; receitas: number | null; despesas: number | null; lucro: number | null; futuro: boolean }[];
 }
 
-export function Relatorios() {
+export function Relatorios({ embutido }: { embutido?: boolean } = {}) {
   const { empresaSelecionada } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const periodo = usePeriodo();
@@ -60,7 +60,7 @@ export function Relatorios() {
 
   return (
     <div className="fade-in">
-      <PageHeader
+      <PageHeader compacto={embutido}
         icon={<Icons.chart size={19} />}
         title="Relatórios"
         subtitle={`${empresaSelecionada?.nome ?? 'Empresa não selecionada'} · indicadores financeiros`}

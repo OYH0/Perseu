@@ -409,9 +409,19 @@ interface PageHeaderProps {
   subtitle?: string;
   accent?: string;
   actions?: ReactNode;
+  /** Dentro de um shell com título próprio: renderiza só as ações. */
+  compacto?: boolean;
 }
 
-export function PageHeader({ icon, title, subtitle, accent, actions }: PageHeaderProps) {
+export function PageHeader({ icon, title, subtitle, accent, actions, compacto }: PageHeaderProps) {
+  // `compacto`: a tela está dentro de um shell que já cravou o título (ver
+  // screens/financeiro/*Shell.tsx). Some com o título repetido, mas mantém as
+  // ações — esconder o cabeçalho inteiro levaria embora "Novo item"/"Exportar".
+  if (compacto) {
+    return actions ? (
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 14 }}>{actions}</div>
+    ) : null;
+  }
   return (
     <div
       style={{

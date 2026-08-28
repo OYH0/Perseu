@@ -44,7 +44,7 @@ function categoriaToneReceita(nome: string): 'success' | 'info' | 'neutral' | 'a
   return CATEGORIA_TONE_RECEITA[nome] ?? 'neutral';
 }
 
-export function Receitas() {
+export function Receitas({ embutido }: { embutido?: boolean } = {}) {
   const { empresaSelecionada, podeAcao } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const periodo = usePeriodo();
@@ -165,7 +165,7 @@ export function Receitas() {
 
   return (
     <div className="fade-in">
-      <PageHeader
+      <PageHeader compacto={embutido}
         icon={<Icons.trending size={19} />}
         title="Receitas"
         subtitle="Faturamento e recebimentos"

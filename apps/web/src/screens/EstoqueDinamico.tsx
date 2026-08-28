@@ -35,7 +35,7 @@ interface CategoriaDinamica {
   tipoEstoqueId: string | null;
 }
 
-export function EstoqueDinamico() {
+export function EstoqueDinamico({ embutido }: { embutido?: boolean } = {}) {
   const { slug = '' } = useParams<{ slug: string }>();
   const { empresaSelecionada, podeAcao } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
@@ -186,7 +186,7 @@ export function EstoqueDinamico() {
 
   return (
     <div className="fade-in">
-      <PageHeader
+      <PageHeader compacto={embutido}
         icon={<IconC size={19} />}
         title={tipo.nome}
         subtitle={tipo.plural ?? `Itens cadastrados em ${tipo.nome}`}

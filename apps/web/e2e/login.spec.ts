@@ -46,12 +46,22 @@ test.describe('Navegação após login', () => {
     await page.waitForURL('/');
   });
 
-  test('navega para Despesas e mostra banner de atrasadas', async ({ page }) => {
-    await page.getByRole('link', { name: 'Despesas' }).first().click();
-    await expect(page).toHaveURL('/despesas');
-    await expect(page.getByRole('heading', { name: 'Despesas' })).toBeVisible();
-    // Banner de atrasadas (LE CREUSET no seed)
+  test('navega para Contas e alterna para todas as despesas', async ({ page }) => {
+    // "Despesas" deixou de ser item de sidebar: virou uma visão de Contas, porque
+    // era o mesmo /despesas de "Contas a Pagar" com outro filtro.
+    await page.getByRole('link', { name: 'Contas' }).first().click();
+    await expect(page).toHaveURL('/contas');
+    await expect(page.getByRole('heading', { name: 'Contas' })).toBeVisible();
+
+    await page.getByRole('tab', { name: 'Todas as despesas' }).click();
+    await expect(page).toHaveURL('/contas?v=despesas');
+    // Banner de atrasadas (seed)
     await expect(page.getByText(/despesa.*atrasada.*meses anteriores/i)).toBeVisible();
+  });
+
+  test('link antigo /despesas continua funcionando (redirect)', async ({ page }) => {
+    await page.goto('/despesas');
+    await expect(page).toHaveURL('/contas?v=despesas');
   });
 
   test('navega para Pedidos e vê KPIs', async ({ page }) => {

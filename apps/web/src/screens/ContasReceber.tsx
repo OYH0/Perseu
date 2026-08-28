@@ -30,7 +30,7 @@ function localISO(d: Date) {
 function addDias(n: number) { const d = new Date(); d.setDate(d.getDate() + n); return localISO(d); }
 const ABERTO = (s: string) => s !== 'Recebida' && s !== 'Cancelada';
 
-export function ContasReceber() {
+export function ContasReceber({ embutido }: { embutido?: boolean } = {}) {
   const { empresaSelecionada } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const qc = useQueryClient();
@@ -111,7 +111,7 @@ export function ContasReceber() {
 
   return (
     <div className="fade-in">
-      <PageHeader icon={<Icons.dollar size={19} />} title="Contas a Receber" subtitle="Cobranças, previsão e inadimplência" accent="var(--success)" />
+      <PageHeader compacto={embutido} icon={<Icons.dollar size={19} />} title="Contas a Receber" subtitle="Cobranças, previsão e inadimplência" accent="var(--success)" />
       {feedback && <Feedback texto={feedback} onClose={() => setFeedback(null)} />}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 10, marginBottom: 12 }}>

@@ -35,9 +35,9 @@ describe('buildNav — filtro RBAC por módulo', () => {
     expect(ids(g)).toContain('financeiro');
     expect(ids(g)).not.toContain('estoque');
     expect(ids(g)).not.toContain('crm');
-    // os itens do Financeiro (topo + subgrupos) seguem presentes
+    // 4 destinos, um por pergunta: os recortes viraram segmentos dentro da tela
     const fin = itensDe(g, 'financeiro');
-    expect(fin).toEqual(expect.arrayContaining(['dashboard-exec', 'contas-pagar', 'dre', 'conciliacao']));
+    expect(fin).toEqual(['contas', 'fluxo-caixa', 'relatorios', 'recorrencias']);
   });
 
   it('Visão Geral (home) só para gestores: admin/master têm; staff não', () => {
@@ -54,14 +54,26 @@ describe('buildNav — filtro RBAC por módulo', () => {
   });
 });
 
-describe('primeiraRota — landing de quem não tem Visão Geral', () => {
-  it('staff de estoque cai no primeiro item do Estoque (Inventário)', () => {
-    const g = buildNav({ modulosAtivos: TODOS, papel: 'staff', podeModulo: (m) => m === 'estoque' });
-    expect(primeiraRota(g)).toBe('/inventario');
+describe('buildNav — tipos de estoque não viram item de menu', () => {
+  it('a sidebar não cresce com o cadastro do cliente', () => {
+    const tipos = Array.from({ length: 12 }, (_, i) => ({
+      slug: `tipo-${i}`, nome: `Tipo ${i}`, icone: 'package', corHex: null, ordem: i, ativo: true,
+    }));
+    const semTipos = buildNav({ modulosAtivos: TODOS, papel: 'master' });
+    const comTipos = buildNav({ modulosAtivos: TODOS, papel: 'master', tiposEstoque: tipos });
+    expect(itensDe(comTipos, 'estoque')).toEqual(itensDe(semTipos, 'estoque'));
+    expect(itensDe(comTipos, 'estoque')).toContain('estoque');
   });
-  it('staff de financeiro cai no primeiro item do Financeiro', () => {
+});
+
+describe('primeiraRota — landing de quem não tem Visão Geral', () => {
+  it('staff de estoque cai no primeiro item do Estoque', () => {
+    const g = buildNav({ modulosAtivos: TODOS, papel: 'staff', podeModulo: (m) => m === 'estoque' });
+    expect(primeiraRota(g)).toBe('/estoque');
+  });
+  it('staff de financeiro cai em Contas', () => {
     const g = buildNav({ modulosAtivos: TODOS, papel: 'staff', podeModulo: (m) => m === 'financeiro' });
-    expect(primeiraRota(g)).toBe('/financeiro/executivo');
+    expect(primeiraRota(g)).toBe('/contas');
   });
   it('sem nenhum módulo: cai em Configurações', () => {
     const g = buildNav({ modulosAtivos: TODOS, papel: 'staff', podeModulo: () => false });

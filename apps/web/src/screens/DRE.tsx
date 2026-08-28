@@ -37,7 +37,7 @@ interface DREResp {
   };
 }
 
-export function DRE() {
+export function DRE({ embutido }: { embutido?: boolean } = {}) {
   const { empresaSelecionada } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const periodo = usePeriodo();
@@ -54,7 +54,7 @@ export function DRE() {
 
   return (
     <div className="fade-in">
-      <PageHeader
+      <PageHeader compacto={embutido}
         icon={<Icons.book size={19} />}
         title="DRE"
         subtitle={`${empresaSelecionada?.nome ?? 'Empresa não selecionada'} · Demonstração do Resultado (competência)`}

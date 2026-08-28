@@ -110,7 +110,7 @@ function categoriaTone(nome: string): 'violet' | 'danger' | 'success' | 'warning
   return CATEGORIA_TONE_DEFAULT[nome] ?? 'neutral';
 }
 
-export function Despesas() {
+export function Despesas({ embutido }: { embutido?: boolean } = {}) {
   const { empresaSelecionada, podeAcao } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const periodo = usePeriodo();
@@ -259,7 +259,7 @@ export function Despesas() {
 
   return (
     <div className="fade-in">
-      <PageHeader
+      <PageHeader compacto={embutido}
         icon={<Icons.trendingDown size={19} />}
         title="Despesas"
         subtitle="Lançamentos e acompanhamento financeiro"
