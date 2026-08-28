@@ -1,11 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  calcularDvChaveNFe,
-  validarChaveNFe,
-  parseChaveNFe,
-  extrairChaveNFe,
-  formatarCnpj,
-} from './nfe';
+import { calcularDvChaveNFe, validarChaveNFe, parseChaveNFe, extrairChaveNFe, formatarCnpj, chavePlausivel } from './nfe';
 
 // Chave montada a partir de componentes conhecidos:
 // cUF=23 (CE) | AAMM=2401 | CNPJ=12345678000195 | mod=65 (NFC-e)
@@ -114,5 +108,23 @@ describe('formatarCnpj', () => {
   });
   it('devolve o original se não tiver 14 dígitos', () => {
     expect(formatarCnpj('123')).toBe('123');
+  });
+});
+
+describe('chavePlausivel — DV não basta', () => {
+  it('recusa janela que fecha o DV mas afirma nota impossível', () => {
+    // Caso real: DANFE com o indicador Entrada/Saída colado na chave (45 dígitos).
+    // Esta janela (offset 0) passa no módulo 11 por coincidência.
+    expect(validarChaveNFe('13126070300733100103255001137947531149852820')).toBe(true);
+    expect(chavePlausivel('13126070300733100103255001137947531149852820')).toBe(false);
+  });
+
+  it('aceita a chave verdadeira, um dígito à frente', () => {
+    expect(chavePlausivel('31260703007331001032550011379475311498528200')).toBe(true);
+  });
+
+  it('extrairChaveNFe varre até achar a plausível, não para na primeira do DV', () => {
+    const linhaDanfe = '1 3126 0703 0073 3100 1032 5500 1137 9475 3114 9852 8200';
+    expect(extrairChaveNFe(linhaDanfe)).toBe('31260703007331001032550011379475311498528200');
   });
 });

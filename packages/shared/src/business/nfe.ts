@@ -98,6 +98,27 @@ export function parseChaveNFe(entrada: string): ChaveNFe | null {
 }
 
 /**
+ * A chave é plausível como NF-e/NFC-e de verdade?
+ *
+ * O DV sozinho NÃO basta quando se procura a chave dentro de um texto: qualquer
+ * janela de 44 dígitos tem ~1 em 11 de passar no módulo 11 por acaso. Caso real
+ * que motivou isto: a DANFE imprime "0: Entrada 1: Saída" logo antes da chave, e
+ * a linha vira 45 dígitos — a janela do offset 0 passou no DV e descrevia uma
+ * nota impossível (UF 13/AM para uma empresa de MG, mês 60, modelo 25), enquanto
+ * a chave verdadeira começava no offset 1.
+ *
+ * Então checa-se também o que a chave AFIRMA: UF existente, mês 1-12, e modelo
+ * 55 (NF-e) ou 65 (NFC-e) — os únicos que usam este formato de chave.
+ */
+export function chavePlausivel(entrada: string): boolean {
+  const c = parseChaveNFe(entrada);
+  if (!c || !c.dvValido) return false;
+  if (!(c.codigoUf in UF_POR_CODIGO)) return false;
+  if (c.mes < 1 || c.mes > 12) return false;
+  return c.modelo !== 'desconhecido';
+}
+
+/**
  * Extrai a chave de 44 dígitos a partir do conteúdo lido do QR Code
  * (URL da SEFAZ), da própria chave (com/sem máscara) ou de texto livre.
  * Retorna null quando não encontra.
@@ -116,13 +137,15 @@ export function extrairChaveNFe(conteudo: string): string | null {
     }
   }
 
-  // 2) Primeira sequência de exatamente 44 dígitos (tolera separadores)
+  // 2) Janela deslizante sobre os dígitos. Não basta pegar a PRIMEIRA que fecha o
+  //    DV: numa DANFE o dígito de Entrada/Saída vem colado à chave, e a janela do
+  //    offset 0 pode passar no DV descrevendo uma nota impossível. Por isso o teste
+  //    é `chavePlausivel`, e a varredura continua até achar uma que se sustente.
   const limpo = apenasDigitos(conteudo);
-  const m = /\d{44}/.exec(limpo);
-  if (m && validarChaveNFe(m[0])) return m[0];
-
-  // 3) Fallback: se o texto inteiro vira 44 dígitos
-  if (limpo.length === 44 && validarChaveNFe(limpo)) return limpo;
+  for (let i = 0; i + 44 <= limpo.length; i++) {
+    const cand = limpo.slice(i, i + 44);
+    if (chavePlausivel(cand)) return cand;
+  }
 
   return null;
 }

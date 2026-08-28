@@ -627,4 +627,47 @@ describe('#68 Compras como motor', () => {
     expect(r.statusCode).toBe(422);
     expect(r.json().code).toBe('chave_nao_encontrada');
   });
+
+  it('CHAVE: rejeita janela que passa no DV mas descreve nota impossível', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const app = await getApp();
+
+    // Caso REAL: numa DANFE a chave vem precedida do indicador Entrada/Saída, então
+    // a linha tem 45 dígitos. A janela do offset 0 fecha o DV por acaso e afirma
+    // UF 13 (AM) / mês 60 / modelo 25 — impossível. A verdadeira começa 1 à frente.
+    const falsa = '13126070300733100103255001137947531149852820';
+    const verdadeira = '31260703007331001032550011379475311498528200';
+
+    const rFalsa = await app.inject({
+      method: 'POST', url: '/compras/documentos/chave-preview',
+      headers: { authorization: `Bearer ${token}` }, payload: { chave: falsa },
+    });
+    expect(rFalsa.statusCode).toBe(422);
+    expect(rFalsa.json().code).toBe('chave_invalida');
+
+    const rOk = await app.inject({
+      method: 'POST', url: '/compras/documentos/chave-preview',
+      headers: { authorization: `Bearer ${token}` }, payload: { chave: verdadeira },
+    });
+    expect(rOk.statusCode).toBe(200);
+    expect(rOk.json().identificacao.uf).toBe('MG');
+    expect(rOk.json().identificacao.modelo).toBe('NF-e');
+  });
+
+  it('CHAVE: a linha inteira da DANFE (45 dígitos) resolve na chave certa', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const app = await getApp();
+
+    // Exatamente como sai da camada de texto do PDF real.
+    const linha = '1 3126 0703 0073 3100 1032 5500 1137 9475 3114 9852 8200';
+    const r = await app.inject({
+      method: 'POST', url: '/compras/documentos/chave-preview',
+      headers: { authorization: `Bearer ${token}` }, payload: { chave: linha },
+    });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().identificacao.chave).toBe('31260703007331001032550011379475311498528200');
+    expect(r.json().identificacao.uf).toBe('MG');
+  });
 });

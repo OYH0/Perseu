@@ -16,7 +16,7 @@
  * o que ele faria sem esta função. Nunca é pior que o estado anterior.
  */
 import { inflateSync } from 'node:zlib';
-import { validarChaveNFe } from '@churrascaria/shared';
+import { chavePlausivel } from '@churrascaria/shared';
 
 /** Descomprime todos os streams que forem Flate; devolve o conteúdo concatenado. */
 function conteudoDosStreams(pdf: Buffer): string {
@@ -84,16 +84,20 @@ function textoDeConteudo(conteudo: string): string {
  * Procura a chave no texto.
  *
  * Só considera trechos que já parecem número (dígitos, espaço, ponto, hífen) — a
- * DANFE imprime a chave como um bloco só, em geral em grupos de 4. Varrer o texto
- * inteiro como um dígito contínuo produziria falso positivo: ~1 em 11 janelas
- * aleatórias de 44 dígitos passa no DV por acaso.
+ * DANFE imprime a chave como um bloco só, em geral em grupos de 4.
+ *
+ * E valida ESTRUTURA, não só o DV. Numa DANFE real a linha da chave vem precedida
+ * do indicador de Entrada/Saída ("1"), somando 45 dígitos: a janela do offset 0
+ * passou no DV por acaso e descrevia uma nota impossível (UF de outro estado, mês
+ * 60, modelo inexistente), enquanto a chave verdadeira estava um dígito à frente.
+ * `chavePlausivel` derruba a primeira e aceita a segunda.
  */
 export function acharChaveNoTexto(texto: string): string | null {
   for (const trecho of texto.match(/[\d][\d .\-]{40,}/g) ?? []) {
     const digitos = trecho.replace(/\D/g, '');
     for (let i = 0; i + 44 <= digitos.length; i++) {
       const cand = digitos.slice(i, i + 44);
-      if (validarChaveNFe(cand)) return cand;
+      if (chavePlausivel(cand)) return cand;
     }
   }
   return null;
