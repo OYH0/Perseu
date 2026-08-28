@@ -293,3 +293,107 @@ describe('Isolamento entre grupos (master não enxerga outro tenant)', () => {
     expect(res.statusCode).toBe(403);
   });
 });
+
+/**
+ * Estoque × tenant vizinho — ADR-019 aplicado às rotas por :id.
+ *
+ * Estas rotas não escopavam nada: bastava ter um token válido de QUALQUER tenant
+ * e o id do recurso. As de escrita eram as piores (mover estoque e apagar item de
+ * outro grupo). Descoberto ao corrigir o 500 do /estoque/resumo.
+ */
+describe('Estoque: rotas por id não atravessam tenant', () => {
+  beforeAll(async () => { await getApp(); });
+  afterAll(async () => { await closeAll(); });
+  beforeEach(async () => { await resetDb(); });
+
+  /** Item de estoque num tenant vizinho, com uma movimentação no ledger. */
+  async function itemDoVizinho() {
+    const p = getPrisma();
+    const empresaC = await p.empresa.create({ data: { nome: 'Empresa C (outro tenant)' } });
+    const item = await p.itemEstoque.create({
+      data: {
+        empresaId: empresaC.id, nome: 'Picanha do vizinho', tipoEstoque: 'camara-fria',
+        categoria: 'Carnes', quantidadeAtual: 10, quantidadeMinima: 2,
+        custoUnitario: 50, codigoQr: `QR-VIZINHO-${Date.now()}`,
+      },
+    });
+    await p.movimentacaoEstoque.create({
+      data: { itemId: item.id, tipo: 'entrada', quantidade: 10, motivo: 'Compra', responsavel: 'Seed' },
+    });
+    return { empresaC, item };
+  }
+
+  it('GET /estoque/resumo SEM empresaId responde 400, não 500', async () => {
+    const seed = await seedSimples();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    const res = await app.inject({ method: 'GET', url: '/estoque/resumo', headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('GET /estoque/itens/:id/historico de item alheio → 403', async () => {
+    const seed = await seedSimples();
+    const { item } = await itemDoVizinho();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    const res = await app.inject({ method: 'GET', url: `/estoque/itens/${item.id}/historico`, headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('GET /estoque/itens/:id/extrato de item alheio → 403', async () => {
+    const seed = await seedSimples();
+    const { item } = await itemDoVizinho();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    const res = await app.inject({ method: 'GET', url: `/estoque/itens/${item.id}/extrato`, headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('GET /estoque/itens/qr/:codigo de item alheio → 404 (não confirma o QR)', async () => {
+    const seed = await seedSimples();
+    const { item } = await itemDoVizinho();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    const res = await app.inject({ method: 'GET', url: `/estoque/itens/qr/${item.codigoQr}`, headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(404);
+  });
+
+  it('DELETE /estoque/itens/:id de item alheio → 403 e o item continua vivo', async () => {
+    const seed = await seedSimples();
+    const { item } = await itemDoVizinho();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    const res = await app.inject({ method: 'DELETE', url: `/estoque/itens/${item.id}`, headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(403);
+    const depois = await getPrisma().itemEstoque.findUnique({ where: { id: item.id } });
+    expect(depois?.deletedAt).toBeNull();
+  });
+
+  it('POST /estoque/movimentacoes em item alheio → 403 e a quantidade não muda', async () => {
+    const seed = await seedSimples();
+    const { item } = await itemDoVizinho();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    const res = await app.inject({
+      method: 'POST', url: '/estoque/movimentacoes', headers: { authorization: `Bearer ${token}` },
+      payload: { itemId: item.id, tipo: 'saida', quantidade: 5, motivo: 'Sumiço', data: new Date().toISOString(), responsavel: 'Invasor' },
+    });
+    expect(res.statusCode).toBe(403);
+    const depois = await getPrisma().itemEstoque.findUnique({ where: { id: item.id } });
+    expect(Number(depois?.quantidadeAtual)).toBe(10);
+  });
+
+  it('GET /estoque/descongelamento SEM empresaId não traz o do vizinho', async () => {
+    const seed = await seedSimples();
+    const { item } = await itemDoVizinho();
+    const p = getPrisma();
+    await p.descongelamento.create({
+      data: { itemId: item.id, quantidade: 2, unidadeCodigo: 'C1', status: 'Descongelando' },
+    });
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    const res = await app.inject({ method: 'GET', url: '/estoque/descongelamento', headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toHaveLength(0);
+  });
+});

@@ -11,6 +11,8 @@ const estoqueRoutes: FastifyPluginAsync = async (app) => {
   app.get('/resumo', { onRequest: [app.authenticate] }, async (request, reply) => {
     const { empresaId } = request.query as { empresaId: string };
     const user = request.user as JwtPayload;
+    // Sem empresaId o findUnique abaixo recebia `id: undefined` e estourava 500.
+    if (!empresaId) return reply.code(400).send({ error: 'empresaId é obrigatório' });
     if (!podeAcessarEmpresa(user, empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
@@ -215,6 +217,9 @@ const estoqueRoutes: FastifyPluginAsync = async (app) => {
     if (user.papel === 'staff') return reply.code(403).send({ error: 'Ação requer papel Admin ou Master' });
     const item = await prisma.itemEstoque.findUnique({ where: { id } });
     if (!item || item.deletedAt) return reply.code(404).send({ error: 'Item não encontrado' });
+    if (!podeAcessarEmpresa(user, item.empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
     await prisma.itemEstoque.update({ where: { id }, data: { deletedAt: new Date() } });
     void publicarProdutoRemovido(id, item.empresaId); // remove do catálogo do PDV
     return reply.send({ ok: true });
@@ -225,6 +230,9 @@ const estoqueRoutes: FastifyPluginAsync = async (app) => {
     const input = movimentacaoSchema.parse(request.body);
     const item = await prisma.itemEstoque.findUnique({ where: { id: input.itemId } });
     if (!item || item.deletedAt) return reply.code(404).send({ error: 'Item não encontrado' });
+    if (!podeAcessarEmpresa(request.user as JwtPayload, item.empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
 
     const novaQtd = input.tipo === 'entrada'
       ? Number(item.quantidadeAtual) + input.quantidade
@@ -260,6 +268,9 @@ const estoqueRoutes: FastifyPluginAsync = async (app) => {
     const input = transferenciaSchema.parse(request.body);
     const item = await prisma.itemEstoque.findUnique({ where: { id: input.itemId } });
     if (!item || item.deletedAt) return reply.code(404).send({ error: 'Item não encontrado' });
+    if (!podeAcessarEmpresa(request.user as JwtPayload, item.empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
 
     if (Number(item.quantidadeAtual) < input.quantidade) {
       return reply.code(400).send({ error: 'Quantidade insuficiente para transferência' });
@@ -311,6 +322,12 @@ const estoqueRoutes: FastifyPluginAsync = async (app) => {
     const { page = '1', pageSize = '20' } = request.query as Record<string, string>;
     const p = parseInt(page), ps = parseInt(pageSize);
 
+    const item = await prisma.itemEstoque.findUnique({ where: { id }, select: { empresaId: true } });
+    if (!item) return reply.code(404).send({ error: 'Item não encontrado' });
+    if (!podeAcessarEmpresa(request.user as JwtPayload, item.empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
+
     const [total, data] = await Promise.all([
       prisma.movimentacaoEstoque.count({ where: { itemId: id } }),
       prisma.movimentacaoEstoque.findMany({
@@ -328,7 +345,8 @@ const estoqueRoutes: FastifyPluginAsync = async (app) => {
   app.get('/itens/qr/:codigo', { onRequest: [app.authenticate] }, async (request, reply) => {
     const { codigo } = request.params as { codigo: string };
     const item = await prisma.itemEstoque.findUnique({ where: { codigoQr: codigo } });
-    if (!item || item.deletedAt) {
+    // Item de outro tenant responde como inexistente — não confirma que o QR existe.
+    if (!item || item.deletedAt || !podeAcessarEmpresa(request.user as JwtPayload, item.empresaId)) {
       return reply.code(404).send({ error: 'Item não encontrado', podeCadastrar: true });
     }
     return reply.send(item);
@@ -339,8 +357,14 @@ const estoqueRoutes: FastifyPluginAsync = async (app) => {
   // GET /estoque/descongelamento?empresaId=
   app.get('/descongelamento', { onRequest: [app.authenticate] }, async (request, reply) => {
     const { empresaId } = request.query as { empresaId: string };
+    const user = request.user as JwtPayload;
+    if (empresaId && !podeAcessarEmpresa(user, empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
     const data = await prisma.descongelamento.findMany({
-      where: { item: { empresaId } },
+      // `empresaId: undefined` some com o filtro no Prisma: sem escopoEmpresa isto
+      // devolvia o descongelamento de TODOS os tenants (ADR-019).
+      where: { item: { empresaId: escopoEmpresa(user, empresaId) } },
       include: { item: { select: { nome: true } } },
       orderBy: { inicioDescongelamento: 'desc' },
     });
@@ -350,6 +374,11 @@ const estoqueRoutes: FastifyPluginAsync = async (app) => {
   // POST /estoque/descongelamento
   app.post('/descongelamento', { onRequest: [app.authenticate] }, async (request, reply) => {
     const { itemId, quantidade, unidadeCodigo } = request.body as { itemId: string; quantidade: number; unidadeCodigo: string };
+    const item = await prisma.itemEstoque.findUnique({ where: { id: itemId }, select: { empresaId: true } });
+    if (!item) return reply.code(404).send({ error: 'Item não encontrado' });
+    if (!podeAcessarEmpresa(request.user as JwtPayload, item.empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
     const d = await prisma.descongelamento.create({
       data: { itemId, quantidade, unidadeCodigo, status: 'Descongelando' },
     });
@@ -359,6 +388,11 @@ const estoqueRoutes: FastifyPluginAsync = async (app) => {
   // PATCH /estoque/descongelamento/:id/pronto
   app.patch('/descongelamento/:id/pronto', { onRequest: [app.authenticate] }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const atual = await prisma.descongelamento.findUnique({ where: { id }, select: { item: { select: { empresaId: true } } } });
+    if (!atual) return reply.code(404).send({ error: 'Descongelamento não encontrado' });
+    if (!podeAcessarEmpresa(request.user as JwtPayload, atual.item.empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
     const d = await prisma.descongelamento.update({
       where: { id },
       data: { status: 'Pronto', concluidoEm: new Date() },
@@ -369,6 +403,10 @@ const estoqueRoutes: FastifyPluginAsync = async (app) => {
   // PATCH /estoque/descongelamento/retirar-prontos
   app.patch('/descongelamento/retirar-prontos', { onRequest: [app.authenticate] }, async (request, reply) => {
     const { empresaId } = request.body as { empresaId: string };
+    if (!empresaId) return reply.code(400).send({ error: 'empresaId é obrigatório' });
+    if (!podeAcessarEmpresa(request.user as JwtPayload, empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
     const { count } = await prisma.descongelamento.deleteMany({
       where: { status: 'Pronto', item: { empresaId } },
     });
@@ -526,6 +564,12 @@ const estoqueRoutes: FastifyPluginAsync = async (app) => {
     const { id } = request.params as { id: string };
     const { page = '1', pageSize = '30' } = request.query as Record<string, string>;
     const p = parseInt(page), ps = parseInt(pageSize);
+
+    const item = await prisma.itemEstoque.findUnique({ where: { id }, select: { empresaId: true } });
+    if (!item) return reply.code(404).send({ error: 'Item não encontrado' });
+    if (!podeAcessarEmpresa(request.user as JwtPayload, item.empresaId)) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
 
     const [total, data] = await Promise.all([
       prisma.movimentacaoEstoque.count({ where: { itemId: id } }),
