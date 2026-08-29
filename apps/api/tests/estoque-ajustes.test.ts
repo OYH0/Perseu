@@ -241,4 +241,46 @@ describe('Estoque — ajustes/perdas com aprovação', () => {
     expect(fila.json().length).toBe(1);
     expect(fila.json()[0].createdBy.email).toBe(seed.staff.email);
   });
+
+  it('ITENS MAIS MOVIMENTADOS: cobre todos os tipos, não só o da churrascaria', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const app = await getApp();
+    const p = getPrisma();
+
+    // Tenant que NÃO é churrascaria: tipos próprios, nenhum 'camara-fria'.
+    const item = await p.itemEstoque.create({
+      data: {
+        empresaId: seed.empresa.id, tipoEstoque: 'smartphones', nome: 'iPhone 15',
+        categoria: 'Apple', quantidadeAtual: 10, quantidadeMinima: 2, custoUnitario: 4200,
+      },
+    });
+    await p.movimentacaoEstoque.create({
+      data: { itemId: item.id, tipo: 'saida', quantidade: 3, motivo: 'venda', responsavel: 'Seed' },
+    });
+
+    const r = await app.inject({
+      method: 'GET', url: `/estoque/itens-mais-movimentados?empresaId=${seed.empresa.id}`,
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(r.statusCode).toBe(200);
+    const fatias = r.json() as { nome: string; percentual: number }[];
+    // Antes o filtro 'camara-fria' estava cravado e isto vinha vazio.
+    expect(fatias.map((f) => f.nome)).toContain('iPhone 15');
+
+    // O recorte por tipo continua possível — como filtro de quem consulta.
+    const outro = await app.inject({
+      method: 'GET', url: `/estoque/itens-mais-movimentados?empresaId=${seed.empresa.id}&tipoEstoque=camara-fria`,
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(outro.json()).toEqual([]);
+
+    // O caminho antigo continua respondendo (app instalado ainda o chama).
+    const legado = await app.inject({
+      method: 'GET', url: `/estoque/carnes-mais-usadas?empresaId=${seed.empresa.id}`,
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(legado.statusCode).toBe(200);
+    expect((legado.json() as { nome: string }[]).map((f) => f.nome)).toContain('iPhone 15');
+  });
 });

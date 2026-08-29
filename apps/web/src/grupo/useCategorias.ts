@@ -18,7 +18,9 @@ const DEFAULTS: Record<EscopoCategoria, string[]> = {
   estoque: [],
   despesa: ['Fixas', 'Variáveis', 'Insumos', 'Retiradas'],
   receita: ['Vendas', 'Serviços', 'Outros'],
-  fornecedor: ['Carnes', 'Insumos', 'Bebidas', 'Embalagens', 'Serviços'],
+  // Fallback só para grupo sem categorias cadastradas — genérico de propósito:
+  // o ramo do cliente vem das categorias que ele cadastra, não daqui.
+  fornecedor: ['Mercadoria', 'Insumos', 'Embalagens', 'Serviços', 'Outros'],
   outro: [],
 };
 

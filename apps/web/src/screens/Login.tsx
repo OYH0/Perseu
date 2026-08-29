@@ -170,9 +170,14 @@ export function Login() {
           </Button>
         </form>
 
-        <div style={{ marginTop: 18, fontSize: 13, color: 'var(--fg-3)', textAlign: 'center' }}>
-          dev: <span className="mono">lucas@grupocamerino.com.br</span> / <span className="mono">Churrasco@2026</span>
-        </div>
+        {/* As credenciais de demonstração aparecem SÓ em desenvolvimento. Estavam
+            fixas na tela em qualquer ambiente — e-mail e senha do cliente de
+            origem, em texto puro, para qualquer visitante da página de login. */}
+        {import.meta.env.DEV && (
+          <div style={{ marginTop: 18, fontSize: 13, color: 'var(--fg-3)', textAlign: 'center' }}>
+            demo: <span className="mono">master@techcell.test</span> / <span className="mono">Perseu@2026</span>
+          </div>
+        )}
       </Card>
     </div>
   );

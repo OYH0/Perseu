@@ -5,14 +5,19 @@ export const FORMAS_PAGAMENTO = ['PIX', 'Dinheiro', 'Cartão débito', 'Cartão 
 export type FormaPagamento = (typeof FORMAS_PAGAMENTO)[number];
 
 /**
- * Taxonomia PADRÃO de subcategorias (sugestão para o lançamento manual).
- * As categorias são white-label (definidas pelo grupo); isto é só um ponto de
- * partida — o usuário pode digitar livremente.
+ * Sugestões de subcategoria para o lançamento manual.
+ *
+ * Só entram itens que valem para QUALQUER ramo. A lista de Insumos era o
+ * mercado de uma churrascaria — 'Carnes', 'Frangos', 'Carvão', 'Hortifruti' —
+ * oferecida a todo tenant do produto white-label, inclusive a uma loja de
+ * celulares. Vocabulário de segmento é do CLIENTE: quem quiser 'Carnes' cadastra
+ * como categoria do grupo, que é onde essa informação pertence.
  */
 export const SUBCATEGORIAS_PADRAO: Record<string, string[]> = {
-  Insumos: ['Carnes', 'Frangos', 'Peixes', 'Embutidos', 'Temperos', 'Carvão', 'Bebidas', 'Hortifruti'],
-  Fixas: ['Aluguel', 'Energia', 'Internet', 'Contabilidade', 'Sistema', 'Salários'],
-  Variáveis: ['Frete', 'Manutenção', 'Combustível', 'Eventos'],
+  Fixas: ['Aluguel', 'Energia', 'Água', 'Internet', 'Contabilidade', 'Sistema', 'Salários'],
+  Variáveis: ['Frete', 'Manutenção', 'Combustível', 'Comissões', 'Eventos'],
+  Fornecedores: ['Mercadoria para revenda', 'Matéria-prima', 'Embalagens', 'Serviços de terceiros'],
+  Impostos: ['Simples Nacional', 'ICMS', 'ISS', 'INSS', 'FGTS'],
 };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;

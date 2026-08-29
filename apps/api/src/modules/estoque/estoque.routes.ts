@@ -60,9 +60,21 @@ const estoqueRoutes: FastifyPluginAsync = async (app) => {
     return reply.send(resumo);
   });
 
-  // GET /estoque/carnes-mais-usadas?empresaId= — top 6 por saída últimos 7 dias
-  app.get('/carnes-mais-usadas', { onRequest: [app.authenticate] }, async (request, reply) => {
-    const { empresaId } = request.query as { empresaId: string };
+  /**
+   * GET /estoque/itens-mais-movimentados?empresaId=&tipoEstoque= — top 6 por saída
+   * nos últimos 7 dias.
+   *
+   * Era `/carnes-mais-usadas` e filtrava `tipoEstoque: 'camara-fria'` DENTRO do
+   * código. O nome já era herança da churrascaria de origem, mas o filtro era pior
+   * que o nome: o card vinha VAZIO para todo tenant que não tivesse esse slug — ou
+   * seja, para qualquer cliente que não fosse uma churrascaria. Verificado num
+   * tenant de eletrônicos: 0 itens, com movimentação existindo.
+   *
+   * Agora cobre todos os tipos, e `tipoEstoque` vira filtro OPCIONAL de quem quiser
+   * recortar — o recorte é escolha de quem consulta, não do produto.
+   */
+  app.get('/itens-mais-movimentados', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { empresaId, tipoEstoque } = request.query as { empresaId: string; tipoEstoque?: string };
     const user = request.user as JwtPayload;
     if (!podeAcessarEmpresa(user, empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
@@ -70,7 +82,11 @@ const estoqueRoutes: FastifyPluginAsync = async (app) => {
     const sete = new Date(Date.now() - 7 * 86_400_000);
     const saidas = await prisma.movimentacaoEstoque.groupBy({
       by: ['itemId'],
-      where: { tipo: 'saida', data: { gte: sete }, item: { empresaId, tipoEstoque: 'camara-fria' } },
+      where: {
+        tipo: 'saida',
+        data: { gte: sete },
+        item: { empresaId, deletedAt: null, ...(tipoEstoque && { tipoEstoque }) },
+      },
       _sum: { quantidade: true },
     });
     const itens = await prisma.itemEstoque.findMany({
@@ -95,6 +111,15 @@ const estoqueRoutes: FastifyPluginAsync = async (app) => {
           ...(outros > 0 ? [{ nome: 'Outros', percentual: Math.round((outros / total) * 100) }] : []),
         ];
     return reply.send(fatias);
+  });
+
+  // Alias da rota antiga: o app instalado no celular do usuário continua chamando
+  // `/carnes-mais-usadas` até ele atualizar. Remover só depois que a base migrar.
+  app.get('/carnes-mais-usadas', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const q = request.query as Record<string, string>;
+    const url = `/estoque/itens-mais-movimentados?${new URLSearchParams(q).toString()}`;
+    return app.inject({ method: 'GET', url, headers: { authorization: request.headers.authorization ?? '' } })
+      .then((r) => reply.code(r.statusCode).send(r.json()));
   });
 
   // GET /estoque/kpis?empresaId=

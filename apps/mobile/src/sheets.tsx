@@ -247,7 +247,7 @@ export function FornecedorSheet({ open, onClose, empresaId }: { open: boolean; o
   return (
     <FormSheet open={open} onClose={onClose} title="Novo fornecedor" subtitle="Cadastro de fornecedor" onSubmit={submit} submitting={criar.isPending} erro={erro}>
       <LabeledInput label="Nome" value={nome} onChangeText={setNome} placeholder="Razão social / nome" autoFocus />
-      <LabeledInput label="Categoria" value={categoria} onChangeText={setCategoria} placeholder="Ex: Carnes, Bebidas, Embalagens…" />
+      <LabeledInput label="Categoria" value={categoria} onChangeText={setCategoria} placeholder="Ex: a categoria usada no seu estoque" />
       <LabeledInput label="CNPJ" value={cnpj} onChangeText={setCnpj} placeholder="(opcional)" keyboardType="numbers-and-punctuation" />
       <LabeledInput label="Telefone" value={telefone} onChangeText={setTelefone} placeholder="(opcional)" keyboardType="phone-pad" />
       <LabeledInput label="E-mail" value={email} onChangeText={setEmail} placeholder="(opcional)" keyboardType="email-address" />

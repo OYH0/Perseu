@@ -47,9 +47,9 @@ export function Inventario() {
     enabled: !!empresaId,
   });
 
-  const carnes = useQuery({
-    queryKey: ['estoque', 'carnes-mais-usadas', empresaId],
-    queryFn: async () => (await api.get<Fatia[]>('/estoque/carnes-mais-usadas', { params: { empresaId } })).data,
+  const maisMovimentados = useQuery({
+    queryKey: ['estoque', 'mais-movimentados', empresaId],
+    queryFn: async () => (await api.get<Fatia[]>('/estoque/itens-mais-movimentados', { params: { empresaId } })).data,
     enabled: !!empresaId,
   });
 
@@ -89,9 +89,9 @@ export function Inventario() {
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <Card padding={0}>
-          <CardHeader title="Carnes mais utilizadas" subtitle="Saídas dos últimos 7 dias" />
+          <CardHeader title="Itens mais movimentados" subtitle="Saídas dos últimos 7 dias" />
           <div style={{ padding: 16 }}>
-            <DonutCarnes data={carnes.data ?? []} loading={carnes.isLoading} />
+            <DonutItens data={maisMovimentados.data ?? []} loading={maisMovimentados.isLoading} />
           </div>
         </Card>
 
@@ -181,7 +181,7 @@ function Empty({ texto }: { texto: string }) {
   );
 }
 
-function DonutCarnes({ data, loading }: { data: Fatia[]; loading: boolean }) {
+function DonutItens({ data, loading }: { data: Fatia[]; loading: boolean }) {
   if (loading) return <Empty texto="Carregando…" />;
   if (data.length === 0) return <Empty texto="Sem saídas no período" />;
 

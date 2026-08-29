@@ -157,7 +157,7 @@ export function Dashboard() {
 
         <Card padding={0}>
           <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--bd-1)' }}>
-            <div style={{ fontSize: 15, fontWeight: 600 }}>Carnes mais utilizadas</div>
+            <div style={{ fontSize: 15, fontWeight: 600 }}>Itens mais movimentados</div>
             <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>Últimos 7 dias</div>
           </div>
           <div style={{ padding: 16 }}>

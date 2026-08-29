@@ -1,28 +1,22 @@
 import type { UUID, ISODate, ISODateTime } from './common';
 
-export type TipoEstoque = 'camara-fria' | 'camara-refrigerada' | 'estoque-seco' | 'bebidas' | 'descartaveis';
+/**
+ * Slug do tipo de estoque — **definido pelo cliente**, não pelo produto.
+ *
+ * Era uma união fechada com os cinco tipos da churrascaria de origem
+ * ('camara-fria' | 'bebidas' | …), o que já não descrevia a realidade há tempo:
+ * `TipoEstoque` é uma tabela por grupo (`schema.prisma`), o master cria os seus,
+ * e um tenant de eletrônicos tem 'smartphones' e 'pecas'. O tipo mentia — dizia
+ * que só existiam cinco valores possíveis — e ainda carregava o vocabulário de um
+ * único cliente para dentro de um produto white-label.
+ */
+export type TipoEstoque = string;
 
 export type StatusItem = 'OK' | 'Baixo';
 
-export type CategoriaCarnes =
-  | 'Bovino'
-  | 'Suíno'
-  | 'Aves'
-  | 'Pescados'
-  | 'Outros';
-
-export type CategoriaEstoqueSeco =
-  | 'Tempero'
-  | 'Combustível'
-  | 'Padaria'
-  | 'Acompanhamento'
-  | 'Grão'
-  | 'Óleo'
-  | 'Limpeza';
-
-export type CategoriaBebidas = 'Refrigerante' | 'Suco' | 'Cerveja' | 'Água' | 'Vinho';
-
-export type CategoriaDescartaveis = 'Higiene' | 'Embalagem' | 'Limpeza' | 'Talher';
+/* As categorias por tipo (CategoriaCarnes, CategoriaBebidas, …) foram removidas:
+   eram o cardápio de UM cliente escrito como tipo do produto, e nenhuma linha as
+   usava. Categoria hoje é `Categoria` no banco, cadastrada por grupo. */
 
 export interface ItemEstoque {
   id: UUID;

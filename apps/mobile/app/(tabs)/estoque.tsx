@@ -5,7 +5,7 @@ import { C } from '../../src/theme';
 import { Icons, type IconName } from '../../src/icons';
 import { TopBar, IconBtn, KPI, Card, Section, ListRow, Donut, Badge } from '../../src/ui';
 import { useAuth } from '../../src/auth';
-import { useEstoqueResumo, useEstoqueKpis, useCarnesUsadas, useAjustesPendentes } from '../../src/data';
+import { useEstoqueResumo, useEstoqueKpis, useItensMaisMovimentados, useAjustesPendentes } from '../../src/data';
 import { ItemSheet } from '../../src/sheets';
 import { QrSheet } from '../../src/QrSheet';
 import { fmtCompact } from '../../src/format';
@@ -21,7 +21,7 @@ export default function Estoque() {
 
   const resumoQ = useEstoqueResumo(empresaId);
   const kpisQ = useEstoqueKpis(empresaId);
-  const carnesQ = useCarnesUsadas(empresaId);
+  const movimentadosQ = useItensMaisMovimentados(empresaId);
   const podeAprovar = usuario?.papel === 'admin' || usuario?.papel === 'master';
   const pendentesQ = useAjustesPendentes(podeAprovar ? empresaId : undefined);
   const pendentes = pendentesQ.data?.length ?? 0;
@@ -105,16 +105,16 @@ export default function Estoque() {
           </Card>
         </Section>
 
-        {(carnesQ.data?.length ?? 0) > 0 && (
+        {(movimentadosQ.data?.length ?? 0) > 0 && (
           <Card style={{ padding: 14 }}>
             <View style={{ marginBottom: 10 }}>
-              <Text style={{ fontSize: 15, fontWeight: '600', color: C.fg0 }}>Carnes mais usadas</Text>
+              <Text style={{ fontSize: 15, fontWeight: '600', color: C.fg0 }}>Itens mais movimentados</Text>
               <Text style={{ fontSize: 13, color: C.fg3 }}>Últimos 7 dias</Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-              <Donut data={carnesQ.data!} size={118} thickness={17} />
+              <Donut data={movimentadosQ.data!} size={118} thickness={17} />
               <View style={{ flex: 1, gap: 6 }}>
-                {carnesQ.data!.slice(0, 5).map((c) => (
+                {movimentadosQ.data!.slice(0, 5).map((c) => (
                   <View key={c.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <View style={{ width: 6, height: 6, borderRadius: 6, backgroundColor: c.color }} />
                     <Text numberOfLines={1} style={{ flex: 1, color: C.fg1, fontSize: 13 }}>{c.name}</Text>

@@ -81,11 +81,11 @@ export function useEstoqueKpis(empresaId?: string) {
 
 const DONUT_PALETTE = [C.accent, C.info, C.violet, C.success, C.warning, C.danger, C.fg3];
 
-export function useCarnesUsadas(empresaId?: string) {
+export function useItensMaisMovimentados(empresaId?: string) {
   return useQuery({
-    queryKey: ['estoque', 'carnes', empresaId],
+    queryKey: ['estoque', 'mais-movimentados', empresaId],
     queryFn: async () => {
-      const data = (await api.get<{ nome: string; percentual: number }[]>('/estoque/carnes-mais-usadas', { params: { empresaId } })).data;
+      const data = (await api.get<{ nome: string; percentual: number }[]>('/estoque/itens-mais-movimentados', { params: { empresaId } })).data;
       return data.map((d, i) => ({ name: d.nome, pct: d.percentual, color: DONUT_PALETTE[i % DONUT_PALETTE.length]! }));
     },
     enabled: enabled(empresaId),
