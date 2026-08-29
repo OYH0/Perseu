@@ -5,7 +5,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { api, setTokens, clearTokens, loadTokens } from './api';
-import { registrarPushToken, limparPushToken } from './notifications';
+import { registrarPushToken, limparPushToken, prepararNotificacoes } from './notifications';
 
 export type Papel = 'master' | 'admin' | 'staff';
 
@@ -63,7 +63,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setUsuario(u);
           setEmpresaId(savedEmpresa ?? u.empresas[0]?.id ?? null);
           setStatus('authed');
-          registrarPushToken().catch(() => undefined); // best-effort
+          void prepararNotificacoes(); // permissão + banner local (vale em Expo Go)
+          registrarPushToken().catch(() => undefined); // push remoto: só em build real
         } else {
           setStatus('guest');
         }
@@ -82,7 +83,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUsuario(data.usuario);
     setEmpresaId(first);
     setStatus('authed');
-    registrarPushToken().catch(() => undefined); // best-effort (pede permissão e registra)
+    void prepararNotificacoes(); // permissão + banner local (vale em Expo Go)
+    registrarPushToken().catch(() => undefined); // push remoto: só em build real
   }, []);
 
   const logout = useCallback(async () => {

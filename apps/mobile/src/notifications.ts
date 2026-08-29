@@ -100,43 +100,104 @@ export async function limparPushToken(): Promise<void> {
 /**
  * Notificação LOCAL — a bandeja do aparelho, disparada pelo próprio app.
  *
- * Diferente do push remoto acima: não precisa de EAS, de projectId nem de
- * servidor. O app já está rodando, já descobriu o alerta crítico na consulta, e
- * só quer que ele apareça fora da tela quando o usuário está em outro aplicativo.
+ * ── Por que NÃO usa o mesmo gate do push ──
  *
- * Mantém a mesma disciplina do resto do módulo: `expo-notifications` só é
- * importado dinamicamente e apenas quando NÃO estamos no Expo Go — tocar no
- * módulo nativo lá derruba o app. Em Expo Go isto devolve `false` e quem chamou
- * cai no aviso interno, que funciona em qualquer ambiente.
+ * A primeira versão ficou atrás de `podeUsarPush()`, e com isso não aparecia no
+ * Expo Go — que é onde o app roda hoje. O gate estava errado: são capacidades
+ * DIFERENTES. O que o Expo Go removeu (SDK 53+) foi o push REMOTO, que depende de
+ * token, projectId EAS e de um servidor mandando a mensagem. Notificação local é
+ * o app pedindo ao próprio sistema para mostrar algo agora — sem token, sem
+ * servidor, sem EAS.
+ *
+ * Então aqui a política é tentar e absorver a falha, em vez de decidir de
+ * antemão: o import é dinâmico (nunca no topo, para não tocar o módulo nativo em
+ * ambiente que não o tem) e TUDO está dentro de um try. Onde não funcionar,
+ * devolve `false` e quem chamou mostra o aviso dentro do app.
+ *
+ * ── MEDIDO NO EXPO GO (SDK 56, emulador Android 16, 2026-08-29) ──
+ *
+ * O módulo importa sem quebrar, mas vem VAZIO: `scheduleNotificationAsync`,
+ * `presentNotificationAsync`, `setNotificationChannelAsync` e `AndroidImportance`
+ * são todos `undefined`. Não é falta de permissão nem de canal — não há o que
+ * chamar. Portanto: **notificação de sistema no celular exige development build**
+ * (ou standalone); no Expo Go o aviso interno é o único canal possível, e este
+ * arquivo devolve `false` para que ele assuma. Não adianta insistir em código.
  *
  * Nunca lança: um aviso que quebra a tela é pior que um aviso que não aparece.
  */
 export async function notificarLocal(titulo: string, corpo: string): Promise<boolean> {
-  if (!podeUsarPush()) return false; // Expo Go / ambiente desconhecido
   try {
     const Notifications = await import('expo-notifications');
+    // A checagem de permissão é BEST-EFFORT, e isso não é desleixo: no Expo Go a
+    // própria API de permissões lança o erro de "push removido do Expo Go" —
+    // tratar isso como negativa faria o app desistir de uma notificação local que
+    // ele consegue postar. Se a consulta falha, seguimos e deixamos o SISTEMA
+    // decidir: sem permissão ele descarta, e o chamador cai no aviso interno.
+    let permitido = true;
+    try {
+      const { status } = await Notifications.getPermissionsAsync();
+      permitido = status === 'granted';
+    } catch {
+      permitido = true; // API indisponível ≠ permissão negada
+    }
+    if (!permitido) return false;
 
-    const { status } = await Notifications.getPermissionsAsync();
-    if (status !== 'granted') return false; // permissão é pedida no login, não aqui
-
+    // Canal próprio no Android, para o aviso sair com prioridade alta e vibração.
+    // Isolado num try porque no Expo Go `AndroidImportance` vem UNDEFINED — e a
+    // exceção disso derrubava a função inteira ANTES de agendar, ou seja, o canal
+    // (um detalhe de apresentação) impedia a notificação (o essencial). Se falhar,
+    // segue sem canal e o sistema usa o padrão.
+    let canal: string | undefined;
     if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('alertas-criticos', {
-        name: 'Alertas críticos',
-        importance: Notifications.AndroidImportance.HIGH,
-        vibrationPattern: [0, 250, 250, 250],
-      });
+      try {
+        const alta = Notifications.AndroidImportance?.HIGH ?? 4; // 4 = IMPORTANCE_HIGH
+        await Notifications.setNotificationChannelAsync('alertas-criticos', {
+          name: 'Alertas críticos',
+          importance: alta,
+          vibrationPattern: [0, 250, 250, 250],
+        });
+        canal = 'alertas-criticos';
+      } catch {
+        canal = undefined;
+      }
     }
 
     await Notifications.scheduleNotificationAsync({
-      content: {
-        title: titulo,
-        body: corpo,
-        ...(Platform.OS === 'android' && { channelId: 'alertas-criticos' }),
-      },
+      content: { title: titulo, body: corpo, ...(canal && { channelId: canal }) },
       trigger: null, // já
     });
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Prepara o canal local: permissão + como exibir com o app aberto.
+ *
+ * Chamado no login, junto do registro de push. Separado dele de propósito —
+ * o push exige build real, este funciona em qualquer ambiente que tenha o módulo.
+ * `shouldShowBanner` é o que faz o aviso aparecer POR CIMA da tela mesmo com o
+ * app em primeiro plano, que é o comportamento de qualquer outro aplicativo.
+ */
+export async function prepararNotificacoes(): Promise<void> {
+  try {
+    const Notifications = await import('expo-notifications');
+
+    Notifications.setNotificationHandler({
+      handleNotification: async () =>
+        ({
+          shouldShowAlert: true,
+          shouldPlaySound: true,
+          shouldSetBadge: false,
+          shouldShowBanner: true,
+          shouldShowList: true,
+        }) as unknown as import('expo-notifications').NotificationBehavior,
+    });
+
+    const { status } = await Notifications.getPermissionsAsync();
+    if (status !== 'granted') await Notifications.requestPermissionsAsync();
+  } catch {
+    /* ambiente sem o módulo nativo: o aviso interno cobre */
   }
 }
