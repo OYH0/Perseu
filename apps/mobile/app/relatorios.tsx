@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { ScrollView, View, Text } from 'react-native';
 import { useRouter } from 'expo-router';
 import { C } from '../src/theme';
 import { Icons } from '../src/icons';
 import { TopBar, IconBtn, KPI, Card, GradientCard, Section, Bars, Hint } from '../src/ui';
 import { useAuth } from '../src/auth';
+import { exportarPdf } from '../src/exportar';
 import { useDashboardKpis, useGraficoFinanceiro, useDespesasKpis, useReceitasKpis } from '../src/data';
 import { fmtCompact, variacao } from '../src/format';
 
@@ -23,13 +25,29 @@ export default function Relatorios() {
   const totalRec = barras.reduce((s, b) => s + b.rec, 0);
   const totalDesp = barras.reduce((s, b) => s + b.desp, 0);
 
+  // O ⬇ da barra não fazia nada. Agora baixa o PDF pela API autenticada e abre a
+  // folha de compartilhamento — no celular, "exportar" é mandar para alguém.
+  const [exportando, setExportando] = useState(false);
+  const [erroExport, setErroExport] = useState<string | null>(null);
+
+  async function baixar() {
+    if (exportando) return;
+    setExportando(true); setErroExport(null);
+    const r = await exportarPdf('/export/relatorios.pdf', 'relatorio.pdf', { empresaId });
+    if (!r.ok) setErroExport(r.erro ?? 'Falha ao exportar.');
+    setExportando(false);
+  }
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg0 }} contentContainerStyle={{ paddingBottom: 40 }}>
       <TopBar
         title="Relatórios"
         subtitle={empresaSelecionada?.nome}
         leading={<IconBtn onPress={() => router.back()}><Icons.chevLeft size={16} color={C.fg1} /></IconBtn>}
-        trailing={<IconBtn><Icons.download size={16} color={C.fg1} /></IconBtn>}
+        trailing={
+          <IconBtn onPress={baixar} active={!exportando}>
+            <Icons.download size={16} color={exportando ? C.fg3 : C.fg1} />
+          </IconBtn>
+        }
       />
       <View style={{ paddingHorizontal: 16, gap: 14 }}>
         <GradientCard colors={[`${C.accent}28`, C.bg1]} style={{ padding: 18 }}>
@@ -68,6 +86,7 @@ export default function Relatorios() {
 }
 
 function Tot({ label, value, color }: { label: string; value: string; color: string }) {
+
   return (
     <View style={{ alignItems: 'center' }}>
       <Text style={{ fontSize: 12, color: C.fg3, marginBottom: 2 }}>{label}</Text>

@@ -507,3 +507,49 @@ describe('Rotas por id em outros módulos não atravessam tenant', () => {
     expect((await p.alerta.findUnique({ where: { id: alerta.id } }))?.lido).toBe(false);
   });
 });
+
+/**
+ * `/export` sob RBAC de módulo — dívida Média fechada.
+ *
+ * Antes: um usuário sem acesso a financeiro exportava as despesas em PDF. As rotas
+ * de RH e inventário adicionadas depois pioravam isso (salário e custo de estoque).
+ */
+describe('Export respeita o RBAC de módulo', () => {
+  beforeAll(async () => { await getApp(); });
+  afterAll(async () => { await closeAll(); });
+  beforeEach(async () => { await resetDb(); });
+
+  it('staff só de estoque NÃO exporta despesas nem folha de RH', async () => {
+    const seed = await seedSimples(); // staff tem apenas estoque (PERMISSOES_STAFF)
+    const app = await getApp();
+    const token = await login(seed.staff.email, seed.staff.senha);
+
+    for (const rota of ['/export/despesas.pdf', '/export/receitas.pdf', '/export/rh.pdf']) {
+      const r = await app.inject({ method: 'GET', url: rota, headers: { authorization: `Bearer ${token}` } });
+      expect(r.statusCode, rota).toBe(403);
+      expect(r.json().code).toBe('sem_permissao_modulo');
+    }
+  });
+
+  it('staff de estoque EXPORTA o inventário — quem vê o dado pode levá-lo', async () => {
+    const seed = await seedSimples();
+    const app = await getApp();
+    const token = await login(seed.staff.email, seed.staff.senha);
+
+    const r = await app.inject({ method: 'GET', url: '/export/inventario.pdf', headers: { authorization: `Bearer ${token}` } });
+    expect(r.statusCode).toBe(200);
+    expect(r.headers['content-type']).toContain('application/pdf');
+  });
+
+  it('master exporta tudo (bypass de módulo) e os PDFs novos respondem', async () => {
+    const seed = await seedSimples();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+
+    for (const rota of ['/export/clientes.pdf', '/export/fornecedores.pdf', '/export/rh.pdf', '/export/inventario.pdf']) {
+      const r = await app.inject({ method: 'GET', url: rota, headers: { authorization: `Bearer ${token}` } });
+      expect(r.statusCode, rota).toBe(200);
+      expect(r.headers['content-type']).toContain('application/pdf');
+    }
+  });
+});

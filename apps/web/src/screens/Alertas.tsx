@@ -87,7 +87,10 @@ export function Alertas() {
         accent="var(--warning)"
         actions={
           <>
-            <Button icon={<Icons.settings size={13} />} variant="ghost">
+            {/* Configuração de regras não existe no backend. Fica visivelmente
+                desabilitado com o motivo, como o "Entrar" de Grupos — botão que
+                parece clicável e não faz nada é pior que botão desligado. */}
+            <Button icon={<Icons.settings size={13} />} variant="ghost" disabled title="Configuração de regras de alerta ainda não disponível">
               Regras de alerta
             </Button>
             <Button

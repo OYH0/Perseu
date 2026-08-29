@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Badge, Button, Card, KPI, PageHeader } from '../ui/primitives';
 import { Icons } from '../ui/icons';
 import { formatarMoeda } from '@churrascaria/shared';
-import { api } from '../lib/api';
+import { api, downloadPdf } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
 
 interface EstoqueKpis {
@@ -53,6 +54,14 @@ export function Inventario() {
   });
 
   const k = kpis.data;
+  // Este botão existia sem handler — parecia clicável e não fazia nada. A rota
+  // /export/inventario.pdf foi criada junto (não existia no backend).
+  const [erroExport, setErroExport] = useState<string | null>(null);
+  const exportarPdf = async () => {
+    try { await downloadPdf('/export/inventario.pdf', { empresaId }); setErroExport(null); }
+    catch { setErroExport('Falha ao exportar PDF.'); }
+  };
+
   return (
     <div className="fade-in">
       <PageHeader
@@ -61,8 +70,10 @@ export function Inventario() {
         subtitle="Visão consolidada dos estoques do grupo"
         actions={
           <>
-            <Button icon={<Icons.download size={13} />}>Exportar PDF</Button>
-            <Button icon={<Icons.plus size={13} />} variant="primary">
+            <Button icon={<Icons.download size={13} />} onClick={exportarPdf}>Exportar PDF</Button>
+            {/* O inventário é a visão consolidada; cadastrar item pertence ao
+                estoque do tipo, que é onde os campos do tipo existem. */}
+            <Button icon={<Icons.plus size={13} />} variant="primary" onClick={() => navigate('/estoque')}>
               Novo item
             </Button>
           </>

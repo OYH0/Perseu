@@ -108,7 +108,11 @@ export function Compras() {
                 <td style={tdStyle} className="tabular">{brl(d.valorTotal)}</td>
                 <td style={tdStyle}>{d.confiancaMedia != null ? `${Math.round(Number(d.confiancaMedia))}%` : '—'}</td>
                 <td style={tdStyle}><Badge tone={STATUS_DOC[d.status]?.tone ?? 'neutral'} dot>{STATUS_DOC[d.status]?.label ?? d.status}</Badge></td>
-                <td style={{ ...tdStyle, textAlign: 'right' }}><Button size="sm">Abrir</Button></td>
+                <td style={{ ...tdStyle, textAlign: 'right' }}>
+                  {/* A linha inteira já abre; o botão precisa parar a propagação
+                      para não disparar duas vezes. Antes ele não fazia nada. */}
+                  <Button size="sm" onClick={(e) => { e.stopPropagation(); setDocAberto(d.id); }}>Abrir</Button>
+                </td>
               </tr>
             ))}
           </tbody>

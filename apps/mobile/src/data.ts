@@ -2,7 +2,7 @@
  * Hooks de dados (react-query) ligados à API real.
  * Cada hook recebe o empresaId da empresa selecionada.
  */
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
 import { C } from './theme';
 
@@ -160,6 +160,20 @@ export function useAlertas(empresaId?: string) {
     enabled: enabled(empresaId),
   });
 }
+/**
+ * Marca todos os alertas da empresa como lidos.
+ *
+ * O botão ✓ existia na barra da tela de Alertas sem handler nenhum: parecia
+ * clicável e não fazia nada. A rota já existia no backend.
+ */
+export function useMarcarTodosLidos(empresaId?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => (await api.patch('/alertas/marcar-todos-lidos', null, { params: { empresaId } })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['alertas'] }),
+  });
+}
+
 
 /* ---------- Itens mais movimentados (home) ---------- */
 export interface ItemMovimentado {

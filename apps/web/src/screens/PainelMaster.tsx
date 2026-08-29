@@ -214,7 +214,9 @@ export function PainelMaster() {
                         )}
                       </td>
                       <td style={{ ...tdStyle, textAlign: 'right' }}>
-                        <Button variant="ghost" size="iconSm">
+                        {/* Editar dados do usuário não tem rota; o que existe é
+                            ajustar permissões, em Configurações › Usuários. */}
+                        <Button variant="ghost" size="iconSm" disabled title="Edição de usuário fica em Configurações › Usuários">
                           <Icons.edit size={12} />
                         </Button>
                       </td>

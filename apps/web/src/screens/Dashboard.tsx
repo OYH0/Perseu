@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import { Badge, Button, Card, KPI, PageHeader, tdStyle, thStyle } from '../ui/primitives';
 import { Icons } from '../ui/icons';
 import { formatarMoeda, formatarVariacao, formatarEixoY, MESES_ABREV, formatarRelativo } from '@churrascaria/shared';
@@ -49,6 +50,7 @@ interface AlertasResp {
 }
 
 export function Dashboard() {
+  const navigate = useNavigate();
   const { empresaSelecionada, usuario } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const periodo = usePeriodo();
@@ -179,7 +181,7 @@ export function Dashboard() {
               <div style={{ fontSize: 15, fontWeight: 600 }}>Itens mais movimentados</div>
               <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>Top 5 — últimos 7 dias</div>
             </div>
-            <Button variant="ghost" size="sm">
+            <Button variant="ghost" size="sm" onClick={() => navigate('/inventario')}>
               Ver todos
             </Button>
           </div>

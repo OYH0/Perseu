@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type Paginated } from '../lib/api';
+import { api, type Paginated, downloadPdf } from '../lib/api';
 import { Avatar, Badge, Button, Card, Input, KPI, PageHeader, tdStyle, thStyle } from '../ui/primitives';
 import { Modal, ConfirmDialog } from '../ui/Modal';
 import { Icons } from '../ui/icons';
@@ -107,6 +107,14 @@ export function ScreenRH() {
   const kpis = kpisQuery.data;
   const team = listQuery.data?.data ?? [];
 
+  // Este botão existia sem handler — parecia clicável e não fazia nada. A rota
+  // /export/rh.pdf foi criada junto (não existia no backend).
+  const [erroExport, setErroExport] = useState<string | null>(null);
+  const exportarPdf = async () => {
+    try { await downloadPdf('/export/rh.pdf', { empresaId }); setErroExport(null); }
+    catch { setErroExport('Falha ao exportar PDF.'); }
+  };
+
   return (
     <div className="fade-in">
       <PageHeader
@@ -115,7 +123,7 @@ export function ScreenRH() {
         subtitle="Gestão de pessoal, folha de pagamento e jornadas"
         actions={
           <>
-            <Button icon={<Icons.download size={13} />}>Exportar folha</Button>
+            <Button icon={<Icons.download size={13} />} onClick={exportarPdf}>Exportar folha</Button>
             <Button icon={<Icons.plus size={13} />} variant="primary" onClick={() => setNovo(true)}>
               Contratar
             </Button>

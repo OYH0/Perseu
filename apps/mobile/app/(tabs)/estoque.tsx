@@ -7,6 +7,7 @@ import { TopBar, IconBtn, KPI, Card, Section, ListRow, Donut, Badge } from '../.
 import { useAuth } from '../../src/auth';
 import { useEstoqueResumo, useEstoqueKpis, useCarnesUsadas, useAjustesPendentes } from '../../src/data';
 import { ItemSheet } from '../../src/sheets';
+import { QrSheet } from '../../src/QrSheet';
 import { fmtCompact } from '../../src/format';
 
 const TONES = ['info', 'warning', 'accent', 'violet', 'neutral', 'success'] as const;
@@ -16,6 +17,7 @@ export default function Estoque() {
   const { empresaSelecionada, usuario } = useAuth();
   const empresaId = empresaSelecionada?.id;
   const [addOpen, setAddOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
 
   const resumoQ = useEstoqueResumo(empresaId);
   const kpisQ = useEstoqueKpis(empresaId);
@@ -45,7 +47,7 @@ export default function Estoque() {
                 )}
               </View>
             )}
-            <IconBtn><Icons.qr size={16} color={C.fg1} /></IconBtn>
+            <IconBtn onPress={() => setQrOpen(true)}><Icons.qr size={16} color={C.fg1} /></IconBtn>
             <IconBtn active onPress={() => setAddOpen(true)}><Icons.plus size={16} color={C.accent} /></IconBtn>
           </View>
         } />
@@ -125,6 +127,7 @@ export default function Estoque() {
         )}
       </View>
     </ScrollView>
+    <QrSheet open={qrOpen} onClose={() => setQrOpen(false)} />
     <ItemSheet open={addOpen} onClose={() => setAddOpen(false)} empresaId={empresaId} />
     </>
   );

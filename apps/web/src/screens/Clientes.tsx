@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type Paginated } from '../lib/api';
+import { api, type Paginated, downloadPdf } from '../lib/api';
 import { Avatar, Badge, Button, Card, Input, KPI, PageHeader, Select, tdStyle, thStyle } from '../ui/primitives';
 import { Modal, ConfirmDialog } from '../ui/Modal';
 import { Icons } from '../ui/icons';
@@ -92,6 +92,14 @@ export function ScreenClientes() {
   const kpis = kpisQuery.data;
   const clientes = listQuery.data?.data ?? [];
 
+  // Este botão existia sem handler — parecia clicável e não fazia nada. A rota
+  // /export/clientes.pdf foi criada junto (não existia no backend).
+  const [erroExport, setErroExport] = useState<string | null>(null);
+  const exportarPdf = async () => {
+    try { await downloadPdf('/export/clientes.pdf', { empresaId, busca: search.length >= 2 ? search : undefined }); setErroExport(null); }
+    catch { setErroExport('Falha ao exportar PDF.'); }
+  };
+
   return (
     <div className="fade-in">
       <PageHeader
@@ -100,7 +108,7 @@ export function ScreenClientes() {
         subtitle="Base de clientes pessoa física e jurídica"
         actions={
           <>
-            <Button icon={<Icons.download size={13} />}>Exportar</Button>
+            <Button icon={<Icons.download size={13} />} onClick={exportarPdf}>Exportar</Button>
             {podeAcao('crm', 'criar') && (
               <Button icon={<Icons.plus size={13} />} variant="primary" onClick={() => setNovo(true)}>
                 Novo cliente
