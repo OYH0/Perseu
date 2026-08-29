@@ -8,7 +8,9 @@
 > `[H]` = hipótese a validar · `[NV]` = não verificado nesta auditoria.
 >
 > Auditoria gerada por leitura direta do repositório `OYH0/Perseu` (branch `develop`).
-> Última atualização: **2026-08-28**. A auditoria original (2026-06-28) não alterou código;
+> Última atualização: **2026-08-29** — passada de white-label (§9.6): o produto ainda
+> falava como a churrascaria de origem, e em três pontos isso não era vocabulário, era
+> bug. Também fechou o achado `/export` (§12) e auditou o Mobile, que estava `[NV]`. A auditoria original (2026-06-28) não alterou código;
 > a revisão de 2026-08-27 sim — fechou o vazamento multi-tenant do **ADR-019**, destravou o
 > E2E e incorporou os commits de deploy/CI/desktop de ago/2026. As seções §12, §14, §15 e §16
 > foram reescritas com o resultado; o restante segue da auditoria original.
@@ -300,7 +302,7 @@ Prefixos e guarda de módulo verificados em `apps/api/src/server.ts:153-179`:
 ### Estoque `[V]`
 - `ItemEstoque` universal (gtin/sku/unidadeMedida/ncm/marca, custo médio, precoVenda p/ PDV).
 - **Ledger imutável** `MovimentacaoEstoque` (event sourcing; saldo = soma das aprovadas; motivos: perda/quebra/ajuste/entrada_nf…; fluxo de aprovação p/ baixas manuais).
-- `Transferencia` entre unidades; `Descongelamento` (específico food-service).
+- `Transferencia` entre unidades. `Descongelamento` existe no schema e nas rotas mas **não tem UI em nenhum front** — resíduo food-service da origem; peso morto, não vazamento de vocabulário. `[V — 2026-08-29]`
 
 ### Financeiro `[V]`
 - `Despesa`/`Receita` com **ledger de pagamentos/recebimentos parciais**; parcelamento (`grupoParcelamento`); juros/multa/desconto; previsão vs realizado (fluxo de caixa).
@@ -311,8 +313,55 @@ Prefixos e guarda de módulo verificados em `apps/api/src/server.ts:153-179`:
 ### PDV `[I/NV]`
 - `apps/pdv-api` + `apps/pdv-web` + `OperadorCaixa` + `EventoProcessado` (idempotência de `venda.realizada`). Vendas/pagamentos/fechamento de caixa: **arquitetura por eventos confirmada**, detalhe de implementação **`[NV]`**.
 
-### Mobile `[NV]`
-- Expo/expo-router presente; funcionalidades existentes/faltantes **não auditadas**.
+### Mobile `[V — auditado em 2026-08-29]`
+- Expo/expo-router. Escopo por ADR-012: operação vai para o PDV, gestão de leitura no Mobile.
+- **Varredura de controles mortos:** 11 botões existiam com ícone e sem handler (7 no mobile, 4 na web) — ligados. Junto vieram 4 rotas de `/export` que faltavam e as telas **Configurações**, **Backups** e **Administração do Grupo**, que só existiam na web (ADR-012 emendado: trocar senha e encerrar sessão são ações de segurança urgentes; exigir um notebook para revogar um dispositivo é o oposto de seguro). `[V — 5a7aadc, c094cca]`
+- **Risco estrutural conhecido:** as interfaces do mobile são escritas à mão e divergem silenciosamente da API — 5 bugs de contrato achados até agora (`DRE.rotulo` vs `label`, `ExecutivoResp` inteiro errado, `/oportunidades` array vs `.data.data`, `SessaoAtiva.criadaEm` vs `createdAt`, `BackupResumo.empresaNome`). O TypeScript não vê porque o tipo local é a única fonte. Candidato natural a `packages/contracts`. `[V]`
+
+### White-label: de onde vem o vocabulário do cliente `[V — 2026-08-29]`
+
+Regra que faltava estar escrita, e cuja ausência produziu bugs reais: **nenhuma tela,
+tipo ou constante pode conhecer os nomes de categoria/tipo de estoque de um cliente.**
+O ramo entra por dois lugares e só por eles:
+
+1. `provisioning.service.ts::SETORES` — templates por setor (eletrônicos, roupas,
+   mercado, genérico) que criam tipos de estoque e categorias no ato do provisionamento.
+2. As categorias que o master cadastra depois (`useCategorias`, tabela por grupo).
+
+O produto nasceu de uma churrascaria e a origem tinha vazado para fora desses dois
+lugares. Três dos achados **não eram estética**:
+
+- `GET /estoque/carnes-mais-usadas` filtrava `tipoEstoque: 'camara-fria'` dentro do
+  código. O card aparecia em três telas (Dashboard web, Inventário web, Estoque mobile)
+  e vinha **vazio para todo cliente que não fosse churrascaria** — medido: 0 itens num
+  tenant de eletrônicos com movimentação existindo. Virou `/itens-mais-movimentados`,
+  com `tipoEstoque` como filtro opcional; o mesmo tenant passou a devolver 4 fatias.
+  Alias da rota antiga mantido: app instalado no celular ainda chama o caminho velho.
+- **Cores de categoria eram mapas fixos** com as quatro categorias da churrascaria
+  (`Fixas/Insumos/Variáveis/Retiradas`), enquanto o provisionador cria
+  `Fixas/Fornecedores/Impostos/Folha/Marketing`. Em todo grupo novo as categorias reais
+  caíam no mesmo fallback: donut de despesas com **2 cores para 4 fatias** (Mercado) e
+  **2 para 5** (Roupas). Corrigido por `packages/shared/src/business/categoria-tom.ts`,
+  que distribui os tons sobre o conjunto exibido sem conhecer nome nenhum → 4/4 e 5/5.
+  Hash do nome foi tentado e **descartado**: com 6 tons e 5 categorias a colisão é a
+  regra (um vocabulário de ótica caiu 4-em-1). O que precisa ser distinto são as
+  categorias mostradas **juntas** — propriedade do conjunto, não do nome.
+- No mobile o mesmo mapa era pior: `catTone` testava `'bov'`/`'frango'`/`'suín'` e
+  pintava de cinza tudo que não fosse carne.
+
+Também saíram: `TipoEstoque` como união fechada dos cinco tipos da origem (é tabela por
+grupo — o tipo mentia), `CategoriaCarnes`/`CategoriaEstoqueSeco`/… (0 usos),
+`SUBCATEGORIAS_PADRAO` (0 consumidores — subcategoria real vem do banco), cinco rotas
+legadas nomeadas com os estoques daquele cliente, e placeholders que davam exemplo de
+ramo em vez de dizer o que o campo quer.
+
+**Decidido NÃO mexer, com motivo:** o escopo npm `@churrascaria/*` (interno, só dev vê;
+renomear toca todos os imports do monorepo sem ganho para o usuário — vale como decisão
+separada); `apps/api/src/db/seed.ts` (é a demo de um cliente fictício específico, e uma
+demo precisa ser sobre *algo* — diferente de um padrão oferecido a todo tenant);
+`Health.tsx` "bancos churrascaria + pdv" (é o nome real dos bancos, e a tela é DEV-only).
+
+---
 
 ---
 
@@ -344,11 +393,12 @@ Prefixos e guarda de módulo verificados em `apps/api/src/server.ts:153-179`:
 - **CORS:** restrito a `FRONTEND_URL`/`LANDING_URL` em produção. ✅
 - **Rate limit:** global 100/min + rotas de credencial 5/min por IP. `LOGIN_RATE_LIMIT_MAX` afrouxa o limite fora de produção (o E2E estourava os 5/min e derrubava testes sem relação com auth); em produção o override é ignorado. ✅ `[V]`
 - **XSS/CSRF/SSRF:** **`[NV]`** — XSS depende do front (React escapa por padrão; checar `dangerouslySetInnerHTML`); CSRF (API é Bearer-token, não cookie de sessão → baixo risco); SSRF (checar fetch externos: health do PDV, Resend).
-- **ACHADO (Médio) — `/export` sem RBAC de módulo:** `GET /export/*.pdf` não passa por `requireModulo('financeiro')`; um usuário da empresa **sem** permissão financeiro pode exportar despesas/receitas em PDF (intra-tenant; isolamento de empresa preservado). Evidência: `server.ts:172`, `export.routes.ts:11-12`. `[V]`
+- **RESOLVIDO (era Médio) — `/export` sem RBAC de módulo.** As 8 rotas de `GET /export/*.pdf` agora declaram `preHandler: [requireModulo(...)]` individualmente — `financeiro` para despesas/receitas/relatórios, `pedidos`, `crm`, `rh` e `estoque` para as demais. Foi por rota e não por prefixo porque o mesmo arquivo serve módulos diferentes; `comModulo` no `server.ts` daria um módulo só para todos. `[V — export.routes.ts:23,79,132,188,253,286,320,359]`
+- **RESOLVIDO (Médio) — credencial de cliente impressa na tela de login.** `Login.tsx` exibia `lucas@grupocamerino.com.br / Churrasco@2026` em texto puro, **em qualquer ambiente**, para qualquer visitante da página. Agora está atrás de `import.meta.env.DEV` e usa credencial de demonstração. Achado de carona na passada de white-label (§9.6). `[V — f7783b0]`
 - **ACHADO (Médio) — fail-open silencioso da revogação:** sem log/métrica (ADR-018 gap). `[V]`
 - **CONFIRMADO e CORRIGIDO (Crítico) — vazamento entre tenants (ADR-019).** A hipótese abaixo, deixada em aberto na auditoria de junho, se confirmou em 2026-08-27 — e era pior do que o previsto: não estava só em mutações por id, estava também nas **listagens**. Reproduzido com 3 tenants de demonstração, autenticado como master de um deles: `/admin/usuarios` devolvia os 11 usuários dos 3 grupos (e-mail, último login, 2FA, papéis, permissões), `/admin/estrutura` os 3 grupos, `/empresas` as 3 empresas e `/despesas` as 18 despesas — 6 de cada tenant; `/despesas?empresaId=<alheio>` e `/despesas/kpis?empresaId=<alheio>` entregavam contas a pagar nominais e totais do concorrente (conferidos contra `sum()` no banco). Causa: rotas que escapavam o escopo à mão com `papel === 'master' ? undefined`, tratando master como superusuário global — papel que é do DEV (ADR-013). Corrigido: 8 rotas reescritas sobre `escopoEmpresa`, guard único `podeAcessarEmpresa` em 62 pontos e, numa segunda varredura, 19 rotas por `:id` que confiavam no id — incluindo `DELETE` cross-tenant de item de estoque, cliente, fornecedor, receita, pedido, funcionário e operador de PDV. `[V — ADR-019, commits 00721d5/f139f47/6cf8d93]`
 - **HIPÓTESE ORIGINAL (junho), agora resolvida:** ~~master desvinculado em rota só-`requireModulo` sem escopo de empresa: refutada p/ listagens (escopoEmpresa); não verificada p/ mutações por id. Validar varrendo POST/PUT/DELETE dos módulos `comModulo`.~~ A varredura foi feita; ver o item acima. `[V]`
-- **Cobertura de regressão:** `multiempresa.test.ts` saiu de 11 para **31 casos** — antes só cobria admin × empresa **dentro** do mesmo grupo, e por isso a suíte ficou verde durante todo o período do vazamento. Os 20 casos novos foram verificados **falhando** contra o código anterior. `[V]`
+- **Cobertura de regressão:** `multiempresa.test.ts` saiu de 11 para **35 casos** (conferido por execução em 2026-08-29) — antes só cobria admin × empresa **dentro** do mesmo grupo, e por isso a suíte ficou verde durante todo o período do vazamento. Os 20 casos da varredura do ADR-019 foram verificados **falhando** contra o código anterior; os demais chegaram nas passadas seguintes (estoque, agregados, white-label). `[V]`
 
 ---
 
@@ -364,12 +414,13 @@ Prefixos e guarda de módulo verificados em `apps/api/src/server.ts:153-179`:
 
 ## 14. Estado Atual do Projeto
 
-- **Funcionando (verificado por execução em 2026-08-28):** Compras-motor com as 4 entradas, Conciliação (+auto), RBAC completo, Financeiro/Centro de Custo. Contagens reais: shared **212**, API **278**, pdv-api **65**, web unit **10**, E2E **8**. `[V]`
+- **Funcionando (verificado por execução em 2026-08-28):** Compras-motor com as 4 entradas, Conciliação (+auto), RBAC completo, Financeiro/Centro de Custo. Contagens reais (2026-08-29): shared **219**, API **282**, pdv-api **65**, web unit **10**, E2E **8**. `[V]`
 - **Compras validado contra DOCUMENTO REAL** (2026-08-28): uma DANFE de fornecedor entrou pelo caminho do PDF e foi identificada corretamente — UF, CNPJ do emitente, série, número e competência conferidos contra o que está impresso na nota. O teste achou um bug: a DANFE imprime o indicador Entrada/Saída colado na chave (45 dígitos na linha), e a janela do offset 0 passava no DV **por acaso**, descrevendo uma nota impossível. Daí `chavePlausivel()` passar a exigir UF existente, mês 1-12 e modelo 55/65 além do DV — o dígito verificador sozinho não basta quando se PROCURA a chave dentro de um texto. `[V — commit 758db2e]`
+- **Passada de white-label em 2026-08-29** (§9.6): 3 bugs funcionais atrás do que parecia só nomenclatura — card de estoque vazio para todo tenant não-churrascaria, donut de despesas monocromático em todo grupo novo, e cores por palavra-chave de carne no mobile. Junto, um vazamento de credencial na tela de login (§12). `[V — f7783b0, f0c86e1]`
 - **CI verde em `develop`** desde 2026-08-27, depois de ~2 meses vermelho: o E2E quebrava por um rótulo de KPI obsoleto (`Receita hoje` virou `Receita` com os KPIs por período, ADR-017) somado ao rate limit de login derrubando um teste sem relação com auth. `[V — runs 33132027890 em diante]`
 - **Parcial:** PDV (eventos ok, web inicial), Mobile (existe, profundidade `[NV]`), Faturamento (modelos sim, gateway não), Observabilidade (logs pino + health; sem métricas/alertas/tracing).
-- **Quebrado:** nenhum. Suíte completa executada em 2026-08-28 (278/278 na API, 212/212 no shared) e CI verde no HEAD. `[V]`
-- **Pendente:** troca de papel, frete no CMV, NF-e parcelada real, observabilidade do fail-open, `/export` sob `comModulo`, cópia externa do backup, busca na SEFAZ (§1) e medição de custo da leitura por IA antes de abrir para todos os clientes.
+- **Quebrado:** nenhum. Suíte completa executada em 2026-08-29 (282/282 na API, 219/219 no shared, 65/65 no pdv-api, 10/10 no web) e CI verde no HEAD — run #21, os 4 jobs. `[V]`
+- **Pendente:** troca de papel, frete no CMV, NF-e parcelada real, observabilidade do fail-open, cópia externa do backup, busca na SEFAZ (§1) e medição de custo da leitura por IA antes de abrir para todos os clientes.
 
 ---
 
@@ -385,10 +436,11 @@ Prefixos e guarda de módulo verificados em `apps/api/src/server.ts:153-179`:
 - ~~Restore não comprovadamente testado~~ → DR provado por execução em 2026-07-04 (`BACKUP_AUDIT.md` §3); `backups/` está no `.gitignore`. `[V]`
 - ~~Vazamento multi-tenant~~ → ADR-019 (§12). `[V]`
 - ~~README com contagens desatualizadas + referência órfã~~ → corrigido. `[V]`
+- ~~`/export` sem RBAC de módulo~~ → `requireModulo` por rota nas 8 exportações (§12). `[V]`
+- ~~Vocabulário da churrascaria no produto white-label~~ → §9.6; incluía 3 bugs funcionais e 1 credencial exposta. `[V]`
 
 **Média**
-- `/export` sem RBAC de módulo (§12) — junto com a observabilidade do fail-open, um dos dois achados de segurança ainda abertos. `[V]`
-- Observabilidade do fail-open de revogação inexistente (ADR-018). `[V]`
+- Observabilidade do fail-open de revogação inexistente (ADR-018) — **é o único achado de segurança ainda aberto**. `[V]`
 - Retenção/pruning de tabelas append-only (AuditLog etc.). `[V]`
 - `montarCandidatos` (conciliação) sem filtro de data → escala ruim. `[V]`
 - Acoplamento de Redis no caminho autenticado (latência global). `[V]`
@@ -397,6 +449,8 @@ Prefixos e guarda de módulo verificados em `apps/api/src/server.ts:153-179`:
 
 **Baixa**
 - Matriz RBAC da UI não expõe ação `exportar` (backend aceita). `[V — turno anterior]`
+- **Escopo npm `@churrascaria/*` e `Descongelamento`**: resíduos assumidos da origem, com motivo registrado em §9.6. Nenhum é visível ao cliente; viram trabalho quando houver razão melhor que estética. `[V]`
+- **Contratos do Mobile escritos à mão** divergem da API sem o TypeScript perceber (§9 Mobile) — 5 bugs até agora. Mover para `packages/contracts` fecharia a classe inteira. `[V]`
 - Edição de permissão só vale no próximo login (decisão consciente). `[V]`
 
 ---
@@ -409,7 +463,8 @@ Prefixos e guarda de módulo verificados em `apps/api/src/server.ts:153-179`:
    contra documento real** em 2026-08-28 pelo caminho do PDF/chave (§14); falta
    exercitar a leitura por IA com uma NFS-e/foto de verdade e medir o custo por
    documento antes de liberar.
-3. Fechar o achado Médio barato: `/export` sob `comModulo`.
+3. ~~Fechar o achado Médio barato: `/export` sob RBAC~~ — feito (§12). Sobrou a
+   observabilidade do fail-open como único achado de segurança aberto.
 4. ~~Corrigir trigger do CI para `develop`~~, ~~testar restore ponta a ponta~~ e ~~atualizar README~~ — feitos.
 
 **Médio prazo (prontidão de produção)**
@@ -427,5 +482,5 @@ Prefixos e guarda de módulo verificados em `apps/api/src/server.ts:153-179`:
 ## 17. Notas de manutenção deste documento
 
 - Este arquivo é **memória permanente**: ao concluir uma frente, atualize §14/§15 e os ADRs (`ARCHITECTURE_DECISIONS.md`, fonte primária das decisões 001-019).
-- **O que NÃO foi verificado nesta auditoria** (para um próximo passe): endpoints completos por módulo; telas do Mobile e do PDV-web; `npm audit`/`outdated`/dead-code; profiling de performance; conteúdo de `apps/landing`, `packages/ui`, `packages/contracts` (apenas propósito inferido); o arquivo `spec-driven-system.md` (referenciado, não localizado).
+- **O que NÃO foi verificado nesta auditoria** (para um próximo passe): endpoints completos por módulo; telas do PDV-web (as do Mobile foram auditadas em 2026-08-29, §9); `npm audit`/`outdated`/dead-code; profiling de performance; conteúdo de `apps/landing`, `packages/ui`, `packages/contracts` (apenas propósito inferido); o arquivo `spec-driven-system.md` (referenciado, não localizado).
 - Para verificação independente: `git log --oneline origin/develop`, `git show <hash>`, `npm run -w @churrascaria/api test`, Swagger em `/docs` (dev).
