@@ -14,6 +14,7 @@ export default function Perfil() {
 
   const iniciais = usuario.nome.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase();
   const isMaster = usuario.papel === 'master';
+  const ehGestor = isMaster || usuario.papel === 'admin';
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg0 }} contentContainerStyle={{ paddingBottom: 110 }}>
@@ -95,6 +96,16 @@ export default function Perfil() {
           <Icons.logout size={14} color={C.danger} />
           <Text style={{ color: C.danger, fontSize: 15, fontWeight: '500' }}>Sair</Text>
         </Pressable>
+
+        {/* Telas trazidas para o mobile em 2026-08-29 (ADR-012, adendo). */}
+        <Section title="Sistema">
+          <Card style={{ padding: 0 }}>
+            <ListRow icon={<Icons.settings size={14} color={C.fg2} />} title="Configurações" desc="Conta, senha e dispositivos" tone="neutral" onPress={() => router.push('/configuracoes')} right={<Icons.chevRight size={14} color={C.fg3} />} />
+            {ehGestor && <ListRow icon={<Icons.shield size={14} color={C.success} />} title="Backup" desc="Gerar e conferir cópias" tone="success" onPress={() => router.push('/backups')} right={<Icons.chevRight size={14} color={C.fg3} />} />}
+            {isMaster && <ListRow icon={<Icons.crown size={14} color={C.warning} />} title="Administração do Grupo" desc="Quem acessa, e com qual papel" tone="warning" onPress={() => router.push('/master')} right={<Icons.chevRight size={14} color={C.fg3} />} />}
+            <ListRow icon={<Icons.logout size={14} color={C.danger} />} title="Sair" tone="danger" onPress={() => void logout()} last />
+          </Card>
+        </Section>
       </View>
     </ScrollView>
   );

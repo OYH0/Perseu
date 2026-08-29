@@ -128,10 +128,12 @@ export function ActionSheet({
 }
 
 export function LabeledInput({
-  label, value, onChangeText, placeholder, keyboardType, multiline, autoFocus,
+  label, value, onChangeText, placeholder, keyboardType, multiline, autoFocus, secureTextEntry,
 }: {
   label: string; value: string; onChangeText: (v: string) => void; placeholder?: string;
   keyboardType?: KeyboardTypeOptions; multiline?: boolean; autoFocus?: boolean;
+  /** Campo de senha (troca de senha em Configurações). */
+  secureTextEntry?: boolean;
 }) {
   return (
     <View style={{ gap: 6 }}>
@@ -144,6 +146,8 @@ export function LabeledInput({
         keyboardType={keyboardType}
         multiline={multiline}
         autoFocus={autoFocus}
+        secureTextEntry={secureTextEntry}
+        autoCapitalize={secureTextEntry ? 'none' : undefined}
         style={[fieldStyle, multiline && { minHeight: 64, textAlignVertical: 'top' }]}
       />
     </View>

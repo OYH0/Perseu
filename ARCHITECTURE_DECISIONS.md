@@ -400,6 +400,35 @@ RBAC já pronto em `packages/contracts/src/rbac.ts`. _(épico rastreado na taref
 
 ---
 
+### Adendo (2026-08-29) — três telas de gestão vêm para o mobile
+
+**O que muda.** A decisão original mantinha *"usuários, empresas, permissões,
+auditoria"* exclusivamente na web. Três telas passam a existir no app:
+**Configurações**, **Backup** e **Administração do Grupo**.
+
+**Por que a decisão mudou.** O critério do ADR-012 nunca foi "gestão não pode estar
+no celular" — era *não expor o CRM administrativo a quem opera a loja*, e não inflar
+a matriz de permissões. Esse critério continua valendo e é respeitado: as três telas
+são gated por papel (Backup para admin/master, Administração só para master), e o
+RBAC do backend é o mesmo. O que mudou foi a leitura de que **consultar** governança
+exigisse notebook. "Quem ainda tem acesso ao sistema?" e "temos backup de ontem?" são
+perguntas que se fazem longe da mesa — e Configurações nem é gestão do grupo: é a
+conta de quem segura o aparelho.
+
+**A linha que continua valendo: consultar e gerar, sim; editar governança, não.**
+Ficaram DELIBERADAMENTE fora, e cada tela diz isso ao usuário em vez de esconder:
+
+- **Restaurar backup** — cria uma empresa a partir do arquivo e não tem desfazer. Um
+  toque errado com o polegar não pode ter esse alcance.
+- **Editar permissões e convidar usuário** — a matriz é módulo×ação, uma grade; grade
+  não cabe num polegar sem virar erro de toque, e conceder acesso por engano é falha
+  de segurança que não avisa.
+- **Ativar 2FA e preferências** — dependem de fluxo que só existe na web hoje.
+
+O princípio permanece: **no celular, o que é reversível; na web, o que não é.**
+
+---
+
 ## ADR-013 — DEV (dono da plataforma) ≠ MASTER (dono do grupo)
 
 **Status:** Aceito e implementado (fundação; painel completo da plataforma é evolução).

@@ -720,3 +720,90 @@ export function useOportunidades(empresaId?: string) {
     enabled: enabled(empresaId),
   });
 }
+
+/* ── Conta, governança e administração do grupo (telas trazidas para o mobile) ──
+ * Ver ADR-012, adendo de 2026-08-29: a decisão original mantinha isso só na web.
+ */
+
+/**
+ * Espelha `GET /auth/sessoes` — conferido contra a resposta real, não escrito de
+ * memória: a API manda `createdAt` e NÃO informa qual sessão é a atual.
+ */
+export interface SessaoAtiva { id: string; dispositivo: string | null; ip: string | null; createdAt: string }
+
+export function useSessoes() {
+  return useQuery({
+    queryKey: ['sessoes'],
+    queryFn: async () => (await api.get<SessaoAtiva[]>('/auth/sessoes')).data,
+  });
+}
+
+export function useEncerrarSessao() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => (await api.delete(`/auth/sessoes/${id}`)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sessoes'] }),
+  });
+}
+
+export function useTrocarSenha() {
+  return useMutation({
+    mutationFn: async (v: { senhaAtual: string; novaSenha: string }) => (await api.post('/auth/senha', v)).data,
+  });
+}
+
+/**
+ * Espelha `GET /backups` — conferido contra o `select` do backend. Não tem
+ * `empresaNome` (a lista já é filtrada por empresa) e traz quem gerou e o total
+ * de registros, que é o que diz se a cópia está completa.
+ */
+export interface BackupResumo {
+  id: string;
+  createdAt: string;
+  tamanhoBytes: number | null;
+  versao: string;
+  criadoPorNome: string | null;
+  checksum: string;
+  totalRegistros: number;
+}
+
+export function useBackups(empresaId?: string) {
+  return useQuery({
+    queryKey: ['backups', empresaId],
+    queryFn: async () => (await api.get<BackupResumo[]>('/backups', { params: { empresaId } })).data,
+    enabled: enabled(empresaId),
+  });
+}
+
+export function useGerarBackup(empresaId?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => (await api.post('/backups', { empresaId })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['backups'] }),
+  });
+}
+
+export interface UsuarioAdmin {
+  id: string; nome: string; email: string; ultimoLoginEm: string | null; twoFactorEnabled: boolean;
+  empresas: { id: string; nome: string; papel: string }[];
+}
+
+export function useUsuariosAdmin() {
+  return useQuery({
+    queryKey: ['admin', 'usuarios'],
+    queryFn: async () => (await api.get<UsuarioAdmin[]>('/admin/usuarios')).data,
+  });
+}
+
+export interface EstruturaGrupo {
+  grupos: { id: string; nome: string }[];
+  empresas: { id: string; nome: string; unidades: { id: string; nome: string; codigo: string; cidade: string }[]; usuariosCount: number }[];
+  kpis: { totalUsuarios: number; ativos30d: number; masters: number; convitesAbertos: number };
+}
+
+export function useEstruturaGrupo() {
+  return useQuery({
+    queryKey: ['admin', 'estrutura'],
+    queryFn: async () => (await api.get<EstruturaGrupo>('/admin/estrutura')).data,
+  });
+}
