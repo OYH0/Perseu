@@ -156,7 +156,7 @@ function OportunidadeForm({ onCancel, onSubmit, submitting }: { onCancel: () => 
       }}
       style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
     >
-      <Field label="Título"><Input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex: Evento corporativo 200 pax" required style={{ width: '100%' }} /></Field>
+      <Field label="Título"><Input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="O que está sendo negociado" required style={{ width: '100%' }} /></Field>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
         <Field label="Valor estimado (R$)"><Input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="0,00" style={{ width: '100%' }} /></Field>
         <Field label="Probabilidade (%)"><Input type="number" value={prob} onChange={(e) => setProb(e.target.value)} style={{ width: '100%' }} /></Field>

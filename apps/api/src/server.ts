@@ -96,7 +96,7 @@ export async function buildServer() {
   if (NODE_ENV !== 'production') {
     await app.register(swagger, {
       openapi: {
-        info: { title: 'Churrascaria API', version: '1.0.0' },
+        info: { title: 'Perseu API', version: '1.0.0' },
         components: {
           securitySchemes: {
             bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },

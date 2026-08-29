@@ -107,11 +107,11 @@ export function ItemSheet({ open, onClose, empresaId, tipoFixo }: { open: boolea
 
   return (
     <FormSheet open={open} onClose={onClose} title="Novo item" subtitle={tipoFixo?.label ?? 'Estoque'} onSubmit={submit} submitting={criar.isPending} erro={erro}>
-      <LabeledInput label="Nome do item" value={nome} onChangeText={setNome} placeholder="Ex: Picanha, Refrigerante…" autoFocus />
+      <LabeledInput label="Nome do item" value={nome} onChangeText={setNome} placeholder="Nome como aparece na prateleira" autoFocus />
       {!tipoFixo && tipos.length > 0 && (
         <SelectField label="Tipo de estoque" value={tipoLabel} options={tipos.map((t) => t.label)} onChange={setTipoLabel} />
       )}
-      <LabeledInput label="Categoria" value={categoria} onChangeText={setCategoria} placeholder="Ex: Bovina, Bebidas…" />
+      <LabeledInput label="Categoria" value={categoria} onChangeText={setCategoria} placeholder="Como você agrupa esse item" />
       <LabeledInput label="Quantidade atual" value={qtd} onChangeText={setQtd} placeholder="0" keyboardType="decimal-pad" />
       <LabeledInput label="Quantidade mínima" value={minimo} onChangeText={setMinimo} placeholder="0" keyboardType="decimal-pad" />
       <LabeledInput label="Custo unitário (R$)" value={custo} onChangeText={setCusto} placeholder="0,00 (opcional)" keyboardType="decimal-pad" />

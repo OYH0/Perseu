@@ -16,7 +16,7 @@ export interface Categoria {
 
 const DEFAULTS: Record<EscopoCategoria, string[]> = {
   estoque: [],
-  despesa: ['Fixas', 'Variáveis', 'Insumos', 'Retiradas'],
+  despesa: ['Fixas', 'Variáveis', 'Fornecedores', 'Impostos'],
   receita: ['Vendas', 'Serviços', 'Outros'],
   // Fallback só para grupo sem categorias cadastradas — genérico de propósito:
   // o ramo do cliente vem das categorias que ele cadastra, não daqui.

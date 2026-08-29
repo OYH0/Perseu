@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Badge, Button, Card, KPI, PageHeader, tdStyle } from '../ui/primitives';
 import { Icons } from '../ui/icons';
-import { formatarMoeda, formatarVariacao, formatarEixoY, MESES_ABREV } from '@churrascaria/shared';
+import { formatarMoeda, formatarVariacao, formatarEixoY, MESES_ABREV, tonsPorCategoria, tomDe } from '@churrascaria/shared';
 import { api, downloadPdf } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
 import { usePeriodo, periodoParams } from '../periodo/PeriodoContext';
@@ -314,12 +314,11 @@ function DonutDespesas({ data }: { data: Consolidado['distribuicaoDespesas'] }) 
   if (data.length === 0) {
     return <div style={{ textAlign: 'center', color: 'var(--fg-3)', fontSize: 14, padding: 32 }}>Sem despesas no período</div>;
   }
-  const CORES: Record<string, string> = {
-    Fixas: 'var(--violet)',
-    Insumos: 'var(--danger)',
-    Variáveis: 'var(--success)',
-    Retiradas: 'var(--warning)',
-  };
+  // Antes era um mapa fixo com as quatro categorias da churrascaria de origem, e
+  // toda categoria fora dele caía no MESMO 'var(--accent)' — num grupo novo, o
+  // donut saía com quatro fatias da mesma cor. Agora o tom vem do conjunto.
+  const tons = tonsPorCategoria(data.map((d) => d.categoria));
+  const corDe = (cat: string) => `var(--${tomDe(tons, cat)})`;
   const R = 56;
   const C = 2 * Math.PI * R;
   let cum = 0;
@@ -338,7 +337,7 @@ function DonutDespesas({ data }: { data: Consolidado['distribuicaoDespesas'] }) 
               cy={70}
               r={R}
               fill="none"
-              stroke={CORES[d.categoria] ?? 'var(--accent)'}
+              stroke={corDe(d.categoria)}
               strokeWidth={14}
               strokeDasharray={`${len} ${C - len}`}
               strokeDashoffset={offset}
@@ -350,7 +349,7 @@ function DonutDespesas({ data }: { data: Consolidado['distribuicaoDespesas'] }) 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
         {data.map((d, i) => (
           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
-            <span style={{ width: 8, height: 8, borderRadius: 8, background: CORES[d.categoria] ?? 'var(--accent)' }} />
+            <span style={{ width: 8, height: 8, borderRadius: 8, background: corDe(d.categoria) }} />
             <span style={{ flex: 1, color: 'var(--fg-1)' }}>{d.categoria}</span>
             <span className="mono tabular" style={{ color: 'var(--fg-3)', fontSize: 13 }}>
               {formatarMoeda(d.valor)}

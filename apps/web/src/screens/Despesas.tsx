@@ -7,6 +7,8 @@ import {
   formatarMoeda,
   formatarBannerAtrasadas,
   formatarPaginacao,
+  tonsPorCategoria,
+  tomDe,
   type ChaveNFe,
 } from '@churrascaria/shared';
 import { api, downloadPdf, type Paginated } from '../lib/api';
@@ -99,16 +101,7 @@ interface DespesasKpis {
   quantidadeAtrasadas: number;
 }
 
-const CATEGORIA_TONE_DEFAULT: Record<string, 'violet' | 'danger' | 'success' | 'warning' | 'info' | 'accent' | 'neutral'> = {
-  Fixas: 'violet',
-  Insumos: 'danger',
-  'Variáveis': 'success',
-  Retiradas: 'warning',
-};
 
-function categoriaTone(nome: string): 'violet' | 'danger' | 'success' | 'warning' | 'info' | 'accent' | 'neutral' {
-  return CATEGORIA_TONE_DEFAULT[nome] ?? 'neutral';
-}
 
 export function Despesas({ embutido }: { embutido?: boolean } = {}) {
   const { empresaSelecionada, podeAcao } = useAuth();
@@ -116,6 +109,9 @@ export function Despesas({ embutido }: { embutido?: boolean } = {}) {
   const periodo = usePeriodo();
   const qc = useQueryClient();
   const { nomes: categoriasGrupo } = useCategorias('despesa');
+  // Cor por categoria vem do conjunto CADASTRADO pelo grupo, não da página atual:
+  // assim a mesma categoria mantém a cor ao paginar ou filtrar (ver categoria-tom.ts).
+  const tons = useMemo(() => tonsPorCategoria(categoriasGrupo), [categoriasGrupo]);
   const [filtroStatus, setFiltroStatus] = useState<'Todas' | Status>('Todas');
   const [filtroCategoria, setFiltroCategoria] = useState<'Todas' | Categoria>('Todas');
   const [filtroCentroCusto, setFiltroCentroCusto] = useState<string>('Todos');
@@ -409,7 +405,7 @@ export function Despesas({ embutido }: { embutido?: boolean } = {}) {
                       )}
                     </td>
                     <td style={tdStyle}>
-                      <Badge tone={categoriaTone(d.categoria)}>{d.categoria}</Badge>
+                      <Badge tone={tomDe(tons, d.categoria)}>{d.categoria}</Badge>
                       {d.subcategoria && (
                         <span style={{ fontSize: 13, color: 'var(--fg-3)', marginLeft: 6 }}>› {d.subcategoria}</span>
                       )}

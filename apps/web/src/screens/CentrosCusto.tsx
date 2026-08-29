@@ -93,7 +93,7 @@ export function CentrosCusto({ embutido }: { embutido?: boolean } = {}) {
           <div style={{ padding: 40, textAlign: 'center', color: 'var(--fg-3)' }}>Carregando…</div>
         ) : linhas.length === 0 ? (
           <div style={{ padding: 40, textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>
-            Nenhum centro de custo. Crie a estrutura (ex.: Operações → Cozinha, Câmara Fria, Delivery).
+            Nenhum centro de custo. Crie a estrutura em níveis (ex.: Operações → Loja, Depósito, Entrega).
           </div>
         ) : (
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>

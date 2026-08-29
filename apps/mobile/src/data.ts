@@ -222,7 +222,7 @@ export interface Categoria {
 }
 
 const CAT_DEFAULTS: Record<string, string[]> = {
-  despesa: ['Fixas', 'Variáveis', 'Insumos', 'Retiradas'],
+  despesa: ['Fixas', 'Variáveis', 'Fornecedores', 'Impostos'],
   receita: ['Vendas', 'Serviços', 'Outros'],
   estoque: ['Geral'],
 };

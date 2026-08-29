@@ -150,12 +150,6 @@ function Shell() {
             <Route path="/recorrencias" element={<Recorrencias />} />
             <Route path="/inventario" element={<Inventario />} />
             <Route path="/aprovacoes" element={<Aprovacoes />} />
-            {/* Rotas antigas redirecionam para slugs dinâmicos (compat de bookmarks) */}
-            <Route path="/camara-fria" element={<Navigate to="/estoque/camara-fria" replace />} />
-            <Route path="/camara-refrigerada" element={<Navigate to="/estoque/camara-refrigerada" replace />} />
-            <Route path="/estoque-seco" element={<Navigate to="/estoque/estoque-seco" replace />} />
-            <Route path="/bebidas" element={<Navigate to="/estoque/bebidas" replace />} />
-            <Route path="/descartaveis" element={<Navigate to="/estoque/descartaveis" replace />} />
             <Route path="/pedidos" element={<Pedidos />} />
             <Route path="/compras" element={<Compras />} />
             <Route path="/alertas" element={<Alertas />} />

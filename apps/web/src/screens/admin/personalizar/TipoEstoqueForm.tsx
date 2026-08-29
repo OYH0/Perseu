@@ -134,7 +134,7 @@ export function TipoEstoqueForm({ initial, onCancel, onSubmit, submitting, empre
           <Input
             value={plural}
             onChange={(e) => setPlural(e.target.value)}
-            placeholder="Ex: Itens da Câmara Fria"
+            placeholder="O que fica guardado aqui"
             style={{ width: '100%' }}
           />
         </Field>

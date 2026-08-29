@@ -177,7 +177,7 @@ export function DespesaForm({ initial, fornecedores = [], empresaId, modoEdicao,
           />
         ) : (
           <Input
-            placeholder="Ex.: Câmara Fria, Evento, Marca…"
+            placeholder="Onde esse custo é alocado"
             value={values.centroCusto ?? ''}
             onChange={(e) => setValues({ ...values, centroCusto: e.target.value })}
             style={{ width: '100%' }}

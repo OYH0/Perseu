@@ -9,7 +9,7 @@ import { useAuth } from '../../src/auth';
 import { useItensEstoque, useEstoqueResumo, type ItemEstoque } from '../../src/data';
 import { ItemSheet } from '../../src/sheets';
 import { ItemAcoes } from '../../src/estoque-acoes';
-import type { Tone } from '../../src/theme';
+import { tonsPorCategoria, tomDe } from '@churrascaria/shared';
 
 function statusCor(it: ItemEstoque): string {
   const s = it.status?.toLowerCase() ?? '';
@@ -18,13 +18,7 @@ function statusCor(it: ItemEstoque): string {
   return C.success;
 }
 
-const catTone = (cat: string): Tone => {
-  const c = cat.toLowerCase();
-  if (c.includes('bov')) return 'danger';
-  if (c.includes('ave') || c.includes('frango')) return 'warning';
-  if (c.includes('embut') || c.includes('suín')) return 'success';
-  return 'neutral';
-};
+
 
 export default function EstoqueSlug() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -37,7 +31,14 @@ export default function EstoqueSlug() {
   const meta = resumoQ.data?.find((t) => t.tipo === slug);
   const itens = itensQ.data?.data ?? [];
 
-  const categorias = useMemo(() => Array.from(new Set(itens.map((i) => i.categoria).filter(Boolean))), [itens]);
+  const categorias = useMemo(
+    () => Array.from(new Set(itens.map((i) => i.categoria).filter((c): c is string => !!c))),
+    [itens],
+  );
+  // Cor da categoria pelo conjunto presente, não por palavra-chave: a versão
+  // anterior testava 'bov'/'frango'/'suín' e pintava de cinza tudo que não fosse
+  // carne — ou seja, o estoque inteiro de qualquer cliente que não seja açougue.
+  const tons = useMemo(() => tonsPorCategoria(categorias), [categorias]);
   const [filtro, setFiltro] = useState('Todos');
   const [addOpen, setAddOpen] = useState(false);
   const filtrados = itens.filter((i) => filtro === 'Todos' || (filtro === 'Baixo' ? i.quantidadeAtual < i.quantidadeMinima : i.categoria === filtro));
@@ -69,7 +70,7 @@ export default function EstoqueSlug() {
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={{ fontSize: 15, fontWeight: '600', color: C.fg0, marginBottom: 4 }}>{it.nome}</Text>
                     <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
-                      {!!it.categoria && <Badge tone={catTone(it.categoria)}>{it.categoria}</Badge>}
+                      {!!it.categoria && <Badge tone={tomDe(tons, it.categoria)}>{it.categoria}</Badge>}
                     </View>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
