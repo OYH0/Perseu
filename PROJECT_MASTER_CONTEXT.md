@@ -48,6 +48,8 @@
 - Frete/outras despesas rateadas no CMV — decisão contábil aberta (ADR-016 backlog).
 - NF-e parcelada real (homologação aguardando insumo).
 - **Busca do XML na SEFAZ por chave** — seam pronto e desligado (`compras/sefaz.service.ts`). Não depende de código: exige e-CNPJ **de cada empresa cliente** (o certificado é por CNPJ e quem recebe as notas é o tenant, não a plataforma), decisão sobre custódia dessa credencial de terceiro, e manifestação — sem ela a consulta por chave devolve só o resumo, sem itens.
+  - **Sem certificado não há atalho** (investigado em 2026-08-28): a consulta pública por chave devolve só o resumo desde o Ajuste SINIEF 16/2018 — sem itens, que é justamente o que o motor precisa. Sites que "geram DANFE pela chave" desenham a partir desse resumo; os que entregam XML completo o fazem **com certificado**. Ver ADR-016, adendo "Descartado". `[V]`
+  - **Backlog junto:** checar a SITUAÇÃO da nota (autorizada/cancelada/denegada) antes de importar — importar nota cancelada gera estoque e conta a pagar de algo que não existe. Entra com o caminho do certificado, porque a consulta pública tem captcha por design. `[V]`
 - Observabilidade do fail-open de revogação (ADR-018 gap rastreado).
 
 ---

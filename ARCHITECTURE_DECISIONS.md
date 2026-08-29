@@ -726,6 +726,31 @@ errado": produz dado financeiro errado num ledger que o ADR-007 proíbe
 sobrescrever. Então o sistema prefere o documento oficial ao documento
 interpretado, sempre que puder escolher.
 
+**Descartado: consultar o XML sem certificado (sites tipo "gerar DANFE pela chave").**
+Investigado em 2026-08-28. Não é opção, e não por limitação nossa: desde 07/07/2020
+(Ajuste SINIEF 16/2018) a consulta pública por chave devolve **apenas o resumo** —
+emitente, destinatário, valor total e situação. **Não traz itens, NCM, CFOP nem
+impostos.** Os itens são justamente o que o motor precisa: sem eles não há matching,
+entrada de estoque nem custo médio. O `nfeProc` completo exige certificado de quem é
+**participante** da nota (emitente, destinatário ou transportador).
+
+Por isso os serviços do mercado se dividem em dois, e nenhum contorna a regra: os
+gratuitos desenham a DANFE a partir do resumo (bom para conferir com o olho, inútil
+para importar), e os pagos (FiscalAPI, Espião NF-e, Qive) entregam o XML completo
+**com certificado** — o seu, ou procuração eletrônica no e-CAC. Ou seja: terceirizam
+a custódia, que é exatamente a decisão em aberto, não a eliminam.
+
+Usar esses sites como backend também está descartado por outro motivo: sem contrato
+nem SLA, quebra quando mudam o HTML, e mandaria dado fiscal dos **clientes** para um
+terceiro sem acordo — responsabilidade nossa num sistema multi-tenant (ADR-009/013).
+
+**Backlog: checar a SITUAÇÃO da nota antes de importar.** A consulta pública informa
+se a nota está autorizada, cancelada ou denegada — e importar nota cancelada é erro
+caro, porque gera estoque e conta a pagar de algo que não existe. Fica no backlog e
+**não** como caminho separado: a consulta pública tem captcha, de propósito, para
+impedir automação. Entra junto com o caminho do certificado (fase 2), que já resolve
+o XML e dá acesso à situação pela via oficial.
+
 **Busca do XML por chave (fase 2).** Isolada em `compras/sefaz.service.ts`, no
 padrão do `notify.service`: funciona sem credencial, dizendo com clareza que não
 está configurada — nunca finge que buscou. `GET /compras/capacidades` expõe o que
