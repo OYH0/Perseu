@@ -16,7 +16,9 @@ export default function Home() {
   const kpisQ = useDashboardKpis(empresaId, 'mes');
   const graficoQ = useGraficoFinanceiro(empresaId);
   const estoqueQ = useEstoqueResumo(empresaId);
-  const alertasQ = useAlertas(empresaId);
+  // Só pendentes: o card se chama "Alertas recentes" e é o resumo do que exige
+  // ação. Listar os já lidos fazia o dashboard continuar cheio depois de limpar.
+  const alertasQ = useAlertas(empresaId, true);
   const receitasKpisQ = useReceitasKpis(empresaId);
   const movQ = useItensMovimentados(empresaId);
 

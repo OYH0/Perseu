@@ -52,8 +52,13 @@ const alertasRoutes: FastifyPluginAsync = async (app) => {
 
   // PATCH /alertas/marcar-todos-lidos?empresaId=
   app.patch('/marcar-todos-lidos', { onRequest: [app.authenticate] }, async (request, reply) => {
-    const { empresaId } = request.query as { empresaId: string };
+    const { empresaId } = request.query as { empresaId?: string };
     const user = request.user as JwtPayload;
+    // empresaId é obrigatório mesmo para o DEV: `podeAcessarEmpresa` libera o DEV
+    // com empresaId undefined, e aí o updateMany abaixo ficaria com
+    // `empresaId: undefined` — que o Prisma DESCARTA, marcando como lidos os
+    // alertas de todos os tenants de uma vez.
+    if (!empresaId) return reply.code(400).send({ error: 'empresaId é obrigatório' });
     if (!podeAcessarEmpresa(user, empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }

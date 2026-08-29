@@ -169,10 +169,13 @@ export interface AlertasResp {
   criticosNaoLidos: number;
 }
 
-export function useAlertas(empresaId?: string) {
+export function useAlertas(empresaId?: string, apenasNaoLidos = false) {
   return useQuery({
-    queryKey: ['alertas', empresaId],
-    queryFn: async () => (await api.get<AlertasResp>('/alertas', { params: { empresaId, pageSize: 50 } })).data,
+    queryKey: ['alertas', empresaId, apenasNaoLidos],
+    queryFn: async () =>
+      (await api.get<AlertasResp>('/alertas', {
+        params: { empresaId, pageSize: 50, ...(apenasNaoLidos && { lido: 'false' }) },
+      })).data,
     enabled: enabled(empresaId),
   });
 }

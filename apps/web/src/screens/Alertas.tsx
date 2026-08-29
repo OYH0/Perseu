@@ -41,7 +41,10 @@ export function Alertas() {
   const { empresaSelecionada } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const [filtroSev, setFiltroSev] = useState<'Todas' | Severidade>('Todas');
-  const [filtroLido, setFiltroLido] = useState<'Todas' | 'lidos' | 'nao-lidos'>('Todas');
+  // Abre em "não lidos" de propósito: "Marcar todos lidos" com a lista em "Todas"
+  // apenas esmaecia os cartões e não tirava nada da tela — parecia que o botão não
+  // fazia nada. Alerta lido continua existindo, a um clique de distância no filtro.
+  const [filtroLido, setFiltroLido] = useState<'Todas' | 'lidos' | 'nao-lidos'>('nao-lidos');
   const qc = useQueryClient();
 
   const listQuery = useQuery({
@@ -129,7 +132,9 @@ export function Alertas() {
 
       {listQuery.isLoading && <Empty texto="Carregando…" />}
       {listQuery.isError && <Empty texto="Não foi possível carregar alertas" />}
-      {listQuery.data && data.length === 0 && <Empty texto="Nenhum alerta no momento." />}
+      {listQuery.data && data.length === 0 && (
+        <Empty texto={filtroLido === 'nao-lidos' ? 'Nenhum alerta pendente. Tudo em dia.' : 'Nenhum alerta no momento.'} />
+      )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {data.map((a) => (
