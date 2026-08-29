@@ -7,6 +7,8 @@ import { GrupoProvider, useGrupo } from './grupo/GrupoContext';
 import { buildNav, primeiraRota } from './nav';
 import { CommandPalette } from './layout/CommandPalette';
 import { PeriodoProvider } from './periodo/PeriodoContext';
+import { ToastProvider } from './ui/Toasts';
+import { useAvisosCriticos } from './alertas/useAvisosCriticos';
 import { ScreenClientes } from './screens/Clientes';
 import { ScreenFornecedores } from './screens/Fornecedores';
 import { Leads } from './screens/Leads';
@@ -94,6 +96,17 @@ function RotaInicial() {
   return <Navigate to={primeiraRota(groups)} replace />;
 }
 
+/**
+ * Vigia de alertas críticos. Componente sem render próprio: existe para que o
+ * hook fique DENTRO do ToastProvider (ele consome o contexto) sem obrigar o
+ * Shell inteiro a ser filho dele.
+ */
+function AvisosCriticos() {
+  const { empresaSelecionada } = useAuth();
+  useAvisosCriticos(empresaSelecionada?.id);
+  return null;
+}
+
 function Shell() {
   const { usuario, signOut } = useAuth();
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('theme') as Theme) ?? 'dark');
@@ -111,6 +124,8 @@ function Shell() {
   }, [collapsed]);
 
   return (
+    <ToastProvider>
+    <AvisosCriticos />
     <div style={{ display: 'flex', height: '100vh', overflow: 'hidden' }}>
       <CommandPalette />
       {/* Em telas pequenas a sidebar vira drawer: o overlay fecha ao tocar fora. */}
@@ -169,6 +184,7 @@ function Shell() {
         </div>
       </main>
     </div>
+    </ToastProvider>
   );
 }
 

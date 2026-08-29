@@ -9,7 +9,7 @@
  * A URL do servidor é perguntada na 1ª execução e fica em
  * %APPDATA%/perseu-desktop/config.json.
  */
-const { app, BrowserWindow, Menu, dialog, shell, ipcMain } = require('electron');
+const { app, BrowserWindow, Menu, dialog, shell, ipcMain, Notification } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 
@@ -129,7 +129,26 @@ ipcMain.handle('perseu:definir-servidor', (_e, url) => {
   return true;
 });
 
+// Notificação nativa. Clicar traz a janela de volta — um aviso que não leva a
+// lugar nenhum obriga o usuário a procurar sozinho o que o sistema quis dizer.
+ipcMain.handle('perseu:notificar', (_e, { titulo, corpo }) => {
+  if (!Notification.isSupported()) return false;
+  const n = new Notification({ title: String(titulo ?? 'Perseu'), body: String(corpo ?? ''), urgency: 'critical' });
+  n.on('click', () => {
+    if (!janela) return;
+    if (janela.isMinimized()) janela.restore();
+    janela.show();
+    janela.focus();
+  });
+  n.show();
+  return true;
+});
+
+ipcMain.handle('perseu:janela-em-foco', () => !!janela && janela.isFocused() && !janela.isMinimized());
+
 app.whenReady().then(() => {
+  // Windows: sem AppUserModelID a notificação sai como "electron.app.Electron".
+  if (process.platform === 'win32') app.setAppUserModelId('com.perseu.desktop');
   Menu.setApplicationMenu(menu());
   criarJanela();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) criarJanela(); });

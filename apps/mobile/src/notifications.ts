@@ -96,3 +96,47 @@ export async function limparPushToken(): Promise<void> {
     /* ignore */
   }
 }
+
+/**
+ * Notificação LOCAL — a bandeja do aparelho, disparada pelo próprio app.
+ *
+ * Diferente do push remoto acima: não precisa de EAS, de projectId nem de
+ * servidor. O app já está rodando, já descobriu o alerta crítico na consulta, e
+ * só quer que ele apareça fora da tela quando o usuário está em outro aplicativo.
+ *
+ * Mantém a mesma disciplina do resto do módulo: `expo-notifications` só é
+ * importado dinamicamente e apenas quando NÃO estamos no Expo Go — tocar no
+ * módulo nativo lá derruba o app. Em Expo Go isto devolve `false` e quem chamou
+ * cai no aviso interno, que funciona em qualquer ambiente.
+ *
+ * Nunca lança: um aviso que quebra a tela é pior que um aviso que não aparece.
+ */
+export async function notificarLocal(titulo: string, corpo: string): Promise<boolean> {
+  if (!podeUsarPush()) return false; // Expo Go / ambiente desconhecido
+  try {
+    const Notifications = await import('expo-notifications');
+
+    const { status } = await Notifications.getPermissionsAsync();
+    if (status !== 'granted') return false; // permissão é pedida no login, não aqui
+
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync('alertas-criticos', {
+        name: 'Alertas críticos',
+        importance: Notifications.AndroidImportance.HIGH,
+        vibrationPattern: [0, 250, 250, 250],
+      });
+    }
+
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: titulo,
+        body: corpo,
+        ...(Platform.OS === 'android' && { channelId: 'alertas-criticos' }),
+      },
+      trigger: null, // já
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
