@@ -20,6 +20,4 @@ contextBridge.exposeInMainWorld('perseu', {
    */
   notificar: (titulo, corpo) => ipcRenderer.invoke('perseu:notificar', { titulo, corpo }),
 
-  /** A janela está em primeiro plano? Decide entre toast interno e aviso do SO. */
-  janelaEmFoco: () => ipcRenderer.invoke('perseu:janela-em-foco'),
 });

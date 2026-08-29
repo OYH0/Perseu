@@ -1,21 +1,17 @@
 /**
  * Vigia de alertas críticos no celular.
  *
- * Mesma regra da web (`decidirAnuncio`, em @churrascaria/shared) e mesma divisão:
- * app na frente → aviso flutuante dentro do app; app em segundo plano → bandeja
- * do sistema. Nunca os dois pelo mesmo alerta.
+ * Mesma regra da web (`decidirAnuncio`, em @churrascaria/shared) e mesma ordem de
+ * canais: **a notificação do sistema vem primeiro, sempre**. No celular ela é o
+ * comportamento esperado de qualquer app — banner por cima da tela com o app
+ * aberto, bandeja com ele fechado —, e quem cuida dessa diferença é o próprio
+ * sistema operacional, não este código.
  *
- * O `AppState` é a peça que falta na web: no celular "estar em segundo plano" é o
- * estado normal — o usuário sai do app o tempo todo. Quando ele volta, o
- * TanStack Query refaz a consulta e o que chegou nesse meio-tempo já foi para a
- * bandeja.
- *
- * Em Expo Go a bandeja não está disponível (o módulo nativo não pode ser tocado
- * lá — ver notifications.ts). `notificarLocal` devolve false e o aviso vira toast
- * interno: atrasado, mas nunca perdido.
+ * O toast interno é o plano B: em Expo Go a bandeja não está disponível (o módulo
+ * nativo não pode ser tocado lá — ver notifications.ts) e `notificarLocal` devolve
+ * false. Aí o aviso aparece dentro do app: nunca perdido.
  */
 import { useEffect, useRef } from 'react';
-import { AppState } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { decidirAnuncio } from '@churrascaria/shared';
 import { api } from './api';
@@ -55,17 +51,16 @@ export function useAvisosCriticos(empresaId?: string) {
     if (anunciar.length === 0) return;
 
     void (async () => {
-      const ativo = AppState.currentState === 'active';
       for (const a of anunciar) {
-        if (ativo) mostrar({ titulo: a.titulo, descricao: a.descricao, para: '/alertas' });
-        else if (!(await notificarLocal(a.titulo, a.descricao))) {
+        if (!(await notificarLocal(a.titulo, a.descricao))) {
           mostrar({ titulo: a.titulo, descricao: a.descricao, para: '/alertas' });
         }
       }
       if (excedente > 0) {
         const t = `E mais ${excedente} alerta${excedente > 1 ? 's' : ''} crítico${excedente > 1 ? 's' : ''}`;
-        if (ativo) mostrar({ titulo: t, para: '/alertas' });
-        else await notificarLocal(t, 'Toque para ver a lista.');
+        if (!(await notificarLocal(t, 'Toque para ver a lista.'))) {
+          mostrar({ titulo: t, para: '/alertas' });
+        }
       }
     })();
   }, [data, mostrar]);

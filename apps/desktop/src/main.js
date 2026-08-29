@@ -144,8 +144,6 @@ ipcMain.handle('perseu:notificar', (_e, { titulo, corpo }) => {
   return true;
 });
 
-ipcMain.handle('perseu:janela-em-foco', () => !!janela && janela.isFocused() && !janela.isMinimized());
-
 app.whenReady().then(() => {
   // Windows: sem AppUserModelID a notificação sai como "electron.app.Electron".
   if (process.platform === 'win32') app.setAppUserModelId('com.perseu.desktop');

@@ -5,9 +5,16 @@
  * desde a última olhada (a decisão é pura: `decidirAnuncio`, em @churrascaria/shared).
  *
  * ── Onde o aviso aparece ──
- * Com a janela na frente, um toast interno; com ela minimizada ou atrás, a
- * notificação do sistema operacional. Nunca os dois: aviso duplicado do mesmo
- * fato treina o usuário a ignorar os dois.
+ * **A notificação do sistema operacional é o canal principal, sempre** — como em
+ * qualquer outro aplicativo: ela flutua no canto da tela, entra na central de
+ * notificações e continua lá depois. O toast interno é o PLANO B, para quando
+ * esse canal não existe (navegador sem permissão concedida).
+ *
+ * A primeira versão fazia o contrário — decidia pelo foco da janela e só usava o
+ * sistema com o app atrás. O efeito prático foi o aviso nativo nunca aparecer
+ * para quem estava trabalhando no app, que é justamente quem está por perto para
+ * agir. Nunca os dois pelo mesmo alerta: aviso duplicado treina o usuário a
+ * ignorar os dois.
  *
  * ── Por que polling, e não push ──
  * O alerta nasce de um job no servidor (estoque/inadimplência), não de uma ação
@@ -33,7 +40,6 @@ interface AlertaCritico extends AlertaAnunciavel {
 /** A ponte do Electron, quando existe. No navegador comum `window.perseu` é undefined. */
 interface PontePerseu {
   notificar?: (titulo: string, corpo: string) => Promise<boolean>;
-  janelaEmFoco?: () => Promise<boolean>;
 }
 function ponte(): PontePerseu | undefined {
   return (window as unknown as { perseu?: PontePerseu }).perseu;
@@ -42,14 +48,6 @@ function ponte(): PontePerseu | undefined {
 /** Estamos no desktop (Electron)? A ponte só existe lá. */
 export function ehDesktop(): boolean {
   return typeof ponte()?.notificar === 'function';
-}
-
-async function emFoco(): Promise<boolean> {
-  const p = ponte();
-  if (p?.janelaEmFoco) {
-    try { return await p.janelaEmFoco(); } catch { /* cai no fallback do DOM */ }
-  }
-  return document.visibilityState === 'visible' && document.hasFocus();
 }
 
 /**
@@ -106,22 +104,18 @@ export function useAvisosCriticos(empresaId: string | undefined) {
     if (anunciar.length === 0) return;
 
     void (async () => {
-      const foco = await emFoco();
       for (const a of anunciar) {
-        if (foco) {
-          mostrar({ titulo: a.titulo, descricao: a.descricao, tom: 'danger', href: '/alertas' });
-        } else if (!(await avisarSistema(a.titulo, a.descricao))) {
-          // Sem canal do sistema (navegador sem permissão): guarda para a tela.
-          // Melhor um aviso atrasado, quando a pessoa voltar, do que nenhum.
+        // Sem canal do sistema (navegador sem permissão), cai no toast: melhor um
+        // aviso dentro do app do que nenhum.
+        if (!(await avisarSistema(a.titulo, a.descricao))) {
           mostrar({ titulo: a.titulo, descricao: a.descricao, tom: 'danger', href: '/alertas' });
         }
       }
       if (excedente > 0) {
-        mostrar({
-          titulo: `E mais ${excedente} alerta${excedente > 1 ? 's' : ''} crítico${excedente > 1 ? 's' : ''}`,
-          tom: 'danger',
-          href: '/alertas',
-        });
+        const t = `E mais ${excedente} alerta${excedente > 1 ? 's' : ''} crítico${excedente > 1 ? 's' : ''}`;
+        if (!(await avisarSistema(t, 'Abra os Alertas para ver a lista.'))) {
+          mostrar({ titulo: t, tom: 'danger', href: '/alertas' });
+        }
       }
     })();
   }, [data, mostrar]);

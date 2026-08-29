@@ -4,6 +4,8 @@
   "private": true,
   "description": "Perseu Desktop — aplicativo Windows/Linux (shell Electron sobre o CRM web)",
   "main": "src/main.js",
+  "// desktopName": "O daemon de notificação do Linux usa este nome para achar o .desktop e, com ele, o ícone e o nome do app. Sem o campo, o Electron cai no `name` do pacote — e a notificação saía marcada como '@churrascaria/desktop', sem ícone. Precisa bater com o que o electron-builder gera para productName 'Perseu'.",
+  "desktopName": "perseu.desktop",
   "scripts": {
     "dev": "electron .",
     "build:win": "electron-builder --win --publish never",
