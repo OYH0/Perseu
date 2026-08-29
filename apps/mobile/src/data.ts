@@ -45,6 +45,11 @@ export interface MesFinanceiro {
  * (Jan–Jun / Jul–Dez), não uma janela móvel de 6 meses — assim o eixo não muda
  * de forma a cada carga. Antes era `.slice(-6)`, que deslizava mês a mês.
  */
+/** Rótulo honesto para a janela do gráfico: descreve o semestre, não "últimos 6". */
+export function rotuloDoSemestre(hoje = new Date()): string {
+  return `${hoje.getMonth() < 6 ? '1º' : '2º'} semestre de ${hoje.getFullYear()}`;
+}
+
 export function barrasDoSemestre(meses: MesFinanceiro[] | undefined, hoje = new Date()) {
   const { inicio, fim } = limitesDoSemestre(hoje.getMonth());
   return (meses ?? [])

@@ -4,7 +4,7 @@ import { C } from '../../src/theme';
 import { Icons, type IconName } from '../../src/icons';
 import { TopBar, IconBtn, KPI, Card, GradientCard, Section, ListRow, Bars, Badge } from '../../src/ui';
 import { useAuth } from '../../src/auth';
-import { useDashboardKpis, useGraficoFinanceiro, useEstoqueResumo, useAlertas, useReceitasKpis, useItensMovimentados, barrasDoSemestre } from '../../src/data';
+import { useDashboardKpis, useGraficoFinanceiro, useEstoqueResumo, useAlertas, useReceitasKpis, useItensMovimentados, barrasDoSemestre, rotuloDoSemestre } from '../../src/data';
 import { fmtMoeda, fmtCompact, variacao } from '../../src/format';
 import { sevTone } from '../../src/sev';
 
@@ -97,7 +97,7 @@ export default function Home() {
         <Card style={{ padding: 14 }}>
           <View style={{ marginBottom: 10 }}>
             <Text style={{ fontSize: 15, fontWeight: '600', color: C.fg0 }}>Receitas vs Despesas</Text>
-            <Text style={{ fontSize: 13, color: C.fg3 }}>Últimos 6 meses</Text>
+            <Text style={{ fontSize: 13, color: C.fg3 }}>{rotuloDoSemestre()}</Text>
           </View>
           {barras.length > 0 ? <Bars data={barras} /> : <Text style={{ fontSize: 14, color: C.fg3, paddingVertical: 20, textAlign: 'center' }}>Sem dados no período</Text>}
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 14, marginTop: 8 }}>

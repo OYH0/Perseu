@@ -5,7 +5,7 @@ import { C } from '../../src/theme';
 import { Icons } from '../../src/icons';
 import { TopBar, IconBtn, Card, GradientCard, Section, ListRow, Bars, Hint } from '../../src/ui';
 import { useAuth } from '../../src/auth';
-import { useDashboardKpis, useGraficoFinanceiro, useDespesas, useDespesasKpis, barrasDoSemestre } from '../../src/data';
+import { useDashboardKpis, useGraficoFinanceiro, useDespesas, useDespesasKpis, barrasDoSemestre, rotuloDoSemestre } from '../../src/data';
 import { DespesaSheet } from '../../src/sheets';
 import { fmtCompact, fmtMoeda, fmtDiaMes } from '../../src/format';
 import type { Tone } from '../../src/theme';
@@ -51,7 +51,7 @@ export default function Financeiro() {
         <Card style={{ padding: 14 }}>
           <View style={{ marginBottom: 10 }}>
             <Text style={{ fontSize: 15, fontWeight: '600', color: C.fg0 }}>Evolução</Text>
-            <Text style={{ fontSize: 13, color: C.fg3 }}>Últimos 6 meses</Text>
+            <Text style={{ fontSize: 13, color: C.fg3 }}>{rotuloDoSemestre()}</Text>
           </View>
           {barras.length > 0 ? <Bars data={barras} /> : <Hint text="Sem dados" />}
         </Card>
