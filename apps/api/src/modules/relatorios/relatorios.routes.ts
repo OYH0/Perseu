@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import {
-  calcularMargem, calcularROI, calcularPercentuaisEmpresa, MESES_ABREV,
+  calcularMargem, calcularROI, calcularPercentuaisEmpresa, MESES_ABREV, mesInicialDoGrafico,
   classificarDespesaDRE, montarDRE, type GrupoDespesaDRE,
 } from '@churrascaria/shared';
 import { prisma } from '../../db/prisma.js';
@@ -179,10 +179,17 @@ const relatoriosRoutes: FastifyPluginAsync = async (app) => {
         .sort((a, b) => b.valor - a.valor);
     }
 
-    // Evolução mensal — 12 meses do ano corrente
+    // Evolução mensal — do início da operação até dezembro do ano corrente.
+    // Em visão consolidada o início é o da empresa MAIS ANTIGA do recorte: o
+    // gráfico só pode esconder um mês em que nenhuma das empresas existia.
     const anoCorrente = bounds.fim.getFullYear();
     const mesAtual = new Date().getMonth();
-    const evolucao = await Promise.all(
+    const maisAntiga = await prisma.empresa.findFirst({
+      where: { id: { in: empresaIds } },
+      orderBy: { createdAt: 'asc' },
+      select: { createdAt: true },
+    });
+    const evolucaoBruta = await Promise.all(
       Array.from({ length: 12 }, async (_, i) => {
         const ini = new Date(anoCorrente, i, 1);
         const fim = new Date(anoCorrente, i + 1, 0, 23, 59, 59);
@@ -204,6 +211,12 @@ const relatoriosRoutes: FastifyPluginAsync = async (app) => {
         };
       }),
     );
+
+    const comDado = evolucaoBruta
+      .filter((m) => (m.receitas ?? 0) > 0 || (m.despesas ?? 0) > 0)
+      .map((m) => m.mesIndex);
+    const mesInicio = mesInicialDoGrafico(anoCorrente, maisAntiga?.createdAt ?? null, comDado);
+    const evolucao = evolucaoBruta.map((m) => ({ ...m, antesDoInicio: m.mesIndex < mesInicio }));
 
     return reply.send({
       periodo: { tipo: periodo, inicio: bounds.inicio.toISOString(), fim: bounds.fim.toISOString() },

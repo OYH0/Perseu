@@ -5,6 +5,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
 import { C } from './theme';
+import { limitesDoSemestre } from '@churrascaria/shared';
 
 const enabled = (empresaId?: string) => !!empresaId;
 
@@ -34,6 +35,21 @@ export interface MesFinanceiro {
   receitas: number | null;
   despesas: number | null;
   futuro: boolean;
+  /** Mês anterior à abertura da empresa — fora do gráfico (ver grafico-meses.ts). */
+  antesDoInicio?: boolean;
+}
+
+/**
+ * Barras do gráfico no celular: o SEMESTRE corrente, cortado na abertura da
+ * empresa. Seis cabem numa tela estreita sem virar risco; e o corte é o civil
+ * (Jan–Jun / Jul–Dez), não uma janela móvel de 6 meses — assim o eixo não muda
+ * de forma a cada carga. Antes era `.slice(-6)`, que deslizava mês a mês.
+ */
+export function barrasDoSemestre(meses: MesFinanceiro[] | undefined, hoje = new Date()) {
+  const { inicio, fim } = limitesDoSemestre(hoje.getMonth());
+  return (meses ?? [])
+    .filter((m) => !m.futuro && !m.antesDoInicio && m.mesIndex >= inicio && m.mesIndex <= fim)
+    .map((m) => ({ m: m.mes, rec: m.receitas ?? 0, desp: m.despesas ?? 0 }));
 }
 
 export function useGraficoFinanceiro(empresaId?: string) {

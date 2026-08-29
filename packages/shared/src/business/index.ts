@@ -15,3 +15,4 @@ export * from './centro-custo';
 export * from './backup';
 export * from './unidade';
 export * from './categoria-tom';
+export * from './grafico-meses';

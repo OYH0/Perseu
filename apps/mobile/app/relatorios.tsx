@@ -6,7 +6,7 @@ import { Icons } from '../src/icons';
 import { TopBar, IconBtn, KPI, Card, GradientCard, Section, Bars, Hint } from '../src/ui';
 import { useAuth } from '../src/auth';
 import { exportarPdf } from '../src/exportar';
-import { useDashboardKpis, useGraficoFinanceiro, useDespesasKpis, useReceitasKpis } from '../src/data';
+import { useDashboardKpis, useGraficoFinanceiro, useDespesasKpis, useReceitasKpis, barrasDoSemestre } from '../src/data';
 import { fmtCompact, variacao } from '../src/format';
 
 export default function Relatorios() {
@@ -21,9 +21,13 @@ export default function Relatorios() {
 
   const k = kpisQ.data;
   const margem = k && k.receitaHoje > 0 ? ((k.lucroLiquido / k.receitaHoje) * 100).toFixed(1) : '0';
-  const barras = (graficoQ.data ?? []).filter((m) => !m.futuro).map((m) => ({ m: m.mes, rec: m.receitas ?? 0, desp: m.despesas ?? 0 }));
-  const totalRec = barras.reduce((s, b) => s + b.rec, 0);
-  const totalDesp = barras.reduce((s, b) => s + b.desp, 0);
+  // O gráfico mostra o semestre; os totais abaixo dele dizem "Ano corrente" e
+  // continuam sendo do ano inteiro. Somar as barras daria um número de semestre
+  // com rótulo de ano — errado em silêncio.
+  const barras = barrasDoSemestre(graficoQ.data);
+  const doAno = (graficoQ.data ?? []).filter((m) => !m.futuro);
+  const totalRec = doAno.reduce((s, m) => s + (m.receitas ?? 0), 0);
+  const totalDesp = doAno.reduce((s, m) => s + (m.despesas ?? 0), 0);
 
   // O ⬇ da barra não fazia nada. Agora baixa o PDF pela API autenticada e abre a
   // folha de compartilhamento — no celular, "exportar" é mandar para alguém.

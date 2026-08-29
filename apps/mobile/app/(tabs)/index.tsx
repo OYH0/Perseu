@@ -4,7 +4,7 @@ import { C } from '../../src/theme';
 import { Icons, type IconName } from '../../src/icons';
 import { TopBar, IconBtn, KPI, Card, GradientCard, Section, ListRow, Bars, Badge } from '../../src/ui';
 import { useAuth } from '../../src/auth';
-import { useDashboardKpis, useGraficoFinanceiro, useEstoqueResumo, useAlertas, useReceitasKpis, useItensMovimentados } from '../../src/data';
+import { useDashboardKpis, useGraficoFinanceiro, useEstoqueResumo, useAlertas, useReceitasKpis, useItensMovimentados, barrasDoSemestre } from '../../src/data';
 import { fmtMoeda, fmtCompact, variacao } from '../../src/format';
 import { sevTone } from '../../src/sev';
 
@@ -31,10 +31,7 @@ export default function Home() {
   const aReceber = receitasKpisQ.data?.pendentes ?? 0;
   const movimentados = movQ.data ?? [];
 
-  const barras = (graficoQ.data ?? [])
-    .filter((m) => !m.futuro)
-    .slice(-6)
-    .map((m) => ({ m: m.mes, rec: m.receitas ?? 0, desp: m.despesas ?? 0 }));
+  const barras = barrasDoSemestre(graficoQ.data);
 
   const atalhos: { label: string; icon: IconName; tone: 'accent' | 'info' | 'danger' | 'violet'; to: string }[] = [
     { label: 'Pedido', icon: 'plus', tone: 'accent', to: '/pedidos' },

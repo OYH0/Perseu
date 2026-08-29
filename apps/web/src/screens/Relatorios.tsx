@@ -27,7 +27,7 @@ interface Consolidado {
   };
   distribuicaoDespesas: { categoria: string; valor: number; percentual: number }[];
   receitasPorEmpresa: { empresaId: string; nome: string; valor: number; percentual: number }[];
-  evolucaoMensal: { mes: string; mesIndex: number; receitas: number | null; despesas: number | null; lucro: number | null; futuro: boolean }[];
+  evolucaoMensal: { mes: string; mesIndex: number; receitas: number | null; despesas: number | null; lucro: number | null; futuro: boolean; antesDoInicio?: boolean }[];
 }
 
 export function Relatorios({ embutido }: { embutido?: boolean } = {}) {
@@ -242,7 +242,10 @@ function IndicadorRow({
 }
 
 function ThreeLineChart({ data }: { data: Consolidado['evolucaoMensal'] }) {
-  const ordered = MESES_ABREV.map((mes, i) => data.find((d) => d.mesIndex === i) ?? { mes, mesIndex: i, receitas: null, despesas: null, lucro: null, futuro: true });
+  // Mesmo corte do Dashboard: a linha começa quando a operação começou.
+  const ordered = MESES_ABREV
+    .map((mes, i) => data.find((d) => d.mesIndex === i) ?? { mes, mesIndex: i, receitas: null, despesas: null, lucro: null, futuro: true })
+    .filter((d) => !('antesDoInicio' in d && d.antesDoInicio));
   const valores = ordered
     .flatMap((d) => [d.receitas ?? 0, d.despesas ?? 0, d.lucro ?? 0])
     .filter((v): v is number => v !== null);

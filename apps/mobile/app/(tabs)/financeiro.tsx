@@ -5,7 +5,7 @@ import { C } from '../../src/theme';
 import { Icons } from '../../src/icons';
 import { TopBar, IconBtn, Card, GradientCard, Section, ListRow, Bars, Hint } from '../../src/ui';
 import { useAuth } from '../../src/auth';
-import { useDashboardKpis, useGraficoFinanceiro, useDespesas, useDespesasKpis } from '../../src/data';
+import { useDashboardKpis, useGraficoFinanceiro, useDespesas, useDespesasKpis, barrasDoSemestre } from '../../src/data';
 import { DespesaSheet } from '../../src/sheets';
 import { fmtCompact, fmtMoeda, fmtDiaMes } from '../../src/format';
 import type { Tone } from '../../src/theme';
@@ -28,7 +28,7 @@ export default function Financeiro() {
   const margem = k && k.receitaHoje > 0 ? ((k.lucroLiquido / k.receitaHoje) * 100).toFixed(1) : '0';
   const mesNome = new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 
-  const barras = (graficoQ.data ?? []).filter((m) => !m.futuro).slice(-6).map((m) => ({ m: m.mes, rec: m.receitas ?? 0, desp: m.despesas ?? 0 }));
+  const barras = barrasDoSemestre(graficoQ.data);
   const dk = despKpisQ.data;
 
   return (

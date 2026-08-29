@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { prisma } from '../../db/prisma.js';
 import { redis } from '../../db/redis.js';
-import { calcularJuros, estaAtrasado, MESES_ABREV } from '@churrascaria/shared';
+import { calcularJuros, estaAtrasado, MESES_ABREV, mesInicialDoGrafico } from '@churrascaria/shared';
 import { ehDev, type JwtPayload } from '../../middleware/auth.js';
 import { getPeriodoBounds, type PeriodoModo } from '../../lib/periodo.js';
 
@@ -62,15 +62,19 @@ const dashboardRoutes: FastifyPluginAsync = async (app) => {
 
     const anoNum = parseInt(ano ?? String(new Date().getFullYear()));
     const mesAtual = new Date().getMonth(); // 0-indexed
+    const anoAtual = new Date().getFullYear();
 
-    const cacheKey = `dashboard:grafico:${empresaId}:${anoNum}`;
+    // v2 no nome: o payload ganhou `antesDoInicio`; sem isso o cache antigo
+    // (TTL 5min) serviria meses sem o campo e o gráfico voltaria a começar em janeiro.
+    const cacheKey = `dashboard:grafico:v2:${empresaId}:${anoNum}`;
     const cached = await redis.get(cacheKey);
     if (cached) return reply.send(JSON.parse(cached));
 
     // Perf: 2 queries no ano inteiro + agregação em memória (antes: até 24 queries/carga).
     const inicioAno = new Date(anoNum, 0, 1);
     const fimAno = new Date(anoNum, 11, 31, 23, 59, 59);
-    const [receitas, despesas] = await Promise.all([
+    const [empresa, receitas, despesas] = await Promise.all([
+      prisma.empresa.findUnique({ where: { id: empresaId }, select: { createdAt: true } }),
       prisma.receita.findMany({
         where: { empresaId, data: { gte: inicioAno, lte: fimAno }, status: { not: 'Cancelada' }, deletedAt: null },
         select: { data: true, valor: true },
@@ -86,12 +90,20 @@ const dashboardRoutes: FastifyPluginAsync = async (app) => {
     for (const r of receitas) { const m = r.data.getMonth(); recPorMes[m] = (recPorMes[m] ?? 0) + Number(r.valor); }
     for (const d of despesas) { const m = d.dataVencimento.getMonth(); despPorMes[m] = (despPorMes[m] ?? 0) + Number(d.valor); }
 
+    // Onde o gráfico começa: mês de abertura da empresa, ou janeiro quando ela já
+    // existia no ano anterior. Meses com movimento antes do cadastro puxam o início
+    // para trás — recorte nenhum pode esconder lançamento real (ver grafico-meses.ts).
+    const comDado = recPorMes.map((_, i) => i).filter((i) => (recPorMes[i] ?? 0) > 0 || (despPorMes[i] ?? 0) > 0);
+    const mesInicio = mesInicialDoGrafico(anoNum, empresa?.createdAt ?? null, comDado);
+
     const meses = Array.from({ length: 12 }, (_, i) => {
-      const ehFuturo = i > mesAtual;
+      // `futuro` só faz sentido no ano corrente: em ano passado, mês nenhum é futuro.
+      const ehFuturo = anoNum > anoAtual || (anoNum === anoAtual && i > mesAtual);
+      const antesDoInicio = i < mesInicio;
       if (ehFuturo) {
-        return { mes: MESES_ABREV[i], mesIndex: i, receitas: null, despesas: null, futuro: true };
+        return { mes: MESES_ABREV[i], mesIndex: i, receitas: null, despesas: null, futuro: true, antesDoInicio };
       }
-      return { mes: MESES_ABREV[i], mesIndex: i, receitas: r2(recPorMes[i] ?? 0), despesas: r2(despPorMes[i] ?? 0), futuro: false };
+      return { mes: MESES_ABREV[i], mesIndex: i, receitas: r2(recPorMes[i] ?? 0), despesas: r2(despPorMes[i] ?? 0), futuro: false, antesDoInicio };
     });
 
     await redis.setex(cacheKey, KPI_TTL, JSON.stringify(meses));

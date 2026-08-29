@@ -25,6 +25,8 @@ interface MesGrafico {
   receitas: number | null;
   despesas: number | null;
   futuro: boolean;
+  /** Mês anterior à abertura da empresa — não entra no gráfico (ver grafico-meses.ts). */
+  antesDoInicio?: boolean;
 }
 
 interface ItemMov {
@@ -150,7 +152,7 @@ export function Dashboard() {
           </div>
           <div style={{ padding: 16, minHeight: 240 }}>
             {grafico.isLoading && <SkeletonInline texto="Carregando gráfico…" />}
-            {grafico.data && <BarChart12 data={grafico.data} />}
+            {grafico.data && <BarChartAno data={grafico.data} />}
             {grafico.isError && <ErroInline />}
           </div>
         </Card>
@@ -307,13 +309,14 @@ export function Dashboard() {
   );
 }
 
-function BarChart12({ data }: { data: MesGrafico[] }) {
-  const ano = new Date().getFullYear();
+function BarChartAno({ data }: { data: MesGrafico[] }) {
+  // Começa no mês de abertura da empresa, não em janeiro: antes disso eram
+  // barras de zero para um período em que a empresa não existia, empurrando os
+  // dados todos para a direita. O corte vem do backend (`antesDoInicio`).
   const ordered: MesGrafico[] = MESES_ABREV.map((mes, i) => {
     const found = data.find((d) => d.mesIndex === i);
     return found ?? { mes, mesIndex: i, receitas: null, despesas: null, futuro: true };
-  });
-  void ano;
+  }).filter((d) => !d.antesDoInicio);
   const maxVal = Math.max(1, ...ordered.flatMap((d) => [d.receitas ?? 0, d.despesas ?? 0]));
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * maxVal);
   const HEIGHT = 200;
