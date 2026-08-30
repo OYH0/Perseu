@@ -15,7 +15,7 @@ const NAV_GROUPS = [
       { id: 'receitas', label: 'Receitas', icon: 'trending' },
       { id: 'relatorios', label: 'Relatórios', icon: 'chart' },
       { id: 'companhia', label: 'Cia. Churrasco', icon: 'building' },
-      { id: 'camerino', label: 'Camerino', icon: 'building' },
+      { id: 'aurora-norte', label: 'Aurora Norte', icon: 'building' },
       { id: 'johnny', label: 'Johnny Rockets', icon: 'building' },
     ],
   },
@@ -191,7 +191,7 @@ const Sidebar = ({ active, onNavigate, collapsed, onToggle }) => {
           {!collapsed && (
             <div style={{ overflow: 'hidden' }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--fg-0)', lineHeight: 1.1 }}>Companhia</div>
-              <div style={{ fontSize: 10.5, color: 'var(--fg-3)', lineHeight: 1.2 }}>Grupo Camerino</div>
+              <div style={{ fontSize: 10.5, color: 'var(--fg-3)', lineHeight: 1.2 }}>Grupo Aurora</div>
             </div>
           )}
         </div>

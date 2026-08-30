@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
-const EMAIL = 'lucas@grupocamerino.com.br';
-const SENHA = 'Churrasco@2026';
+const EMAIL = 'master@grupoaurora.test';
+const SENHA = 'Perseu@2026';
 
 test.describe('Fluxo de login → dashboard', () => {
   test('redireciona para /login quando não autenticado', async ({ page, context }) => {

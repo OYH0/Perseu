@@ -1,4 +1,4 @@
-# Camerino — App Mobile (Android & iOS)
+# Perseu — App Mobile (Android & iOS)
 
 App nativo em **Expo (React Native) + expo-router + TypeScript**, reutilizando a lógica de
 `packages/shared` e consumindo a **mesma API real** (`apps/api`) do sistema web.

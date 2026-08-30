@@ -20,7 +20,7 @@ const SCREENS = {
   receitas: ScreenReceitas,
   relatorios: ScreenRelatorios,
   companhia: ScreenCompanhia,
-  camerino: ScreenCamerino,
+  auroraNorte: ScreenAuroraNorte,
   johnny: ScreenJohnny,
 };
 

@@ -47,7 +47,7 @@ export default function Login() {
           >
             <Icons.flame size={32} color="#fff" strokeWidth={2.2} />
           </LinearGradient>
-          <Text style={{ fontSize: 22, fontWeight: '700', color: C.fg0, letterSpacing: -0.4 }}>Camerino</Text>
+          <Text style={{ fontSize: 22, fontWeight: '700', color: C.fg0, letterSpacing: -0.4 }}>Perseu</Text>
           <Text style={{ fontSize: 15, color: C.fg3, marginTop: 4 }}>Gestão do seu negócio</Text>
         </View>
 

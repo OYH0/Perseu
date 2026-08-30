@@ -94,7 +94,7 @@ export function Login() {
           </div>
           <div>
             <div style={{ fontSize: 16, fontWeight: 600 }}>Companhia</div>
-            <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>Grupo Camerino — CRM</div>
+            <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>Perseu — CRM</div>
           </div>
         </div>
 

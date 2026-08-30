@@ -114,7 +114,7 @@ Pronto! Redesenhei toda a interface do CRM em **dark warm professional**:
 - 🎨 **Direção visual única**: paleta dark warm (oklch com matiz quente, cor de destaque laranja churrasco), tipografia Geist Sans + Geist Mono para números técnicos, densidade compacta tipo Stripe.
 - 📐 **Sistema de design coeso**: Cards, KPIs, Badges, Buttons, Tabs, Inputs, Toggles, Avatars, Progress bars — todos unificados.
 - 🧭 **Sidebar denso e funcional** com grupos colapsáveis, contadores, badges de status e search ⌘K.
-- 📊 **20+ telas redesenhadas e navegáveis**: Dashboard, Painel Master, Câmaras (Fria/Refrigerada/Seco/Bebidas/Descartáveis), Análise ABC com Pareto, Pedidos, Despesas, Receitas, Relatórios, dashboards por empresa (Companhia/Camerino/Johnny), Clientes, Fornecedores, RH, Alertas, Configurações.
+- 📊 **20+ telas redesenhadas e navegáveis**: Dashboard, Painel Master, Câmaras (Fria/Refrigerada/Seco/Bebidas/Descartáveis), Análise ABC com Pareto, Pedidos, Despesas, Receitas, Relatórios, dashboards por empresa (Companhia/Aurora Norte/Johnny), Clientes, Fornecedores, RH, Alertas, Configurações.
 - 📈 **Gráficos custom em SVG**: donut, barras, área, Pareto, sparklines — todos no dark theme.
 - 🎛️ **Tweaks panel**: troque cor de destaque (laranja/vermelho/âmbar/verde), densidade, sidebar recolhida, família tipográfica.
 

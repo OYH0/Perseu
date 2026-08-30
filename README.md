@@ -32,7 +32,7 @@ cd apps/api
 npm run db:seed
 ```
 
-Cria **3 empresas (Cia. do Churrasco / Camerino / Johnny Rockets)**, ~30 itens de estoque, 6 pedidos, 9 receitas, 10 despesas (incluindo atrasadas), 6 funcionários. Útil para ver o sistema com volume realista. **Login:** `lucas@grupocamerino.com.br` / `Churrasco@2026`.
+Cria **3 empresas (Aurora Centro / Aurora Norte / Aurora Litoral)**, ~30 itens de estoque, 6 pedidos, 9 receitas, 10 despesas (incluindo atrasadas), 6 funcionários. Útil para ver o sistema com volume realista. **Login:** `master@grupoaurora.test` / `Perseu@2026`.
 
 > Esses dados são reais no banco (linhas em `Receita`, `Despesa`, etc) — você pode editá-los/excluí-los normalmente pela UI.
 

@@ -96,7 +96,7 @@ const ScreenDespesas = () => {
                 <td style={tdStyle}><span className="mono">{d.date}</span></td>
                 <td style={tdStyle}><span style={{ fontWeight: 500 }}>{d.desc}</span></td>
                 <td style={tdStyle}>
-                  <Badge tone={d.empresa.includes('Cariri') ? 'accent' : d.empresa.includes('Fortaleza') ? 'info' : d.empresa.includes('Camerino') ? 'success' : 'violet'} dot>
+                  <Badge tone={d.empresa.includes('Cariri') ? 'accent' : d.empresa.includes('Fortaleza') ? 'info' : d.empresa.includes('Aurora Norte') ? 'success' : 'violet'} dot>
                     {d.empresa}
                   </Badge>
                 </td>
@@ -192,7 +192,7 @@ const ScreenReceitas = () => {
               <tr key={i} style={{ borderBottom: i < DATA.receitas.length - 1 ? '1px solid var(--bd-1)' : 'none' }}>
                 <td style={tdStyle}><span className="mono">{r.date}</span></td>
                 <td style={tdStyle}>
-                  <Badge tone={r.empresa.includes('Cariri') ? 'accent' : r.empresa.includes('Fortaleza') ? 'info' : r.empresa.includes('Camerino') ? 'success' : 'violet'} dot>
+                  <Badge tone={r.empresa.includes('Cariri') ? 'accent' : r.empresa.includes('Fortaleza') ? 'info' : r.empresa.includes('Aurora Norte') ? 'success' : 'violet'} dot>
                     {r.empresa}
                   </Badge>
                 </td>
@@ -526,11 +526,11 @@ const ScreenCompanhia = () => (
     allUnits={['Cariri', 'Fortaleza']}
   />
 );
-const ScreenCamerino = () => (
-  <ScreenEmpresa key="Camerino" name="Camerino" primaryColor="var(--info)" />
+const ScreenAuroraNorte = () => (
+  <ScreenEmpresa key="Aurora Norte" name="Aurora Norte" primaryColor="var(--info)" />
 );
 const ScreenJohnny = () => (
   <ScreenEmpresa key="Johnny" name="Johnny Rockets" primaryColor="var(--violet)" />
 );
 
-Object.assign(window, { ScreenDespesas, ScreenReceitas, ScreenRelatorios, ScreenCompanhia, ScreenCamerino, ScreenJohnny, ThreeLineChart });
+Object.assign(window, { ScreenDespesas, ScreenReceitas, ScreenRelatorios, ScreenCompanhia, ScreenAuroraNorte, ScreenJohnny, ThreeLineChart });

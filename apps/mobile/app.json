@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Camerino",
-    "slug": "camerino-mobile",
-    "scheme": "camerino",
+    "name": "Perseu",
+    "slug": "perseu-mobile",
+    "scheme": "perseu",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -10,10 +10,10 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.camerino.mobile"
+      "bundleIdentifier": "com.perseu.mobile"
     },
     "android": {
-      "package": "com.camerino.mobile",
+      "package": "com.perseu.mobile",
       "adaptiveIcon": {
         "backgroundColor": "#0A0A0F",
         "foregroundImage": "./assets/android-icon-foreground.png",

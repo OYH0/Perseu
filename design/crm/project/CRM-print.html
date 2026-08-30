@@ -184,7 +184,7 @@ const PRINT_SCREENS = [
   { id: 'receitas', label: 'Receitas', Comp: ScreenReceitas, group: 'FINANCEIRO' },
   { id: 'relatorios', label: 'Relatórios', Comp: ScreenRelatorios, group: 'FINANCEIRO' },
   { id: 'companhia', label: 'Cia. Churrasco', Comp: ScreenCompanhia, group: 'FINANCEIRO' },
-  { id: 'camerino', label: 'Camerino', Comp: ScreenCamerino, group: 'FINANCEIRO' },
+  { id: 'aurora-norte', label: 'Aurora Norte', Comp: ScreenAuroraNorte, group: 'FINANCEIRO' },
   { id: 'johnny', label: 'Johnny Rockets', Comp: ScreenJohnny, group: 'FINANCEIRO' },
   { id: 'inventory', label: 'Inventário', Comp: ScreenInventory, group: 'ESTOQUE' },
   { id: 'camara-fria', label: 'Câmara Fria', Comp: ScreenCamaraFria, group: 'ESTOQUE' },
@@ -255,7 +255,7 @@ const PrintCover = () => (
       <Icons.flame size={42} strokeWidth={2.2} />
     </div>
     <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.15em', marginBottom: 14 }}>
-      Grupo Camerino
+      Grupo Aurora
     </div>
     <h1 style={{
       margin: 0, fontSize: 64, fontWeight: 700, letterSpacing: '-0.03em',
@@ -294,7 +294,7 @@ const PrintApp = () => {
             <div style={{ padding: 18 }}>
               <Comp />
             </div>
-            <span className="print-page__brand">CRM Companhia do Churrasco · Grupo Camerino</span>
+            <span className="print-page__brand">CRM Companhia do Churrasco · Grupo Aurora</span>
             <span className="print-page__num">{String(idx + 2).padStart(2, '0')} / {PRINT_SCREENS.length + 1}</span>
           </div>
         );

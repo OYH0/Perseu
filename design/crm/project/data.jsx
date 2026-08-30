@@ -3,14 +3,14 @@
 const DATA = {
   brand: {
     name: 'CRM Companhia',
-    subtitle: 'Grupo Camerino',
+    subtitle: 'Grupo Aurora',
   },
   user: {
-    name: 'Lucas Camerino',
-    email: 'lucas@grupocamerino.com.br',
+    name: 'Marina Alves',
+    email: 'master@grupoaurora.test',
     role: 'master',
   },
-  empresas: ['Camerino', 'Johnny Rockets', 'Companhia do Churrasco', 'Implementação'],
+  empresas: ['Aurora Norte', 'Johnny Rockets', 'Companhia do Churrasco', 'Implementação'],
   unidades: ['Juazeiro do Norte', 'Fortaleza'],
   modulos: ['Financeiro', 'Estoque', 'Clientes', 'Fornecedores', 'RH'],
 
@@ -18,10 +18,10 @@ const DATA = {
     { name: 'Silvanira de Sousa Jovita', email: 'silvia.dptopessoal@gmail.com', empresas: 'Todos', unidades: 'Todos', modulos: 'Todos', role: 'admin', active: true },
     { name: 'Felipe Alves', email: 'ciadochurrasco.contato@gmail.com', empresas: 'Todos', unidades: 'Todos', modulos: 'Todos', role: 'manager', active: true },
     { name: 'Raphael Sarmento', email: 'raphaelasarmento@gmail.com', empresas: 'Cia. Churrasco', unidades: 'Fortaleza', modulos: '4 mods', role: 'manager', active: true },
-    { name: 'Yarla Souza', email: 'yarla98@icloud.com', empresas: 'Camerino', unidades: 'Juazeiro', modulos: '3 mods', role: 'staff', active: true },
+    { name: 'Yarla Souza', email: 'yarla98@icloud.com', empresas: 'Aurora Norte', unidades: 'Juazeiro', modulos: '3 mods', role: 'staff', active: true },
     { name: 'Thainá Correia Prado', email: 'thainacorreiaa@gmail.com', empresas: 'Johnny Rockets', unidades: 'Juazeiro', modulos: '2 mods', role: 'staff', active: true },
-    { name: 'Lucas Camerino', email: 'oyh013@gmail.com', empresas: 'Todos', unidades: 'Todos', modulos: 'Todos', role: 'master', active: true },
-    { name: 'Ana Camerino', email: 'anacamerino@hotmail.com', empresas: 'Todos', unidades: 'Todos', modulos: 'Todos', role: 'admin', active: true },
+    { name: 'Marina Alves', email: 'oyh013@gmail.com', empresas: 'Todos', unidades: 'Todos', modulos: 'Todos', role: 'master', active: true },
+    { name: 'Ana Ribeiro', email: 'anaaurora-norte@hotmail.com', empresas: 'Todos', unidades: 'Todos', modulos: 'Todos', role: 'admin', active: true },
     { name: 'Ribamar Pinheiro', email: 'ribapis830@endelite.com', empresas: 'Implementação', unidades: 'Todos', modulos: '5 mods', role: 'staff', active: false },
   ],
 
@@ -75,7 +75,7 @@ const DATA = {
   pedidos: [
     { num: 'ORD-202510-00001', tipo: 'Compra', parte: 'DSA - Distribuidora', data: '05/10/2025', status: 'cancelado', pag: 'naopago', total: 1499.7 },
     { num: 'ORD-202510-00002', tipo: 'Compra', parte: 'Frigorífico Bom Boi', data: '06/10/2025', status: 'aprovado', pag: 'pago', total: 8240.0 },
-    { num: 'ORD-202510-00003', tipo: 'Venda', parte: 'Camerino - Juazeiro', data: '07/10/2025', status: 'entregue', pag: 'pago', total: 3120.5 },
+    { num: 'ORD-202510-00003', tipo: 'Venda', parte: 'Aurora Norte - Juazeiro', data: '07/10/2025', status: 'entregue', pag: 'pago', total: 3120.5 },
     { num: 'ORD-202510-00004', tipo: 'Compra', parte: 'Eco Bebidas Ltda', data: '08/10/2025', status: 'processando', pag: 'pago', total: 2150.0 },
     { num: 'ORD-202510-00005', tipo: 'Transferência', parte: 'Cia. Churrasco - Fortaleza', data: '09/10/2025', status: 'enviado', pag: 'naoaplica', total: 0 },
     { num: 'ORD-202510-00006', tipo: 'Compra', parte: 'Le Creuset', data: '02/02/2026', status: 'pendente', pag: 'naopago', total: 4951.17 },
@@ -87,21 +87,21 @@ const DATA = {
     { date: '10/05/2026', empresa: 'Cia. Churrasco Cariri', cat: 'Vendas Diárias', valor: 17053.45 },
     { date: '09/05/2026', empresa: 'Johnny Rockets', cat: 'Vendas Diárias', valor: 9182.10 },
     { date: '09/05/2026', empresa: 'Cia. Churrasco Fortaleza', cat: 'Vendas Diárias', valor: 14821.55 },
-    { date: '08/05/2026', empresa: 'Camerino', cat: 'Vendas Diárias', valor: 5402.00 },
+    { date: '08/05/2026', empresa: 'Aurora Norte', cat: 'Vendas Diárias', valor: 5402.00 },
     { date: '08/05/2026', empresa: 'Cia. Churrasco Cariri', cat: 'Vendas Diárias', valor: 8932.45 },
     { date: '07/05/2026', empresa: 'Cia. Churrasco Fortaleza', cat: 'Vendas Diárias', valor: 12108.20 },
   ],
 
   despesas: [
     { date: '01/02/2026', desc: 'LE CREUSET', empresa: 'Cia. Churrasco Fortaleza', cat: 'Variáveis', valor: 4951.17, status: 'atrasado', nf: '61976928' },
-    { date: '20/02/2026', desc: 'BRISA', empresa: 'Camerino', cat: 'Fixas', valor: 102.03, status: 'atrasado' },
-    { date: '25/02/2026', desc: 'UNIMED', empresa: 'Camerino', cat: 'Fixas', valor: 2314.51, status: 'atrasado' },
+    { date: '20/02/2026', desc: 'BRISA', empresa: 'Aurora Norte', cat: 'Fixas', valor: 102.03, status: 'atrasado' },
+    { date: '25/02/2026', desc: 'UNIMED', empresa: 'Aurora Norte', cat: 'Fixas', valor: 2314.51, status: 'atrasado' },
     { date: '13/04/2026', desc: 'IMPOSTO FISCAL COMFRIO', empresa: 'Johnny', cat: 'Variáveis', valor: 2926.44, status: 'atrasado', nf: '61976928' },
     { date: '01/05/2026', desc: 'ENERGIA ENEL', empresa: 'Cia. Churrasco Fortaleza', cat: 'Fixas', valor: 18420.30, status: 'pago' },
     { date: '03/05/2026', desc: 'ÁGUA CAGECE', empresa: 'Cia. Churrasco Cariri', cat: 'Fixas', valor: 2104.55, status: 'pago' },
-    { date: '05/05/2026', desc: 'FOLHA DE PAGAMENTO', empresa: 'Camerino', cat: 'Fixas', valor: 84210.00, status: 'pago' },
+    { date: '05/05/2026', desc: 'FOLHA DE PAGAMENTO', empresa: 'Aurora Norte', cat: 'Fixas', valor: 84210.00, status: 'pago' },
     { date: '07/05/2026', desc: 'INSUMOS - CARNES', empresa: 'Cia. Churrasco Fortaleza', cat: 'Insumos', valor: 42105.80, status: 'pago' },
-    { date: '10/05/2026', desc: 'TELEFONIA VIVO', empresa: 'Camerino', cat: 'Fixas', valor: 845.20, status: 'pendente' },
+    { date: '10/05/2026', desc: 'TELEFONIA VIVO', empresa: 'Aurora Norte', cat: 'Fixas', valor: 845.20, status: 'pendente' },
     { date: '12/05/2026', desc: 'COMBUSTÍVEL', empresa: 'Johnny', cat: 'Variáveis', valor: 1240.00, status: 'pendente' },
   ],
 
@@ -130,7 +130,7 @@ const DATA = {
   ],
 
   empresasFin: {
-    'Camerino': { receita: 542890, despesa: 412300, lucro: 130590, margem: 24.1, cor: 'var(--info)' },
+    'Aurora Norte': { receita: 542890, despesa: 412300, lucro: 130590, margem: 24.1, cor: 'var(--info)' },
     'Johnny': { receita: 0, despesa: 16894.32, lucro: -16894.32, margem: 0, cor: 'var(--violet)' },
     'CiaChurrasco': { receita: 240777.72, despesa: 115248.99, lucro: 125528.73, margem: 52.1, cor: 'var(--accent)' },
   },

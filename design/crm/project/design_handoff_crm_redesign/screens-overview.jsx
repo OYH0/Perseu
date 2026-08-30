@@ -294,7 +294,7 @@ const ScreenMaster = () => {
       <PageHeader
         icon={<Icons.shield size={19} />}
         title="Painel Master"
-        subtitle="Grupo Camerino — administração global do CRM"
+        subtitle="Grupo Aurora — administração global do CRM"
         actions={
           <>
             <Button variant="default" icon={<Icons.download size={13} />}>Exportar</Button>
@@ -502,10 +502,10 @@ const ScreenSettings = () => {
             </div>
             <div style={{ padding: 18, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
               <Field label="Email">
-                <Input value="lucas@grupocamerino.com.br" readOnly />
+                <Input value="master@grupoaurora.test" readOnly />
               </Field>
               <Field label="Nome completo">
-                <Input defaultValue="Lucas Camerino" />
+                <Input defaultValue="Marina Alves" />
               </Field>
               <Field label="Empresa principal">
                 <Select value="Cia. Churrasco" options={DATA.empresas} onChange={() => {}} icon={<Icons.building size={13} />} />

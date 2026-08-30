@@ -437,7 +437,7 @@ O princípio permanece: **no celular, o que é reversível; na web, o que não �
 NEGÓCIO (gerencia seu grupo: empresas, usuários, operadores, relatórios) e dono da
 PLATAFORMA (cria/exclui grupos, vê métricas globais). Pior: `escopoEmpresa` retornava
 `undefined` (sem filtro) para QUALQUER master — ou seja, o master da PPCELL enxergava
-dados do Grupo Camerino e vice-versa (**vazamento cross-tenant**), latente porque o
+dados de outro grupo e vice-versa (**vazamento cross-tenant**), latente porque o
 master vinha sendo tratado como "um só".
 
 **Decisão.** Camada acima do master:

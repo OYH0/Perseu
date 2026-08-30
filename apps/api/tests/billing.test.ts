@@ -96,7 +96,7 @@ describe('#66 Billing / Assinaturas', () => {
 
   it('DEV coloca grupo em cortesia via PUT (com observações) e o histórico registra', async () => {
     const dev = await seedDev();
-    const grupoId = await grupoComEmpresa('Camerino');
+    const grupoId = await grupoComEmpresa('Aurora');
     const app = await getApp();
     const tDev = await login(dev.email, dev.senha);
     const r = await app.inject({

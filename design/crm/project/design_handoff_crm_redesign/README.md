@@ -1,7 +1,7 @@
-# Handoff: Redesign do CRM — Companhia do Churrasco / Grupo Camerino
+# Handoff: Redesign do CRM — Companhia do Churrasco / Grupo Aurora
 
 ## Overview
-Redesign completo de um sistema CRM/ERP interno do Grupo Camerino (Companhia do Churrasco, Johnny Rockets, Camerino). O sistema gerencia estoque (câmaras frias, refrigerada, seco, bebidas), pedidos de compra/venda/transferência, finanças (despesas, receitas, relatórios por empresa), análise ABC de inventário, clientes, fornecedores, RH e administração master multi-tenant.
+Redesign completo de um sistema CRM/ERP interno do Grupo Aurora (Companhia do Churrasco, Johnny Rockets, Aurora Norte). O sistema gerencia estoque (câmaras frias, refrigerada, seco, bebidas), pedidos de compra/venda/transferência, finanças (despesas, receitas, relatórios por empresa), análise ABC de inventário, clientes, fornecedores, RH e administração master multi-tenant.
 
 O redesign aplica um sistema visual dark warm professional unificado, substituindo a interface light atual por uma identidade premium estilo Linear/Stripe Dashboard, com densidade compacta, tipografia técnica e cor de destaque laranja que remete ao tema "churrasco".
 
@@ -157,7 +157,7 @@ Transições padrão: `all 0.12s ease` em botões, `border-color 0.12s, backgrou
 ┌─────────────────────────────────────────────────────────────┐
 │ Sidebar (224px expanded / 56px collapsed)  │ Main           │
 │ ┌──────────────────────────────┐           │                │
-│ │ Brand (Companhia + Camerino) │           │ ┌────────────┐ │
+│ │ Brand (Companhia + Aurora Norte) │           │ ┌────────────┐ │
 │ │ ──── height: 56px ────       │           │ │ Topbar 48px│ │
 │ ├──────────────────────────────┤           │ ├────────────┤ │
 │ │ Search ⌘K (28px input)       │           │ │            │ │
@@ -179,7 +179,7 @@ Esquerda: breadcrumb (`grupo / tela atual`)
 Direita: search ⌘K (220px), bell com dot vermelho, plano badge (Enterprise), avatar+nome+chevDown
 
 ### Sidebar
-- Brand: ícone flame em gradient (orange) 28x28 + nome "Companhia" + "Grupo Camerino" (muted)
+- Brand: ícone flame em gradient (orange) 28x28 + nome "Companhia" + "Grupo Aurora" (muted)
 - Botão sidebar toggle ao lado da brand
 - Search bar (vai abrir command palette ⌘K)
 - Grupos colapsáveis: HOME, FINANCEIRO, ESTOQUE, CRM, SISTEMA
@@ -206,7 +206,7 @@ Direita: search ⌘K (220px), bell com dot vermelho, plano badge (Enterprise), a
 **Propósito**: admin global multi-tenant, gestão de usuários e estrutura.
 
 **Layout**:
-- Header com ícone shield (accent), "Painel Master", subtitle "Grupo Camerino — administração global do CRM"
+- Header com ícone shield (accent), "Painel Master", subtitle "Grupo Aurora — administração global do CRM"
 - Actions: Exportar + Convidar usuário (primary)
 - 4 KPIs: Total Usuários, Master, Aguardando, Ativos 30d
 - Grid 1fr/280px:
@@ -306,7 +306,7 @@ Direita: search ⌘K (220px), bell com dot vermelho, plano badge (Enterprise), a
 - Grid 2/1: Card "Evolução Mensal" com gráfico de 3 linhas (receitas success / despesas danger / lucro accent dashed) + Card "Distribuição de Despesas" Donut por categoria com legenda %
 - Grid 1/1: "Receitas por empresa" (linhas com dot color + nome + valor + progress + %) + "Indicadores do período" (lista key-value: Saldo, Total recebido, Total pago, A receber, A pagar, ROI estimado)
 
-### 13. Empresas (Companhia/Camerino/Johnny) — `/financial/[empresa]`
+### 13. Empresas (Companhia/Aurora Norte/Johnny) — `/financial/[empresa]`
 **Layout**:
 - Header ícone building (cor primary da empresa), subtitle "Análise financeira detalhada"
 - Action: pills de unidades (apenas Companhia: Cariri / Fortaleza)
@@ -540,7 +540,7 @@ Navegue clicando na sidebar para ver todas as 17+ telas. Abra o painel "Tweaks" 
 
 5. **Dark-only por agora.** Mas deixar tokens em CSS vars facilita um light mode futuro — só inverter os tokens `--bg-*` e `--fg-*`.
 
-6. **Multi-tenant**: o sistema é multi-empresa (Camerino, Johnny, Cia Churrasco) com unidades (Fortaleza, Juazeiro). O painel Master controla esses escopos via Supabase RLS provavelmente. Manter coluna `empresa_id` em quase todas as tabelas e filtrar por contexto.
+6. **Multi-tenant**: o sistema é multi-empresa (Aurora Norte, Johnny, Cia Churrasco) com unidades (Fortaleza, Juazeiro). O painel Master controla esses escopos via Supabase RLS provavelmente. Manter coluna `empresa_id` em quase todas as tabelas e filtrar por contexto.
 
 7. **Sidebar collapsed state** deve persistir em localStorage (`'sidebar-collapsed': boolean`).
 

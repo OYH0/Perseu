@@ -32,7 +32,7 @@ describe('calcularROI — spec 6.4', () => {
 });
 
 describe('calcularPercentuaisEmpresa — spec 6.2', () => {
-  it('Camerino 542.890 + Cia 240.777 → 69.3% e 30.7%', () => {
+  it('Aurora Norte 542.890 + Aurora Centro 240.777 → 69.3% e 30.7%', () => {
     const pcts = calcularPercentuaisEmpresa([542_890, 240_777]);
     expect(pcts).toEqual([69.3, 30.7]);
   });

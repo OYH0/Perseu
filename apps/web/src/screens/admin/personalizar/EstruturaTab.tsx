@@ -367,7 +367,7 @@ function GrupoHeader({ grupo, loading }: { grupo: Grupo | null; loading: boolean
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: 15, fontWeight: 600 }}>Nenhum grupo configurado</div>
             <div style={{ fontSize: 14, color: 'var(--fg-3)' }}>
-              Crie o grupo que reúne suas empresas (ex.: Grupo Camerino)
+              Crie o grupo que reúne suas empresas (ex.: Grupo Aurora)
             </div>
           </div>
           <Button variant="primary" icon={<Icons.plus size={13} />} onClick={() => setCriando(true)}>
@@ -377,7 +377,7 @@ function GrupoHeader({ grupo, loading }: { grupo: Grupo | null; loading: boolean
         <Modal open={criando} onClose={() => setCriando(false)} title="Criar grupo">
           <SimpleNomeForm
             label="Nome do grupo"
-            placeholder="Grupo Camerino"
+            placeholder="Nome do seu grupo"
             submitting={criarGrupo.isPending}
             onCancel={() => setCriando(false)}
             onSubmit={(n) => criarGrupo.mutate(n)}

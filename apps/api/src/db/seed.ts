@@ -16,7 +16,7 @@ import { gerarNumeroPedido } from '@churrascaria/shared';
 const prisma = new PrismaClient();
 
 const BCRYPT_ROUNDS = 12;
-const SENHA_PADRAO = 'Churrasco@2026';
+const SENHA_PADRAO = 'Perseu@2026';
 
 // Fix a "hoje" determinístico para o seed coerente com a spec (14/05 → 25/05/2026)
 const HOJE = new Date('2026-05-25T12:00:00Z');
@@ -61,19 +61,19 @@ async function main() {
   await clear();
 
   console.log('🏢 Grupo, empresas e unidades...');
-  // Grupo Camerino — vincula todas as empresas (necessário p/ painel master,
+  // Grupo de demonstração — vincula todas as empresas (necessário p/ painel master,
   // auditoria, branding e qualquer feature com escopo de grupo).
   const grupo = await prisma.grupo.create({
-    data: { nome: 'Grupo Camerino' },
+    data: { nome: 'Grupo Aurora' },
   });
   const cia = await prisma.empresa.create({
-    data: { nome: 'Cia. do Churrasco', cnpj: '12.345.678/0001-90', grupoId: grupo.id },
+    data: { nome: 'Aurora Centro', cnpj: '12.345.678/0001-90', grupoId: grupo.id },
   });
-  const camerino = await prisma.empresa.create({
-    data: { nome: 'Camerino', cnpj: '23.456.789/0001-01', grupoId: grupo.id },
+  const aurora = await prisma.empresa.create({
+    data: { nome: 'Aurora Norte', cnpj: '23.456.789/0001-01', grupoId: grupo.id },
   });
-  const johnny = await prisma.empresa.create({
-    data: { nome: 'Johnny Rockets', cnpj: '34.567.890/0001-12', grupoId: grupo.id },
+  const litoral = await prisma.empresa.create({
+    data: { nome: 'Aurora Litoral', cnpj: '34.567.890/0001-12', grupoId: grupo.id },
   });
 
   const ciaFor = await prisma.unidade.create({
@@ -82,11 +82,11 @@ async function main() {
   const ciaJn = await prisma.unidade.create({
     data: { empresaId: cia.id, nome: 'Juazeiro do Norte', codigo: 'JN', cidade: 'Juazeiro do Norte' },
   });
-  const camerinoJn = await prisma.unidade.create({
-    data: { empresaId: camerino.id, nome: 'Juazeiro do Norte', codigo: 'JN', cidade: 'Juazeiro do Norte' },
+  const auroraJn = await prisma.unidade.create({
+    data: { empresaId: aurora.id, nome: 'Juazeiro do Norte', codigo: 'JN', cidade: 'Juazeiro do Norte' },
   });
-  const johnnyJn = await prisma.unidade.create({
-    data: { empresaId: johnny.id, nome: 'Juazeiro do Norte', codigo: 'JN', cidade: 'Juazeiro do Norte' },
+  const litoralJn = await prisma.unidade.create({
+    data: { empresaId: litoral.id, nome: 'Juazeiro do Norte', codigo: 'JN', cidade: 'Juazeiro do Norte' },
   });
 
   console.log('👤 Usuários e permissões...');
@@ -103,14 +103,14 @@ async function main() {
 
   const lucas = await prisma.usuario.create({
     data: {
-      nome: 'Lucas Camerino',
-      email: 'lucas@grupocamerino.com.br',
+      nome: 'Marina Alves',
+      email: 'master@grupoaurora.test',
       senhaHash,
       empresas: {
         create: [
           { empresaId: cia.id, papel: 'master', permissoes: permissoesMaster },
-          { empresaId: camerino.id, papel: 'master', permissoes: permissoesMaster },
-          { empresaId: johnny.id, papel: 'master', permissoes: permissoesMaster },
+          { empresaId: aurora.id, papel: 'master', permissoes: permissoesMaster },
+          { empresaId: litoral.id, papel: 'master', permissoes: permissoesMaster },
         ],
       },
     },
@@ -118,14 +118,14 @@ async function main() {
 
   const ana = await prisma.usuario.create({
     data: {
-      nome: 'Ana Camerino',
-      email: 'ana@grupocamerino.com.br',
+      nome: 'Ana Ribeiro',
+      email: 'admin@grupoaurora.test',
       senhaHash,
       empresas: {
         create: [
           { empresaId: cia.id, papel: 'admin', permissoes: permissoesAdmin },
-          { empresaId: camerino.id, papel: 'admin', permissoes: permissoesAdmin },
-          { empresaId: johnny.id, papel: 'admin', permissoes: permissoesAdmin },
+          { empresaId: aurora.id, papel: 'admin', permissoes: permissoesAdmin },
+          { empresaId: litoral.id, papel: 'admin', permissoes: permissoesAdmin },
         ],
       },
     },
@@ -134,7 +134,7 @@ async function main() {
   const raphael = await prisma.usuario.create({
     data: {
       nome: 'Raphael Sarmento',
-      email: 'raphael@ciadochurrasco.com.br',
+      email: 'gerente@grupoaurora.test',
       senhaHash,
       empresas: {
         create: [{ empresaId: cia.id, papel: 'admin', permissoes: permissoesAdmin }],
@@ -142,13 +142,13 @@ async function main() {
     },
   });
 
-  const yarla = await prisma.usuario.create({
+  const yara = await prisma.usuario.create({
     data: {
-      nome: 'Yarla Souza',
-      email: 'yarla@camerino.com.br',
+      nome: 'Yara Souza',
+      email: 'staff@grupoaurora.test',
       senhaHash,
       empresas: {
-        create: [{ empresaId: camerino.id, papel: 'staff', permissoes: permissoesStaff }],
+        create: [{ empresaId: aurora.id, papel: 'staff', permissoes: permissoesStaff }],
       },
     },
   });
@@ -158,7 +158,7 @@ async function main() {
       { usuarioId: lucas.id, empresaPadraoId: cia.id, unidadePadraoId: ciaFor.id },
       { usuarioId: ana.id, empresaPadraoId: cia.id, unidadePadraoId: ciaFor.id },
       { usuarioId: raphael.id, empresaPadraoId: cia.id, unidadePadraoId: ciaFor.id },
-      { usuarioId: yarla.id, empresaPadraoId: camerino.id, unidadePadraoId: camerinoJn.id },
+      { usuarioId: yara.id, empresaPadraoId: aurora.id, unidadePadraoId: auroraJn.id },
     ],
   });
 
@@ -169,9 +169,9 @@ async function main() {
     { empresaId: cia.id, nome: 'Eco Bebidas Ltda', categoria: 'Bebidas', cidade: 'Fortaleza', cnpj: '67.890.123/0001-45' },
     { empresaId: cia.id, nome: 'Le Creuset', categoria: 'Insumos', cidade: 'São Paulo', cnpj: '78.901.234/0001-56' },
     { empresaId: cia.id, nome: 'Padaria Norte', categoria: 'Padaria', cidade: 'Fortaleza', cnpj: '89.012.345/0001-67' },
-    { empresaId: camerino.id, nome: 'Brisa Telecom', categoria: 'Serviços', cidade: 'Fortaleza', cnpj: '90.123.456/0001-78' },
-    { empresaId: camerino.id, nome: 'Unimed Cariri', categoria: 'Serviços', cidade: 'Juazeiro do Norte', cnpj: '01.234.567/0001-89' },
-    { empresaId: johnny.id, nome: 'Embalagens Norte', categoria: 'Embalagens', cidade: 'Fortaleza', cnpj: '12.345.678/0001-91' },
+    { empresaId: aurora.id, nome: 'Brisa Telecom', categoria: 'Serviços', cidade: 'Fortaleza', cnpj: '90.123.456/0001-78' },
+    { empresaId: aurora.id, nome: 'Unimed Cariri', categoria: 'Serviços', cidade: 'Juazeiro do Norte', cnpj: '01.234.567/0001-89' },
+    { empresaId: litoral.id, nome: 'Embalagens Norte', categoria: 'Embalagens', cidade: 'Fortaleza', cnpj: '12.345.678/0001-91' },
   ];
   const fornecedores = await Promise.all(
     fornecedoresData.map((d) => prisma.fornecedor.create({ data: { ...d, createdById: lucas.id } })),
@@ -184,9 +184,9 @@ async function main() {
     { empresaId: cia.id, nome: 'Hotel Costa Atlântica', email: 'eventos@costaatlantica.com', telefone: '(85) 3231-2222', segmento: 'PJ', cpfCnpj: '22.222.222/0001-22' },
     { empresaId: cia.id, nome: 'Maria Oliveira', email: 'maria.oliveira@gmail.com', telefone: '(85) 98888-1111', segmento: 'PF', cpfCnpj: '111.222.333-44' },
     { empresaId: cia.id, nome: 'João Silva', email: 'joao.silva@hotmail.com', telefone: '(85) 98888-2222', segmento: 'PF', cpfCnpj: '222.333.444-55' },
-    { empresaId: camerino.id, nome: 'Buffet Sabor & Arte', email: 'reservas@saborarte.com.br', telefone: '(88) 3511-3333', segmento: 'PJ', cpfCnpj: '33.333.333/0001-33' },
-    { empresaId: camerino.id, nome: 'Carlos Mendes', email: 'carlos.m@yahoo.com', telefone: '(88) 99999-3333', segmento: 'PF', cpfCnpj: '333.444.555-66' },
-    { empresaId: johnny.id, nome: 'Shopping Cariri', email: 'eventos@shoppingcariri.com.br', telefone: '(88) 3535-4444', segmento: 'PJ', cpfCnpj: '44.444.444/0001-44' },
+    { empresaId: aurora.id, nome: 'Buffet Sabor & Arte', email: 'reservas@saborarte.com.br', telefone: '(88) 3511-3333', segmento: 'PJ', cpfCnpj: '33.333.333/0001-33' },
+    { empresaId: aurora.id, nome: 'Carlos Mendes', email: 'carlos.m@yahoo.com', telefone: '(88) 99999-3333', segmento: 'PF', cpfCnpj: '333.444.555-66' },
+    { empresaId: litoral.id, nome: 'Shopping Cariri', email: 'eventos@shoppingcariri.com.br', telefone: '(88) 3535-4444', segmento: 'PJ', cpfCnpj: '44.444.444/0001-44' },
   ];
   const clientes = await Promise.all(
     clientesData.map((d) => prisma.cliente.create({ data: { ...d, createdById: lucas.id } })),
@@ -440,8 +440,8 @@ async function main() {
     { empresaId: cia.id, data: diasAtras(10), descricao: 'Evento Hotel Costa Atlântica', categoria: 'Serviços', valor: 8_200, status: 'Recebida', clienteId: clientes[1]!.id },
     { empresaId: cia.id, data: diasAtras(15), descricao: 'Buffet corporativo', categoria: 'Serviços', valor: 6_500, status: 'Pendente', clienteId: clientes[2]!.id },
     { empresaId: cia.id, data: diasAtras(45), descricao: 'Evento atrasado pagamento', categoria: 'Serviços', valor: 4_200, status: 'Inadimplente', clienteId: clientes[3]!.id },
-    { empresaId: camerino.id, data: diasAtras(0), descricao: 'Vendas Diárias Camerino', categoria: 'Vendas', valor: 18_540, status: 'Recebida' },
-    { empresaId: johnny.id, data: diasAtras(0), descricao: 'Vendas Diárias Johnny', categoria: 'Vendas', valor: 9_182, status: 'Recebida' },
+    { empresaId: aurora.id, data: diasAtras(0), descricao: 'Vendas Diárias Aurora Norte', categoria: 'Vendas', valor: 18_540, status: 'Recebida' },
+    { empresaId: litoral.id, data: diasAtras(0), descricao: 'Vendas Diárias Aurora Litoral', categoria: 'Vendas', valor: 9_182, status: 'Recebida' },
   ];
   for (const r of receitasData) {
     await prisma.receita.create({ data: { ...r, createdById: lucas.id } });
@@ -451,17 +451,17 @@ async function main() {
   const despesasData = [
     // Atrasadas — gerarão banner §4.2 e alertas críticos §14
     { empresaId: cia.id, dataVencimento: new Date('2026-02-01'), descricao: 'LE CREUSET', categoria: 'Variáveis', valor: 4_951.17, status: 'Atrasado', numeronf: '61976928', fornecedorId: leCreuset!.id },
-    { empresaId: camerino.id, dataVencimento: new Date('2026-02-20'), descricao: 'BRISA', categoria: 'Fixas', valor: 102.03, status: 'Atrasado', fornecedorId: brisa!.id },
-    { empresaId: camerino.id, dataVencimento: new Date('2026-02-25'), descricao: 'UNIMED', categoria: 'Fixas', valor: 2_314.51, status: 'Atrasado', fornecedorId: unimed!.id },
-    { empresaId: johnny.id, dataVencimento: new Date('2026-04-13'), descricao: 'IMPOSTO FISCAL COMFRIO', categoria: 'Variáveis', valor: 2_926.44, status: 'Atrasado', numeronf: '88241' },
+    { empresaId: aurora.id, dataVencimento: new Date('2026-02-20'), descricao: 'BRISA', categoria: 'Fixas', valor: 102.03, status: 'Atrasado', fornecedorId: brisa!.id },
+    { empresaId: aurora.id, dataVencimento: new Date('2026-02-25'), descricao: 'UNIMED', categoria: 'Fixas', valor: 2_314.51, status: 'Atrasado', fornecedorId: unimed!.id },
+    { empresaId: litoral.id, dataVencimento: new Date('2026-04-13'), descricao: 'IMPOSTO FISCAL COMFRIO', categoria: 'Variáveis', valor: 2_926.44, status: 'Atrasado', numeronf: '88241' },
     // Pagas
     { empresaId: cia.id, dataVencimento: new Date('2026-05-01'), descricao: 'ENERGIA ENEL', categoria: 'Fixas', valor: 18_420.30, status: 'Pago' },
     { empresaId: cia.id, dataVencimento: new Date('2026-05-10'), descricao: 'AÇOUGUE FRIGORÍFICO', categoria: 'Insumos', valor: 12_480, status: 'Pago', numeronf: '88241', fornecedorId: bomBoi!.id },
     { empresaId: cia.id, dataVencimento: new Date('2026-05-15'), descricao: 'GÁS LIQUIGÁS', categoria: 'Variáveis', valor: 2_150, status: 'Pago' },
-    { empresaId: camerino.id, dataVencimento: new Date('2026-05-08'), descricao: 'EMBALAGENS NORTE', categoria: 'Insumos', valor: 1_830.20, status: 'Pago', numeronf: '7720', fornecedorId: embalagensNorte!.id },
+    { empresaId: aurora.id, dataVencimento: new Date('2026-05-08'), descricao: 'EMBALAGENS NORTE', categoria: 'Insumos', valor: 1_830.20, status: 'Pago', numeronf: '7720', fornecedorId: embalagensNorte!.id },
     // Pendentes
-    { empresaId: camerino.id, dataVencimento: daysFromNow(3), descricao: 'INTERNET VIVO', categoria: 'Fixas', valor: 489.90, status: 'Pendente' },
-    { empresaId: johnny.id, dataVencimento: daysFromNow(7), descricao: 'RETIRADA SÓCIOS', categoria: 'Retiradas', valor: 8_000, status: 'Pendente' },
+    { empresaId: aurora.id, dataVencimento: daysFromNow(3), descricao: 'INTERNET VIVO', categoria: 'Fixas', valor: 489.90, status: 'Pendente' },
+    { empresaId: litoral.id, dataVencimento: daysFromNow(7), descricao: 'RETIRADA SÓCIOS', categoria: 'Retiradas', valor: 8_000, status: 'Pendente' },
   ];
   for (const d of despesasData) {
     await prisma.despesa.create({ data: { ...d, createdById: lucas.id } });
@@ -499,8 +499,8 @@ async function main() {
   const equipe = [
     { nome: 'Felipe Alves', cargo: 'Gerente Geral', unidadeId: ciaFor.id, empresaId: cia.id, salario: 8_500, status: 'Ativo', dataAdmissao: new Date('2022-03-15') },
     { nome: 'Raphael Sarmento', cargo: 'Chef de Cozinha', unidadeId: ciaFor.id, empresaId: cia.id, salario: 6_200, status: 'Ativo', dataAdmissao: new Date('2023-07-10') },
-    { nome: 'Yarla Souza', cargo: 'Atendente', unidadeId: camerinoJn.id, empresaId: camerino.id, salario: 2_400, status: 'Ativo', dataAdmissao: new Date('2024-01-05') },
-    { nome: 'Thainá Correia', cargo: 'Caixa', unidadeId: johnnyJn.id, empresaId: johnny.id, salario: 2_200, status: 'Ativo', dataAdmissao: new Date('2024-09-02') },
+    { nome: 'Yara Souza', cargo: 'Atendente', unidadeId: auroraJn.id, empresaId: aurora.id, salario: 2_400, status: 'Ativo', dataAdmissao: new Date('2024-01-05') },
+    { nome: 'Thainá Correia', cargo: 'Caixa', unidadeId: litoralJn.id, empresaId: litoral.id, salario: 2_200, status: 'Ativo', dataAdmissao: new Date('2024-09-02') },
     { nome: 'Silvanira Jovita', cargo: 'Auxiliar de RH', unidadeId: ciaFor.id, empresaId: cia.id, salario: 3_100, status: 'Ativo', dataAdmissao: new Date('2021-11-22') },
     { nome: 'Ribamar Pinheiro', cargo: 'Auxiliar de Cozinha', unidadeId: ciaFor.id, empresaId: cia.id, salario: 2_000, status: 'Em férias', dataAdmissao: new Date('2025-02-18') },
   ];
@@ -508,7 +508,7 @@ async function main() {
     await prisma.funcionario.create({ data: { ...f, createdById: lucas.id } });
   }
 
-  console.log('✅ Seed concluído. Login dev: lucas@grupocamerino.com.br / Churrasco@2026');
+  console.log('✅ Seed concluído. Login dev: master@grupoaurora.test / Perseu@2026');
 }
 
 main()
