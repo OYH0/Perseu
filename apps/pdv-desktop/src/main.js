@@ -21,11 +21,22 @@
  *    o carrinho muda. Sem venda aberta, fecha direto — confirmação que aparece
  *    sempre é confirmação que ninguém lê.
  *
- * A URL do servidor fica em <userData>/config.json, como no CRM.
+ * ── DOIS MODOS (ADR-020) ──
+ *
+ * `local`   — o aplicativo sobe o pdv-api e o banco SQLite na própria máquina.
+ *             Vende com a internet fora e com a rede da loja fora. É o modo que
+ *             faz deste um programa de verdade, e não um navegador disfarçado.
+ * `servidor`— casca sobre o PDV servido pela loja. Continua existindo porque um
+ *             cliente com servidor local e vários caixas quer UM banco só, não um
+ *             por máquina.
+ *
+ * A escolha e a URL ficam em <userData>/config.json.
  */
 const { app, BrowserWindow, Menu, dialog, shell, ipcMain } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+const servidorLocal = require('./servidor-local');
+const estatico = require('./estatico');
 
 // Nome explícito ANTES de qualquer getPath: empacotado, o Electron derivaria o
 // userData de "@perseu/pdv-desktop" (nome no monorepo) e a config cairia numa
@@ -47,12 +58,14 @@ function gravarConfig(cfg) {
 }
 
 let janela = null;
+/** Endereço do pdv-api local, quando em modo `local`. */
+let apiUrlLocal = null;
 /** Há itens no carrinho? Informado pelo próprio PDV (ver preload). */
 let vendaAberta = false;
 /** Evita reentrar no handler de close depois que o usuário confirmou. */
 let fechamentoConfirmado = false;
 
-function criarJanela() {
+function criarJanela(urlInicial) {
   janela = new BrowserWindow({
     width: 1366,
     height: 800,
@@ -66,6 +79,10 @@ function criarJanela() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // O front descobre a API por aqui: em modo local a porta só existe em
+      // tempo de execução (ver servidor-local.js), então não dá para fixá-la no
+      // build do pdv-web.
+      additionalArguments: apiUrlLocal ? [`--perseu-api=${apiUrlLocal}`] : [],
     },
   });
 
@@ -94,8 +111,7 @@ function criarJanela() {
     if (r === 1) { fechamentoConfirmado = true; janela.close(); }
   });
 
-  const { servidor } = lerConfig();
-  if (servidor) carregarServidor(servidor);
+  if (urlInicial) janela.loadURL(urlInicial);
   else janela.loadFile(path.join(__dirname, 'configurar.html'));
 
   janela.webContents.on('did-fail-load', (_e, code, desc, url) => {
@@ -109,10 +125,6 @@ function criarJanela() {
   janela.webContents.on('did-start-navigation', (_e, _u, _h, isMainFrame) => {
     if (isMainFrame) vendaAberta = false;
   });
-}
-
-function carregarServidor(url) {
-  janela.loadURL(String(url).replace(/\/+$/, ''));
 }
 
 function menu() {
@@ -152,19 +164,59 @@ function menu() {
 }
 
 // Ponte com a tela de configuração e com o PDV (contextIsolation ligado).
-ipcMain.handle('perseu-pdv:obter-servidor', () => lerConfig().servidor ?? '');
-ipcMain.handle('perseu-pdv:definir-servidor', (_e, url) => {
-  gravarConfig({ ...lerConfig(), servidor: url });
-  carregarServidor(url);
+ipcMain.handle('perseu-pdv:obter-config', () => {
+  const c = lerConfig();
+  return { modo: c.modo ?? 'local', servidor: c.servidor ?? '' };
+});
+
+ipcMain.handle('perseu-pdv:definir-config', async (_e, cfg) => {
+  gravarConfig({ ...lerConfig(), modo: cfg.modo, servidor: cfg.servidor || null });
+  // Trocar de modo muda o que sobe (servidor local ou não), e isso é feito no
+  // boot. Reiniciar é mais honesto que tentar remendar o processo em execução —
+  // e acontece uma vez, na configuração.
+  servidorLocal.parar(); estatico.parar();
+  app.relaunch();
+  app.exit(0);
   return true;
 });
 ipcMain.on('perseu-pdv:venda-em-andamento', (_e, aberta) => { vendaAberta = !!aberta; });
 
-app.whenReady().then(() => {
+/**
+ * Prepara o que a janela vai carregar, conforme o modo configurado.
+ *
+ * Em modo local a ordem importa: banco → API → estático → janela. Abrir a tela
+ * antes de o servidor responder daria erro de conexão na cara do operador em
+ * toda abertura, e ele não teria como saber que era só esperar.
+ */
+async function prepararDestino() {
+  const cfg = lerConfig();
+
+  if (cfg.modo !== 'local') return cfg.servidor ?? null;
+
+  const dist = path.resolve(__dirname, '../../pdv-web/dist');
+  const { url } = await servidorLocal.iniciar(path.join(app.getPath('userData'), 'dados'), cfg.servidor ?? null);
+  apiUrlLocal = url;
+  return await estatico.iniciar(dist);
+}
+
+app.whenReady().then(async () => {
   if (process.platform === 'win32') app.setAppUserModelId('com.perseu.pdv');
   Menu.setApplicationMenu(menu());
-  criarJanela();
-  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) criarJanela(); });
+
+  let destino = null;
+  try {
+    destino = await prepararDestino();
+  } catch (e) {
+    // Falha aqui é do caixa não abrir. Mostrar o motivo é melhor que uma janela
+    // em branco que ninguém sabe interpretar.
+    dialog.showErrorBox('PerseuPDV', `Não foi possível iniciar o modo local.\n\n${e.message}`);
+  }
+
+  criarJanela(destino);
+  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) criarJanela(destino); });
 });
 
+// Derruba o servidor local junto com o app: processo órfão segurando o banco
+// impediria a próxima abertura.
+app.on('before-quit', () => { servidorLocal.parar(); estatico.parar(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

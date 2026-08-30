@@ -2,9 +2,17 @@
 // contextIsolation permanece ligado: a página NÃO tem acesso a Node.
 const { contextBridge, ipcRenderer } = require('electron');
 
+// Em modo local o processo principal injeta a URL da API por argumento — a porta
+// é escolhida na hora (ver servidor-local.js), então o front não pode tê-la fixa.
+const argApi = process.argv.find((a) => a.startsWith('--perseu-api='));
+
 contextBridge.exposeInMainWorld('perseuPdv', {
-  obterServidor: () => ipcRenderer.invoke('perseu-pdv:obter-servidor'),
-  definirServidor: (url) => ipcRenderer.invoke('perseu-pdv:definir-servidor', url),
+  /** Endereço do pdv-api local; `undefined` quando o app é casca sobre a loja. */
+  apiUrl: argApi ? argApi.slice('--perseu-api='.length) : undefined,
+
+  /** Config completa (modo + servidor) — a tela de configuração precisa dos dois. */
+  obterConfig: () => ipcRenderer.invoke('perseu-pdv:obter-config'),
+  definirConfig: (cfg) => ipcRenderer.invoke('perseu-pdv:definir-config', cfg),
 
   /**
    * Informa se há venda sendo montada (carrinho com itens).

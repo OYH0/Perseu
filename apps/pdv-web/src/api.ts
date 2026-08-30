@@ -1,5 +1,22 @@
 /** Cliente do pdv-api. O PDV-web SÓ conhece o pdv-api — nunca o CRM. */
-const BASE = (import.meta.env.VITE_PDV_API_URL as string | undefined)?.replace(/\/$/, '') ?? 'http://localhost:3002';
+
+/**
+ * Onde está a API, em ordem de precedência:
+ *
+ * 1. `window.perseuPdv.apiUrl` — PerseuPDV Desktop em modo LOCAL (ADR-020). O
+ *    servidor sobe dentro do aplicativo, numa porta escolhida na hora (a fixa
+ *    poderia estar ocupada por outro programa da máquina do caixa), então o
+ *    endereço só existe em tempo de execução: não dá para fixar no build.
+ * 2. `VITE_PDV_API_URL` — build apontando para o servidor da loja.
+ * 3. localhost:3002 — desenvolvimento.
+ */
+function resolverBase(): string {
+  const local = (window as unknown as { perseuPdv?: { apiUrl?: string } }).perseuPdv?.apiUrl;
+  const bruto = local ?? (import.meta.env.VITE_PDV_API_URL as string | undefined) ?? 'http://localhost:3002';
+  return bruto.replace(/\/$/, '');
+}
+
+const BASE = resolverBase();
 
 const TOKEN_KEY = 'pdv.token';
 let token: string | null = localStorage.getItem(TOKEN_KEY);

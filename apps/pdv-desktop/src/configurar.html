@@ -25,6 +25,12 @@
            background: #22C55E; color: #fff; font-size: 13.5px; font-weight: 600; }
   button:disabled { opacity: .55; cursor: default; }
   .dica { margin-top: 14px; font-size: 11.5px; color: #70707E; line-height: 1.55; }
+  .modos { display: grid; gap: 8px; margin-top: 16px; }
+  .modo { display: flex; gap: 9px; align-items: flex-start; padding: 11px 12px; border: 1px solid #2E2E3A;
+          border-radius: 9px; cursor: pointer; font-size: 12.5px; color: #C8C8D4; margin: 0; text-transform: none; letter-spacing: 0; }
+  .modo:has(input:checked) { border-color: #22C55E; background: rgba(34,197,94,.07); }
+  .modo input { width: auto; margin-top: 2px; accent-color: #22C55E; }
+  .modo i { color: #8A8A99; font-style: normal; font-size: 11.5px; line-height: 1.5; }
   .erro { margin-top: 12px; font-size: 12px; color: #F87171; background: rgba(248,113,113,.1);
           padding: 9px 11px; border-radius: 7px; display: none; }
 </style>
@@ -36,7 +42,14 @@
       <div><h1>PerseuPDV</h1><p class="sub">Informe o endereço do servidor da loja</p></div>
     </div>
 
-    <label for="url">Endereço do servidor</label>
+    <div class="modos">
+      <label class="modo"><input type="radio" name="modo" value="local" checked />
+        <span><b>Este computador é o caixa</b><br><i>Funciona sem internet. Vendas e catálogo ficam nesta máquina e sobem sozinhos quando a rede voltar.</i></span></label>
+      <label class="modo"><input type="radio" name="modo" value="servidor" />
+        <span><b>Usar o servidor da loja</b><br><i>Vários caixas no mesmo banco. Se a rede da loja cair, este caixa para.</i></span></label>
+    </div>
+
+    <label for="url" id="rotuloUrl">Endereço do servidor da loja</label>
     <input id="url" type="url" placeholder="http://192.168.0.10:8080" autocomplete="off" spellcheck="false" />
     <div class="erro" id="erro"></div>
     <button id="ok">Conectar</button>
@@ -54,7 +67,30 @@
   const botao = document.getElementById('ok');
   const erro  = document.getElementById('erro');
 
-  window.perseuPdv.obterServidor().then((v) => { if (v) campo.value = v; campo.focus(); });
+  const rotuloUrl = document.getElementById('rotuloUrl');
+  const radios = [...document.querySelectorAll('input[name=modo]')];
+
+  window.perseuPdv.obterConfig().then((c) => {
+    if (c.servidor) campo.value = c.servidor;
+    const m = c.modo === 'servidor' ? 'servidor' : 'local';
+    radios.find((r) => r.value === m).checked = true;
+    aplicarModo();
+    campo.focus();
+  });
+
+  /**
+   * No modo local o endereço vira OPCIONAL: serve só para sincronizar com o
+   * escritório quando houver rede. Deixar o campo obrigatório aqui impediria o
+   * caixa de abrir numa loja que ainda não tem servidor — que é justamente o
+   * cenário que o modo local existe para atender.
+   */
+  function modoAtual() { return radios.find((r) => r.checked).value; }
+  function aplicarModo() {
+    const local = modoAtual() === 'local';
+    rotuloUrl.textContent = local ? 'Servidor para sincronizar (opcional)' : 'Endereço do servidor da loja';
+    botao.textContent = local ? 'Começar a usar' : 'Conectar';
+  }
+  radios.forEach((r) => r.addEventListener('change', aplicarModo));
 
   function normalizar(v) {
     let s = (v || '').trim().replace(/\/+$/, '');
@@ -64,11 +100,12 @@
   }
 
   async function conectar() {
+    const local = modoAtual() === 'local';
     const url = normalizar(campo.value);
-    if (!url) { erro.textContent = 'Endereço inválido. Exemplo: http://192.168.0.10:8080'; erro.style.display = 'block'; return; }
+    if (!local && !url) { erro.textContent = 'Endereço inválido. Exemplo: http://192.168.0.10:8080'; erro.style.display = 'block'; return; }
     erro.style.display = 'none';
-    botao.disabled = true; botao.textContent = 'Conectando…';
-    await window.perseuPdv.definirServidor(url);
+    botao.disabled = true; botao.textContent = local ? 'Preparando…' : 'Conectando…';
+    await window.perseuPdv.definirConfig({ modo: local ? 'local' : 'servidor', servidor: url });
   }
 
   botao.addEventListener('click', conectar);

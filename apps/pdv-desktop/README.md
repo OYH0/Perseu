@@ -4,6 +4,23 @@ Aplicativo de caixa para Windows e Linux. É um **shell** (Electron) sobre o PDV
 web servido pelo servidor da loja — não empacota front nem banco, então nunca
 fica defasado em relação ao deploy (ADR-010).
 
+## Dois modos
+
+Escolhidos na primeira execução, na própria tela de configuração:
+
+**Este computador é o caixa** (local) — o aplicativo sobe o `pdv-api` e um banco
+SQLite na própria máquina. Vende com a internet fora e com a rede da loja fora.
+As vendas ficam na outbox e sobem sozinhas quando a conexão volta (ADR-020). O
+endereço do servidor é opcional aqui: serve só para sincronizar.
+
+**Usar o servidor da loja** (servidor) — casca sobre o PDV servido pela loja.
+Vários caixas no mesmo banco; se a rede da loja cair, este caixa para. Continua
+existindo porque um cliente com servidor próprio quer UM banco, não um por
+máquina.
+
+O servidor local escuta só em `127.0.0.1`: o banco do caixa não fica exposto à
+rede da loja.
+
 ## Rodar em desenvolvimento
 
 ```bash
@@ -36,6 +53,21 @@ Não é o mesmo aplicativo com outro ícone. O caixa tem exigências próprias:
 
 No navegador comum o PDV cai no `beforeunload`, com o texto genérico do
 navegador. Funciona, mas é o motivo de existir a versão desktop.
+
+## O que ainda NÃO está pronto no modo local
+
+Honestidade sobre o estado, para ninguém prometer ao cliente o que não existe:
+
+- **Empacotamento.** Hoje o modo local executa o `pdv-api` a partir do
+  CÓDIGO-FONTE, via `tsx`, e depende do `node_modules` do monorepo. Serve para
+  desenvolvimento e para a validação já feita. Gerar instalador exige compilar o
+  servidor e levar junto os engines do Prisma — é o próximo passo.
+- **Primeiro uso.** Um banco local recém-criado está VAZIO: sem operador,
+  ninguém entra. O catálogo e os operadores chegam do CRM por evento, então a
+  primeira carga precisa de rede uma vez. Falta a tela de pareamento inicial.
+- **Criptografia em repouso.** O banco local guarda dados do tenant no disco do
+  caixa, sem cifra. A ADR-020 registra isso como decisão pendente antes de ir
+  para cliente.
 
 ## Impressão
 

@@ -153,9 +153,13 @@ export async function buildServer() {
 
 export async function start() {
   const port = parseInt(process.env['PORT'] ?? '3002');
+  // HOST configurável: no servidor da loja precisa aceitar a rede (0.0.0.0), mas
+  // embarcado no PerseuPDV Desktop escuta só em 127.0.0.1 — o banco do caixa não
+  // fica exposto à rede da loja (ADR-020).
+  const host = process.env['HOST'] ?? '0.0.0.0';
   const app = await buildServer();
-  await app.listen({ port, host: '0.0.0.0' });
-  app.log.info(`PDV-API rodando em http://0.0.0.0:${port}`);
+  await app.listen({ port, host });
+  app.log.info(`PDV-API rodando em http://${host}:${port}`);
   // Barramento de eventos: consome catálogo/clientes do CRM (mantém réplica local).
   try {
     startConsumidorCrm();
