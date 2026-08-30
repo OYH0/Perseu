@@ -4,7 +4,7 @@
  */
 process.env['DATABASE_URL'] =
   process.env['TEST_DATABASE_URL'] ??
-  'postgresql://churrascaria:churrascaria_dev@localhost:5432/churrascaria_test?schema=public';
+  'postgresql://perseu:perseu_dev@localhost:5432/perseu_test?schema=public';
 
 process.env['NODE_ENV'] = 'test';
 process.env['JWT_SECRET'] = 'test-secret';

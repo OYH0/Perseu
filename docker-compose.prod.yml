@@ -15,7 +15,7 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?defina no .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env}
-      POSTGRES_DB: ${POSTGRES_DB:-churrascaria}
+      POSTGRES_DB: ${POSTGRES_DB:-perseu}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       # cria o banco do PDV na 1ª subida (volume vazio)
@@ -43,7 +43,7 @@ services:
     build: { context: ., dockerfile: apps/api/Dockerfile }
     restart: 'no'
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-churrascaria}?schema=public
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-perseu}?schema=public
     command: ['npx', 'prisma', 'migrate', 'deploy']
     depends_on:
       postgres: { condition: service_healthy }
@@ -53,7 +53,7 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-churrascaria}?schema=public
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-perseu}?schema=public
       # ioredis usa REDIS_URL; BullMQ usa REDIS_HOST/REDIS_PORT — defina os três.
       REDIS_URL: redis://redis:6379
       REDIS_HOST: redis

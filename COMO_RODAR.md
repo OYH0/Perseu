@@ -37,14 +37,14 @@ npm install
 docker compose up -d
 
 # 3. Criar os bancos extras (o PDV usa banco próprio)
-docker exec churrascaria-postgres psql -U churrascaria -d churrascaria -c "CREATE DATABASE pdv;"
+docker exec perseu-postgres psql -U perseu -d perseu -c "CREATE DATABASE pdv;"
 
 # 4. Aplicar as migrações e gerar os clients
 cd apps\api      ; npx prisma migrate deploy ; npx prisma generate ; cd ..\..
 cd apps\pdv-api  ; npx prisma migrate deploy ; npx prisma generate ; cd ..\..
 ```
 
-> Os bancos de **teste** (`churrascaria_test`, `pdv_test`) só são necessários para rodar `npm test`. Crie-os igual ao passo 3 trocando o nome, se for rodar testes.
+> Os bancos de **teste** (`perseu_test`, `pdv_test`) só são necessários para rodar `npm test`. Crie-os igual ao passo 3 trocando o nome, se for rodar testes.
 
 ---
 

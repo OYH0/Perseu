@@ -47,7 +47,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 for ($i = 0; $i -lt 30; $i++) {
   Start-Sleep -Seconds 2
-  docker exec churrascaria-postgres pg_isready -U churrascaria *> $null
+  docker exec perseu-postgres pg_isready -U perseu *> $null
   if ($LASTEXITCODE -eq 0) { break }
 }
 Write-Host "   ok: banco e cache prontos" -ForegroundColor Green

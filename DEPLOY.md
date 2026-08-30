@@ -82,7 +82,7 @@ migração". Se a versão nova alterou o schema de forma incompatível, voltar o
 **não** volta o banco. Nesse caso o rollback é por **restore**:
 
 ```powershell
-.\scripts\restore.ps1 -Dump .\backups\<PASTA>\churrascaria.dump -Banco churrascaria
+.\scripts\restore.ps1 -Dump .\backups\<PASTA>\perseu.dump -Banco perseu
 ```
 …e só então subir a versão antiga. Por isso: **backup imediatamente antes de todo
 deploy que contenha migração** (`apps/api/prisma/migrations/` alterado no diff).
@@ -100,12 +100,12 @@ docker compose -f docker-compose.prod.yml --env-file .env.producao restart api
 # rodar migrações manualmente
 docker compose -f docker-compose.prod.yml --env-file .env.producao run --rm api-migrate
 # shell no banco
-docker exec -it perseu-postgres-1 psql -U <POSTGRES_USER> -d churrascaria
+docker exec -it perseu-postgres-1 psql -U <POSTGRES_USER> -d perseu
 ```
 
 **Backup em produção:** os scripts em `scripts/*.ps1` são Windows/Docker-Desktop. Em
 servidor Linux, agende o equivalente via cron:
-`docker exec perseu-postgres-1 pg_dump -U <user> -d churrascaria -Fc > /backups/...`
+`docker exec perseu-postgres-1 pg_dump -U <user> -d perseu -Fc > /backups/...`
 — e **defina um destino externo** (P2 do `BACKUP_AUDIT.md`).
 
 ## 8. Decisões e evidências
@@ -122,7 +122,7 @@ servidor Linux, agende o equivalente via cron:
   sem isso o nginx morre no boot com `host not found in upstream`.
 - **Validado nesta ordem** (stack do zero, banco vazio): build das 4 imagens → migrações
   `exit=0` ("All migrations have been successfully applied", 46 tabelas) → bancos
-  `churrascaria` + `pdv` criados → **6/6 serviços healthy** em ~20s → CRM `/` e rota SPA
+  `perseu` + `pdv` criados → **6/6 serviços healthy** em ~20s → CRM `/` e rota SPA
   200 → `/api/health/ready` `postgres:ok, redis:ok` → PDV `/api/health` `db:ok`.
 
 ## 9. Limitações conhecidas (não resolvidas aqui)

@@ -1,7 +1,7 @@
 /** Setup do Vitest do pdv-api — aponta para o banco pdv_test ANTES de instanciar o Prisma. */
 process.env['DATABASE_URL'] =
   process.env['TEST_DATABASE_URL'] ??
-  'postgresql://churrascaria:churrascaria_dev@localhost:5432/pdv_test?schema=public';
+  'postgresql://perseu:perseu_dev@localhost:5432/pdv_test?schema=public';
 
 process.env['NODE_ENV'] = 'test';
 process.env['JWT_SECRET'] = 'pdv-test-secret';

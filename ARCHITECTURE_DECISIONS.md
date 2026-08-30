@@ -29,7 +29,7 @@
                              └───────────────────────────────────┘
 ```
 
-- **Bancos separados**: `churrascaria` (CRM) e `pdv` (PDV). Testes: `churrascaria_test` e `pdv_test`.
+- **Bancos separados**: `perseu` (CRM) e `pdv` (PDV). Testes: `perseu_test` e `pdv_test`.
 - **Contratos compartilhados**: `packages/contracts` (`@perseu/contracts`) — única superfície de acoplamento.
 
 ---
@@ -275,8 +275,8 @@ e `packages/shared` resolvem direto do `src` (exports map) — sem passo de buil
 
 ## Referência operacional (para novos clientes, ex.: PDV Mobile)
 
-**Portas / bancos.** CRM api `:3001` (DB `churrascaria`) · pdv-api `:3002` (DB `pdv`) ·
-CRM web `:5173` · pdv-web `:5174`. Testes: `churrascaria_test` / `pdv_test`.
+**Portas / bancos.** CRM api `:3001` (DB `perseu`) · pdv-api `:3002` (DB `pdv`) ·
+CRM web `:5173` · pdv-web `:5174`. Testes: `perseu_test` / `pdv_test`.
 
 **Endpoints PDV (todos exigem JWT do operador, exceto `/health`, `/lojas`, `/sync/status`):**
 - `POST /auth/login` · `POST /auth/supervisor`

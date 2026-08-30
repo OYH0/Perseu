@@ -359,7 +359,7 @@ ramo em vez de dizer o que o campo quer.
 renomear toca todos os imports do monorepo sem ganho para o usuário — vale como decisão
 separada); `apps/api/src/db/seed.ts` (é a demo de um cliente fictício específico, e uma
 demo precisa ser sobre *algo* — diferente de um padrão oferecido a todo tenant);
-`Health.tsx` "bancos churrascaria + pdv" (é o nome real dos bancos, e a tela é DEV-only).
+`Health.tsx` nomeia os bancos (correto e DEV-only).
 
 ---
 

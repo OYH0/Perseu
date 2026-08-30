@@ -26,7 +26,7 @@ quebrada e ninguém saberia — exatamente o cenário "backup como loteria".
 ## 2. Arquitetura (duas camadas independentes)
 
 ### Camada 1 — Infra (Disaster Recovery real): `scripts/backup.ps1` + `restore.ps1` `[V]`
-- `pg_dump -Fc` dos **dois bancos** (`churrascaria` CRM + `pdv`), via Docker, para
+- `pg_dump -Fc` dos **dois bancos** (`perseu` CRM + `pdv`), via Docker, para
   `backups/AAAA-MM-DD_HHmm/` + zip de `apps/api/uploads`.
 - Retenção 30 dias. Cópia externa **opcional** via env `BACKUP_DIR_EXTERNO` (não definida).
 - Agendado no Task Scheduler do Windows ("Perseu Backup", diário 03:00) — **registrado e ativo** `[V]`.
@@ -44,7 +44,7 @@ quebrada e ninguém saberia — exatamente o cenário "backup como loteria".
 flowchart LR
   subgraph Camada1[Infra — DR real]
     TS[Task Scheduler 03:00] --> BK[backup.ps1]
-    BK -->|pg_dump -Fc| D1[churrascaria.dump]
+    BK -->|pg_dump -Fc| D1[perseu.dump]
     BK -->|pg_dump -Fc| D2[pdv.dump]
     BK --> UZ[uploads.zip]
     D1 & D2 --> RS[restore.ps1 -Teste/real]
@@ -66,12 +66,16 @@ novo prova o mesmo que "apagar e restaurar", sem risco ao ambiente de dev):
 
 | Passo | Resultado | Tempo |
 | --- | --- | --- |
-| 1. Backup fresco (`backup.ps1`) | ✅ churrascaria.dump 182KB + pdv.dump 46KB + uploads.zip | **2,1s** |
+| 1. Backup fresco (`backup.ps1`) | ✅ perseu.dump 182KB + pdv.dump 46KB + uploads.zip | **2,1s** |
 | 2. Snapshot da fonte (14 tabelas críticas + Σ despesas + Σ receitas em centavos) | ✅ coletado | — |
-| 3. Restore em banco isolado `churrascaria_dr_test` (`pg_restore --no-owner`) | ✅ exit=0, 46 tabelas | **3s** |
+| 3. Restore em banco isolado `perseu_dr_test` (`pg_restore --no-owner`) | ✅ exit=0, 46 tabelas | **3s** |
 | 4. **Diff fonte × restaurado** (contagens + somas financeiras) | ✅ **IDÊNTICOS** (diff vazio) | — |
-| 5. Runbook oficial `restore.ps1 -Teste` (churrascaria) | ✅ "Backup VALIDADO" (46 tabelas) | 17,1s |
+| 5. Runbook oficial `restore.ps1 -Teste` (banco do CRM) | ✅ "Backup VALIDADO" (46 tabelas) | 17,1s |
 | 6. Runbook oficial `restore.ps1 -Teste` (pdv) | ✅ "Backup VALIDADO" (16 tabelas) | 1,8s |
+
+> Os nomes acima estão atualizados para `perseu`. A execução em si é de 2026-07-04,
+> quando o banco ainda se chamava `churrascaria` — a renomeação (2026-08-30) não
+> altera o que foi medido: os tempos, as 46/16 tabelas e o diff vazio valem igual.
 | 7. Teste app-level (`apps/api/tests/backup.test.ts`) | ✅ **5/5** (export JSON/ZIP, restore c/ remapeamento, integridade 422, RBAC, isolamento) | — |
 | 8. Limpeza (drop dos bancos de teste) | ✅ | — |
 
@@ -147,10 +151,10 @@ ou declarar explicitamente o escopo no download e na tela.
 Get-ChildItem .\backups -Recurse -File | Sort-Object LastWriteTime -Desc | Select-Object -First 6
 
 # 2. (Opcional, recomendado) validar sem tocar no banco real:
-.\scripts\restore.ps1 -Dump .\backups\<PASTA>\churrascaria.dump -Banco churrascaria -Teste
+.\scripts\restore.ps1 -Dump .\backups\<PASTA>\perseu.dump -Banco perseu -Teste
 
 # 3. Restaurar de verdade (SOBRESCREVE; pede confirmação digitando o nome do banco):
-.\scripts\restore.ps1 -Dump .\backups\<PASTA>\churrascaria.dump -Banco churrascaria
+.\scripts\restore.ps1 -Dump .\backups\<PASTA>\perseu.dump -Banco perseu
 .\scripts\restore.ps1 -Dump .\backups\<PASTA>\pdv.dump          -Banco pdv
 
 # 4. Uploads: extrair uploads.zip de volta para apps\api\uploads
@@ -160,7 +164,7 @@ Get-ChildItem .\backups -Recurse -File | Sort-Object LastWriteTime -Desc | Selec
 ### Cenário B — perda total da máquina
 Pré-requisito: **um dump fora da máquina** (hoje inexistente — P2).
 1. Nova máquina: Node 20+, Docker Desktop, clonar `OYH0/Perseu`, `npm ci`.
-2. `docker compose up -d` → `docker exec churrascaria-postgres psql -U churrascaria -d churrascaria -c "CREATE DATABASE pdv;"`
+2. `docker compose up -d` → `docker exec perseu-postgres psql -U perseu -d perseu -c "CREATE DATABASE pdv;"`
 3. Copiar os dumps salvos externamente para `.\backups\<data>\` e seguir o Cenário A (passo 3).
 4. Recriar `.env` a partir de `.env.example` (segredos NÃO estão no backup — guardar
    `JWT_SECRET` etc. num cofre; trocar segredos = invalidar sessões, aceitável em DR).
@@ -171,7 +175,7 @@ Usar a Camada 2: `Backups` na UI → importar o backup da empresa → nasce
 "`<Nome> (restaurado <data>)`" com os dados do snapshot (escopo do P4 se aplica).
 
 ### Rotina de verificação (recomendada, mensal)
-`.\scripts\restore.ps1 -Dump <último dump> -Banco churrascaria -Teste` — 20 segundos que
+`.\scripts\restore.ps1 -Dump <último dump> -Banco perseu -Teste` — 20 segundos que
 transformam o backup de loteria em garantia.
 
 ---

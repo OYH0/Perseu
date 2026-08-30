@@ -34,13 +34,13 @@ try {
   # 1) Bancos (formato custom -Fc: compacto e restaurável com pg_restore).
   #    Dump vazio (0 KB) é FALHA — não existe banco com dump de 0 bytes.
   $tamanhos = @{}
-  foreach ($db in 'churrascaria', 'pdv') {
+  foreach ($db in 'perseu', 'pdv') {
     $arquivo = Join-Path $dir "$db.dump"
-    docker exec churrascaria-postgres pg_dump -U churrascaria -d $db -Fc -f "/tmp/$db.dump"
+    docker exec perseu-postgres pg_dump -U perseu -d $db -Fc -f "/tmp/$db.dump"
     if ($LASTEXITCODE -ne 0) { throw "pg_dump falhou para '$db' (Docker/Postgres fora do ar?)" }
-    docker cp "churrascaria-postgres:/tmp/$db.dump" $arquivo | Out-Null
+    docker cp "perseu-postgres:/tmp/$db.dump" $arquivo | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "docker cp falhou para '$db'" }
-    docker exec churrascaria-postgres rm -f "/tmp/$db.dump"
+    docker exec perseu-postgres rm -f "/tmp/$db.dump"
     $kb = [math]::Round((Get-Item $arquivo).Length / 1KB)
     if ($kb -le 0) { throw "dump de '$db' saiu vazio (0 KB)" }
     $tamanhos[$db] = "$kb KB"

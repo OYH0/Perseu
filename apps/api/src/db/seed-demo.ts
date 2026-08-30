@@ -321,7 +321,7 @@ async function limparDemo() {
   // recriadas ganham ids novos, a réplica antiga vira órfã (invisível no PDV, pois o
   // operador só enxerga as empresas autorizadas, mas acumula a cada --reset).
   console.log('  AVISO     a réplica do PDV NÃO é limpa aqui (ADR-001). Para zerá-la:');
-  console.log('            docker exec churrascaria-postgres psql -U churrascaria -d pdv \\');
+  console.log('            docker exec perseu-postgres psql -U perseu -d pdv \\');
   console.log('              -c \'TRUNCATE "ProdutoPdv","ClientePdv","OperadorPdv","EmpresaPdv","EventoProcessado" CASCADE\'');
 }
 

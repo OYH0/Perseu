@@ -26,7 +26,7 @@ qualquer segmento (estoque/produto são universais).
 
 | App | Porta | Banco | Stack |
 | --- | --- | --- | --- |
-| `apps/api` (CRM) | 3001 | `churrascaria` | Fastify 4 + Prisma 6 |
+| `apps/api` (CRM) | 3001 | `perseu` | Fastify 4 + Prisma 6 |
 | `apps/web` (CRM) | 5173 | — | React 18 + Vite 6 |
 | `apps/pdv-api` (PDV) | 3002 | `pdv` | Fastify 4 + Prisma |
 | `apps/pdv-web` (PDV) | 5174 | — | React 18 + Vite |
@@ -35,7 +35,7 @@ qualquer segmento (estoque/produto são universais).
 | `apps/desktop` | — | — | Electron (shell Windows sobre o CRM web) |
 | `packages/{shared,contracts,config}` | — | — | libs (regra pura / contratos / tsconfig+eslint) |
 
-Testes usam bancos `churrascaria_test` / `pdv_test`.
+Testes usam bancos `perseu_test` / `pdv_test`.
 
 **Mapa de código (o que só se entende lendo vários arquivos):**
 
@@ -90,12 +90,12 @@ Tudo é **npm workspaces + Turborepo** a partir da raiz (`-w <pacote>` roda no w
 
 **Infra (obrigatória antes de qualquer coisa):**
 ```bash
-docker compose up -d          # postgres:5432 (user/pass churrascaria/churrascaria_dev) + redis:6379
+docker compose up -d          # postgres:5432 (user/pass perseu/perseu_dev) + redis:6379
 # 1ª vez: o PDV usa banco próprio e os testes usam bancos *_test — criar à mão:
-docker exec churrascaria-postgres psql -U churrascaria -d churrascaria \
-  -c "CREATE DATABASE pdv;" -c "CREATE DATABASE churrascaria_test;" -c "CREATE DATABASE pdv_test;"
+docker exec perseu-postgres psql -U perseu -d perseu \
+  -c "CREATE DATABASE pdv;" -c "CREATE DATABASE perseu_test;" -c "CREATE DATABASE pdv_test;"
 # e aplicar as migrations em CADA banco (dev e teste, CRM e PDV):
-cd apps/api     && DATABASE_URL=".../churrascaria_test?schema=public" npx prisma migrate deploy
+cd apps/api     && DATABASE_URL=".../perseu_test?schema=public" npx prisma migrate deploy
 cd apps/pdv-api && DATABASE_URL=".../pdv_test?schema=public"          npx prisma migrate deploy
 ```
 
@@ -126,7 +126,7 @@ cd apps/pdv-api && npx prisma migrate deploy && npx prisma generate   # PDV não
 **Testes:**
 ```bash
 npm run -w @perseu/shared test          # unit, funções puras (rápido, sem banco)
-npm run -w @perseu/api test             # integração — precisa de churrascaria_test + Redis
+npm run -w @perseu/api test             # integração — precisa de perseu_test + Redis
 npm run -w @perseu/pdv-api test         # integração PDV — precisa de pdv_test
 npm run -w @perseu/web test             # unit do front (poucos; passWithNoTests)
 npm run -w @perseu/web test:e2e         # Playwright — exige API :3001 e Web :5173 NO AR
@@ -137,7 +137,7 @@ npm run -w @perseu/api test -- -t "nome do caso"
 npm run -w @perseu/shared test -- src/business/dre.test.ts
 npm run -w @perseu/shared test:watch     # watch (só shared tem esse script)
 ```
-`tests/setup.ts` aponta `DATABASE_URL` para `TEST_DATABASE_URL` (default `churrascaria_test`) e
+`tests/setup.ts` aponta `DATABASE_URL` para `TEST_DATABASE_URL` (default `perseu_test`) e
 **aborta** se o nome do banco não contiver `test` — a suíte faz `deleteMany()` em tudo.
 
 **Produção (containers — ver `DEPLOY.md`, runbook validado em 2026-08-18):**
@@ -302,8 +302,8 @@ Ao receber uma tarefa, percorra as 5 fases — **explicitamente**:
 O Claude é **Tech Lead**: questiona, audita, prioriza e protege a arquitetura — não apenas gera código. Quando em dúvida entre velocidade e correção, escolhe correção e diz o porquê.
 
 ### Gotchas operacionais (aprendidos em sessão — releve tempo)
-- **Testes de API rodam SERIAL e contra `churrascaria_test`**: nunca rode dois processos vitest de API em paralelo (colidem no `resetDb`). Rode a suíte isolada.
+- **Testes de API rodam SERIAL e contra `perseu_test`**: nunca rode dois processos vitest de API em paralelo (colidem no `resetDb`). Rode a suíte isolada.
 - **Redis precisa estar de pé** para login/auth (rate-limit + revogação); se cair, requests degradam (fail-open, mas lento).
 - **Windows + Prisma migrate**: pare o `tsx`/dev server antes (lock do `query_engine` DLL → `EPERM`).
-- **Infra dev**: `docker compose up -d` (postgres + redis). O compose de **dev** não roda `scripts/postgres-init/` — crie `pdv`, `churrascaria_test` e `pdv_test` à mão e rode `prisma migrate deploy` apontando para cada um (§3).
+- **Infra dev**: `docker compose up -d` (postgres + redis). O compose de **dev** não roda `scripts/postgres-init/` — crie `pdv`, `perseu_test` e `pdv_test` à mão e rode `prisma migrate deploy` apontando para cada um (§3).
 - **Branch de trabalho:** `develop` (remoto `OYH0/Perseu`). O CI roda em `main` e `develop` — ainda assim confirme verde localmente antes do push.

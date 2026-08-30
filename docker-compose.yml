@@ -1,25 +1,25 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: churrascaria-postgres
+    container_name: perseu-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: churrascaria
-      POSTGRES_PASSWORD: churrascaria_dev
-      POSTGRES_DB: churrascaria
+      POSTGRES_USER: perseu
+      POSTGRES_PASSWORD: perseu_dev
+      POSTGRES_DB: perseu
     ports:
       - '5432:5432'
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U churrascaria -d churrascaria']
+      test: ['CMD-SHELL', 'pg_isready -U perseu -d perseu']
       interval: 5s
       timeout: 5s
       retries: 10
 
   redis:
     image: redis:7-alpine
-    container_name: churrascaria-redis
+    container_name: perseu-redis
     restart: unless-stopped
     command: redis-server --appendonly yes
     ports:

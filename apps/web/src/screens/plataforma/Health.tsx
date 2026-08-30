@@ -27,7 +27,7 @@ export function HealthPlataforma() {
     { id: 'pdvApi', label: 'PDV API', detalhe: 'porta 3002 — vendas (offline-first)' },
     { id: 'redis', label: 'Redis', detalhe: 'cache + fila de eventos' },
     { id: 'bullmq', label: 'BullMQ', detalhe: 'barramento CRM ⇄ PDV' },
-    { id: 'postgres', label: 'PostgreSQL', detalhe: 'bancos churrascaria + pdv' },
+    { id: 'postgres', label: 'PostgreSQL', detalhe: 'bancos perseu + pdv' },
   ];
 
   return (

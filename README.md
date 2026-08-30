@@ -72,7 +72,7 @@ npm run -w @perseu/api test -- tests/compras.test.ts
 npm run -w @perseu/api test -- -t "trecho do nome do caso"
 ```
 
-Bancos de teste: `churrascaria_test` (CRM) e `pdv_test` (PDV), separados do dev e criados
+Bancos de teste: `perseu_test` (CRM) e `pdv_test` (PDV), separados do dev e criados
 manualmente (`CREATE DATABASE`) + `npx prisma migrate deploy` apontando para eles.
 Configurado em `tests/setup.ts`, que **aborta** se o banco alvo não tiver `test` no nome.
 Os testes de integração rodam em processo único (serial) — não rode duas suítes em paralelo.

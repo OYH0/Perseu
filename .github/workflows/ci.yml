@@ -7,8 +7,8 @@ on:
     branches: [main, develop]
 
 env:
-  TEST_DATABASE_URL: postgresql://churrascaria:churrascaria_dev@localhost:5432/churrascaria_test?schema=public
-  DATABASE_URL: postgresql://churrascaria:churrascaria_dev@localhost:5432/churrascaria_test?schema=public
+  TEST_DATABASE_URL: postgresql://perseu:perseu_dev@localhost:5432/perseu_test?schema=public
+  DATABASE_URL: postgresql://perseu:perseu_dev@localhost:5432/perseu_test?schema=public
   REDIS_URL: redis://localhost:6379
   REDIS_HOST: localhost
   REDIS_PORT: '6379'
@@ -41,12 +41,12 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: churrascaria
-          POSTGRES_PASSWORD: churrascaria_dev
-          POSTGRES_DB: churrascaria_test
+          POSTGRES_USER: perseu
+          POSTGRES_PASSWORD: perseu_dev
+          POSTGRES_DB: perseu_test
         ports: ['5432:5432']
         options: >-
-          --health-cmd "pg_isready -U churrascaria -d churrascaria_test"
+          --health-cmd "pg_isready -U perseu -d perseu_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
       redis:
         image: redis:7-alpine
@@ -95,12 +95,12 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: churrascaria
-          POSTGRES_PASSWORD: churrascaria_dev
-          POSTGRES_DB: churrascaria
+          POSTGRES_USER: perseu
+          POSTGRES_PASSWORD: perseu_dev
+          POSTGRES_DB: perseu
         ports: ['5432:5432']
         options: >-
-          --health-cmd "pg_isready -U churrascaria -d churrascaria"
+          --health-cmd "pg_isready -U perseu -d perseu"
           --health-interval 5s --health-timeout 5s --health-retries 10
       redis:
         image: redis:7-alpine
@@ -109,7 +109,7 @@ jobs:
           --health-cmd "redis-cli ping"
           --health-interval 5s --health-timeout 3s --health-retries 10
     env:
-      DATABASE_URL: postgresql://churrascaria:churrascaria_dev@localhost:5432/churrascaria?schema=public
+      DATABASE_URL: postgresql://perseu:perseu_dev@localhost:5432/perseu?schema=public
       # A suíte E2E loga a cada teste e estoura os 5 logins/min do anti-brute-force,
       # derrubando testes que não têm relação com auth. Ignorado em produção.
       LOGIN_RATE_LIMIT_MAX: '1000'
