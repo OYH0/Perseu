@@ -15,7 +15,7 @@ import {
   operadorUpsertSchema,
   operadorRemovidoSchema,
   type Evento,
-} from '@churrascaria/contracts';
+} from '@perseu/contracts';
 import { prisma } from '../db/prisma.js';
 
 const connection = {

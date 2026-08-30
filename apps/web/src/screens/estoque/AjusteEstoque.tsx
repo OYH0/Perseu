@@ -4,7 +4,7 @@ import { Badge, Button, Input, Select } from '../../ui/primitives';
 import { Modal } from '../../ui/Modal';
 import { Icons } from '../../ui/icons';
 import { api } from '../../lib/api';
-import { formatarMoeda } from '@churrascaria/shared';
+import { formatarMoeda } from '@perseu/shared';
 
 const MOTIVOS: { value: string; label: string; tipo: 'entrada' | 'saida' }[] = [
   { value: 'perda', label: 'Perda', tipo: 'saida' },

@@ -1,6 +1,6 @@
 /** Publicação de eventos do PDV → CRM (fila FILA_PDV_PARA_CRM). */
 import { Queue } from 'bullmq';
-import { FILA_PDV_PARA_CRM, OPCOES_PUBLICACAO, type Evento } from '@churrascaria/contracts';
+import { FILA_PDV_PARA_CRM, OPCOES_PUBLICACAO, type Evento } from '@perseu/contracts';
 
 const connection = {
   host: process.env['REDIS_HOST'] ?? 'localhost',

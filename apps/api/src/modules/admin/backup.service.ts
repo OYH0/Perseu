@@ -1,6 +1,6 @@
 import { randomUUID, createHash } from 'node:crypto';
 import { prisma } from '../../db/prisma.js';
-import { VERSAO_BACKUP, ENTIDADES_BACKUP, type BackupEnvelope, type EntidadeBackup } from '@churrascaria/shared';
+import { VERSAO_BACKUP, ENTIDADES_BACKUP, type BackupEnvelope, type EntidadeBackup } from '@perseu/shared';
 
 export function checksum(conteudo: string): string {
   return createHash('sha256').update(conteudo).digest('hex');

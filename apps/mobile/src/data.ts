@@ -5,7 +5,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
 import { C } from './theme';
-import { limitesDoSemestre } from '@churrascaria/shared';
+import { limitesDoSemestre } from '@perseu/shared';
 
 const enabled = (empresaId?: string) => !!empresaId;
 

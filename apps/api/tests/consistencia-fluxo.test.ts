@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { criarEvento } from '@churrascaria/contracts';
+import { criarEvento } from '@perseu/contracts';
 import { getApp, getPrisma, resetDb, seedSimples, login, closeAll } from './helpers';
 import { aplicarVendaRealizada } from '../src/eventos/aplicar-venda.js';
 import { aplicarVendaCancelada } from '../src/eventos/aplicar-venda-cancelada.js';

@@ -113,7 +113,7 @@ if (-not $SemDesktop) {
     Start-Process -FilePath $exe
     Write-Host "   ok: Perseu.exe aberto" -ForegroundColor Green
   } else {
-    Write-Host "   ! .exe nao encontrado. Gere com: npm run build:win -w @churrascaria/desktop" -ForegroundColor Yellow
+    Write-Host "   ! .exe nao encontrado. Gere com: npm run build:win -w @perseu/desktop" -ForegroundColor Yellow
   }
 }
 
@@ -132,6 +132,6 @@ Write-Host "    master@modaviva.test   roupas"
 Write-Host "    master@bompreco.test   mercado"
 Write-Host "    (troque master@ por admin@ ou staff@ para testar papeis)"
 Write-Host ""
-Write-Host "  Nao tem os dados de teste?  npm run db:seed:demo -w @churrascaria/api"
+Write-Host "  Nao tem os dados de teste?  npm run db:seed:demo -w @perseu/api"
 Write-Host "  Parar tudo:                 .\stop-dev.ps1"
 Write-Host "==============================================================`n" -ForegroundColor Green

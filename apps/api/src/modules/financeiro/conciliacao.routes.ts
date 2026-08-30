@@ -4,7 +4,7 @@ import { z } from 'zod';
 import {
   parseOFX, parseCSV, chaveDedupe, sugerirConciliacao, planejarConciliacaoAutomatica,
   type TransacaoParseada, type LancamentoCandidato, type MapeamentoCSV, type TipoTransacao,
-} from '@churrascaria/shared';
+} from '@perseu/shared';
 import { prisma } from '../../db/prisma.js';
 import { podeAcessarEmpresa, type JwtPayload } from '../../middleware/auth.js';
 import { registrarAuditoria } from '../audit/audit.service.js';

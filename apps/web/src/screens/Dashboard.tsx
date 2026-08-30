@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Badge, Button, Card, KPI, PageHeader, tdStyle, thStyle } from '../ui/primitives';
 import { Icons } from '../ui/icons';
-import { formatarMoeda, formatarVariacao, formatarEixoY, MESES_ABREV, formatarRelativo } from '@churrascaria/shared';
+import { formatarMoeda, formatarVariacao, formatarEixoY, MESES_ABREV, formatarRelativo } from '@perseu/shared';
 import { api } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
 import { usePeriodo, periodoParams } from '../periodo/PeriodoContext';

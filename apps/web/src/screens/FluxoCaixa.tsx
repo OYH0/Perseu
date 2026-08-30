@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Card, KPI, PageHeader, Input, tdStyle, thStyle } from '../ui/primitives';
 import { Icons } from '../ui/icons';
-import { formatarMoeda } from '@churrascaria/shared';
+import { formatarMoeda } from '@perseu/shared';
 import { api } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
 import { FluxoChart, type DiaFluxo } from './financeiro/FluxoChart';

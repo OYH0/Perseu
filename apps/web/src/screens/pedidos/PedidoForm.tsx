@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Input, Select } from '../../ui/primitives';
 import { Icons } from '../../ui/icons';
 import { api, type Paginated } from '../../lib/api';
-import { formatarMoeda } from '@churrascaria/shared';
+import { formatarMoeda } from '@perseu/shared';
 
 type Tipo = 'Compra' | 'Venda' | 'Transferência';
 

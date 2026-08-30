@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { randomUUID } from 'node:crypto';
-import { despesaSchema, despesaFiltroSchema, pagamentoDespesaSchema } from '@churrascaria/shared';
-import { calcularJuros, calcularDiasAtraso, estaAtrasado, parseDataLocal, calcularValorPago, gerarParcelas, statusPorPagamento, saldoPendente } from '@churrascaria/shared';
+import { despesaSchema, despesaFiltroSchema, pagamentoDespesaSchema } from '@perseu/shared';
+import { calcularJuros, calcularDiasAtraso, estaAtrasado, parseDataLocal, calcularValorPago, gerarParcelas, statusPorPagamento, saldoPendente } from '@perseu/shared';
 import type { Prisma } from '@prisma/client';
 import { registrarAuditoria } from '../audit/audit.service.js';
 import { prisma } from '../../db/prisma.js';

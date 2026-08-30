@@ -1,5 +1,5 @@
 {
-  "extends": "@churrascaria/config/typescript/react",
+  "extends": "@perseu/config/typescript/react",
   "compilerOptions": {
     "outDir": "dist",
     "rootDir": "src",

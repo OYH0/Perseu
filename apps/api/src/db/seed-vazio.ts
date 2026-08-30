@@ -15,7 +15,7 @@ import bcrypt from 'bcryptjs';
 import readline from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
 import { PrismaClient } from '@prisma/client';
-import { validarSenhaForte } from '@churrascaria/shared';
+import { validarSenhaForte } from '@perseu/shared';
 
 const prisma = new PrismaClient();
 

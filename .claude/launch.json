@@ -4,13 +4,13 @@
     {
       "name": "landing",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "-w", "@churrascaria/landing"],
+      "runtimeArgs": ["run", "dev", "-w", "@perseu/landing"],
       "port": 5175
     },
     {
       "name": "crm-web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "-w", "@churrascaria/web"],
+      "runtimeArgs": ["run", "dev", "-w", "@perseu/web"],
       "port": 5173
     }
   ]

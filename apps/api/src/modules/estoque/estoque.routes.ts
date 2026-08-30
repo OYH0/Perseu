@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { itemEstoqueSchema, movimentacaoSchema, transferenciaSchema, ajusteEstoqueSchema } from '@churrascaria/shared';
-import { calcularInfoItem, parseDataLocal } from '@churrascaria/shared';
+import { itemEstoqueSchema, movimentacaoSchema, transferenciaSchema, ajusteEstoqueSchema } from '@perseu/shared';
+import { calcularInfoItem, parseDataLocal } from '@perseu/shared';
 import { registrarAuditoria } from '../audit/audit.service.js';
 import { prisma } from '../../db/prisma.js';
 import { escopoEmpresa, type JwtPayload, podeAcessarEmpresa } from '../../middleware/auth.js';

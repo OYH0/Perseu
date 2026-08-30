@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, Card, KPI, PageHeader, Select } from '../ui/primitives';
 import { Icons } from '../ui/icons';
-import { formatarMoeda } from '@churrascaria/shared';
+import { formatarMoeda } from '@perseu/shared';
 import { api } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
 

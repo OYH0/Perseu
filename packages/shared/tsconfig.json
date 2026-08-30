@@ -1,5 +1,5 @@
 {
-  "extends": "@churrascaria/config/typescript/base",
+  "extends": "@perseu/config/typescript/base",
   "compilerOptions": {
     "outDir": "dist",
     "rootDir": "src"

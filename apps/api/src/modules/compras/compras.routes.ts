@@ -4,7 +4,7 @@
  */
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { extrairChaveNFe, parseChaveNFe } from '@churrascaria/shared';
+import { extrairChaveNFe, parseChaveNFe } from '@perseu/shared';
 import type { JwtPayload } from '../../middleware/auth.js';
 import { prisma } from '../../db/prisma.js';
 import { extrairDeXml, ExtracaoError, type ExtracaoDocumento } from './extrator.js';

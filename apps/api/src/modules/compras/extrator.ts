@@ -8,7 +8,7 @@
  * O resto do motor (matching, cascata) não sabe de onde o documento veio: depende
  * apenas de `ExtracaoDocumento`.
  */
-import { parseNFeXml, type NFeParcela } from '@churrascaria/shared';
+import { parseNFeXml, type NFeParcela } from '@perseu/shared';
 
 export interface ExtracaoItem {
   descricaoNota: string;

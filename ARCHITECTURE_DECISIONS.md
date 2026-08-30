@@ -30,7 +30,7 @@
 ```
 
 - **Bancos separados**: `churrascaria` (CRM) e `pdv` (PDV). Testes: `churrascaria_test` e `pdv_test`.
-- **Contratos compartilhados**: `packages/contracts` (`@churrascaria/contracts`) — única superfície de acoplamento.
+- **Contratos compartilhados**: `packages/contracts` (`@perseu/contracts`) — única superfície de acoplamento.
 
 ---
 
@@ -65,7 +65,7 @@ rota, menu ou componente dentro do CRM.
 nem acesso cruzado a tabelas, mantendo baixo acoplamento.
 
 **Decisão.** Toda troca CRM ⇄ PDV passa por **eventos** num barramento (BullMQ sobre
-Redis), com **envelope e payloads validados por Zod** em `@churrascaria/contracts`.
+Redis), com **envelope e payloads validados por Zod** em `@perseu/contracts`.
 Duas filas unidirecionais:
 - `eco.crm-para-pdv` (`FILA_CRM_PARA_PDV`): `produto.upsert`, `produto.removido`,
   `cliente.upsert`, `empresa.upsert`, `operador.upsert`, `operador.removido`.
@@ -315,7 +315,7 @@ não escala: um gerente precisa de relatórios e visão financeira, um administr
 cadastros, e o Mobile não pode inventar regras próprias.
 
 **Decisão.** RBAC real com **catálogo de permissões + papéis**, fonte ÚNICA em
-`@churrascaria/contracts` (`rbac.ts`), usado por CRM, PDV e futuros clientes.
+`@perseu/contracts` (`rbac.ts`), usado por CRM, PDV e futuros clientes.
 - **Papéis** (poder crescente): `operador` → `supervisor` → `gerente` → `administrador` → `master`.
 - **Permissões** (`pdv.*`, `crm.*`) são cumulativas por papel; `master` tem todas.
 - **Permissão nunca só no frontend**: o front mostra/esconde, mas o **backend revalida**
@@ -352,7 +352,7 @@ de permissões. A separação CRM/PDV (ADR-001) e o RBAC (ADR-011) já sustentam
 **Decisão.** Não existe "CRM Mobile completo". Há **dois apps lógicos**:
 
 1. **PDV Mobile (operacional)** — público: caixa, garçom, balcão, delivery, supervisor.
-   Reusa **`pdv-api` + `@churrascaria/contracts` + RBAC**, offline-first (ADR-004).
+   Reusa **`pdv-api` + `@perseu/contracts` + RBAC**, offline-first (ADR-004).
    Funções: abrir venda, consultar produto/preço/estoque, receber pagamento, consultar e
    cadastrar cliente, cancelar venda (com autorização), reimprimir cupom, abrir/fechar
    caixa, sangria/suprimento. Impressão por Bluetooth/USB/rede (ADR-006: `esc_pos_*`).
@@ -395,7 +395,7 @@ existe nos dois cadastros.
 - A decisão Expo vs PWA, storage/sync offline no device e impressão nativa
   (Bluetooth/USB) entram numa ADR futura quando o app for implementado.
 
-**Onde no código (futuro).** `apps/pdv-mobile` (reusa `pdv-api` + `@churrascaria/contracts`);
+**Onde no código (futuro).** `apps/pdv-mobile` (reusa `pdv-api` + `@perseu/contracts`);
 RBAC já pronto em `packages/contracts/src/rbac.ts`. _(épico rastreado na tarefa #43)._
 
 ---

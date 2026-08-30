@@ -47,7 +47,7 @@ const adminRoutes: FastifyPluginAsync = async (app) => {
     if (servicos['redis']) {
       try {
         const { Queue } = await import('bullmq');
-        const { FILA_CRM_PARA_PDV } = await import('@churrascaria/contracts');
+        const { FILA_CRM_PARA_PDV } = await import('@perseu/contracts');
         const q = new Queue(FILA_CRM_PARA_PDV, { connection: { host: process.env['REDIS_HOST'] ?? 'localhost', port: parseInt(process.env['REDIS_PORT'] ?? '6379') } });
         try { await q.count(); servicos['bullmq'] = true; } finally { await q.close(); }
       } catch { /* down */ }
@@ -180,7 +180,7 @@ const adminRoutes: FastifyPluginAsync = async (app) => {
   app.get('/plataforma/dlq', { onRequest: [app.authenticate] }, async (request, reply) => {
     if (!requirePlataforma(request, reply)) return;
     const { Queue } = await import('bullmq');
-    const { FILA_DLQ } = await import('@churrascaria/contracts');
+    const { FILA_DLQ } = await import('@perseu/contracts');
     const dlq = new Queue(FILA_DLQ, {
       connection: { host: process.env['REDIS_HOST'] ?? 'localhost', port: parseInt(process.env['REDIS_PORT'] ?? '6379') },
     });

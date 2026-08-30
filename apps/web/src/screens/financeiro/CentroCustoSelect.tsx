@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { montarArvoreCentros, type CentroBase } from '@churrascaria/shared';
+import { montarArvoreCentros, type CentroBase } from '@perseu/shared';
 import { api } from '../../lib/api';
 
 export interface Centro extends CentroBase {

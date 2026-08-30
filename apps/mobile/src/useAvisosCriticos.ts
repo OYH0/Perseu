@@ -1,7 +1,7 @@
 /**
  * Vigia de alertas críticos no celular.
  *
- * Mesma regra da web (`decidirAnuncio`, em @churrascaria/shared) e mesma ordem de
+ * Mesma regra da web (`decidirAnuncio`, em @perseu/shared) e mesma ordem de
  * canais: **a notificação do sistema vem primeiro, sempre**. No celular ela é o
  * comportamento esperado de qualquer app — banner por cima da tela com o app
  * aberto, bandeja com ele fechado —, e quem cuida dessa diferença é o próprio
@@ -13,7 +13,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { decidirAnuncio } from '@churrascaria/shared';
+import { decidirAnuncio } from '@perseu/shared';
 import { api } from './api';
 import { useToasts } from './Toasts';
 import { notificarLocal } from './notifications';

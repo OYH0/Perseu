@@ -18,7 +18,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Perseu** — SaaS **ERP + CRM white-label, multi-tenant**, com um **PDV offline-first**
 acoplado. Vendido a **grupos** (tenants) que têm várias **empresas/lojas**. Monorepo
-Turborepo (`churrascaria-system`). Origem: gestão de churrascaria; generalizado para
+Turborepo (`perseu`). Origem: gestão de churrascaria; generalizado para
 qualquer segmento (estoque/produto são universais).
 
 **Topologia (ADR-001):** CRM e PDV são **produtos independentes** — apps, portas e
@@ -61,7 +61,7 @@ Testes usam bancos `churrascaria_test` / `pdv_test`.
 ## 2. Regras Arquiteturais Obrigatórias (ADRs em formato operacional)
 
 - **(ADR-001)** PDV e CRM são produtos separados. **Nunca** acesse as tabelas/banco de um a partir do outro. PDV não é aba/rota do CRM.
-- **(ADR-002)** CRM ⇄ PDV **só por eventos** (BullMQ/Redis), com envelope+payload validados por Zod em `@churrascaria/contracts`. Filas: `eco.crm-para-pdv`, `eco.pdv-para-crm`. **Não** crie chamada síncrona cross-app.
+- **(ADR-002)** CRM ⇄ PDV **só por eventos** (BullMQ/Redis), com envelope+payload validados por Zod em `@perseu/contracts`. Filas: `eco.crm-para-pdv`, `eco.pdv-para-crm`. **Não** crie chamada síncrona cross-app.
 - **(ADR-002)** Consumo de evento é **idempotente** (tabela `EventoProcessado`/`EventoOutbox`). Publicar é **best-effort** — falha de publish **nunca** derruba a request.
 - **(ADR-002/011)** **Não** quebre compatibilidade de contrato: evolua payloads com **versão**, não com mudança destrutiva.
 - **(ADR-003)** CRM é dono dos cadastros; PDV **replica** e nunca grava direto nos mestres. Cliente novo no PDV → emite evento → CRM decide e republica.
@@ -101,11 +101,11 @@ cd apps/pdv-api && DATABASE_URL=".../pdv_test?schema=public"          npx prisma
 
 **Dev (cada app em seu terminal; portas na tabela do §1):**
 ```bash
-npm run dev -w @churrascaria/api        # CRM API :3001 (Swagger em /docs, só fora de produção)
-npm run dev -w @churrascaria/web        # CRM Web :5173
-npm run dev -w @churrascaria/pdv-api    # PDV API :3002
-npm run dev -w @churrascaria/pdv-web    # PDV Web :5174
-npm run dev -w @churrascaria/landing    # Landing :5175 (opcional)
+npm run dev -w @perseu/api        # CRM API :3001 (Swagger em /docs, só fora de produção)
+npm run dev -w @perseu/web        # CRM Web :5173
+npm run dev -w @perseu/pdv-api    # PDV API :3002
+npm run dev -w @perseu/pdv-web    # PDV Web :5174
+npm run dev -w @perseu/landing    # Landing :5175 (opcional)
 npm run dev                              # turbo dev — sobe todos juntos (logs entrelaçados)
 ```
 Os scripts `start-dev.ps1` / `start-tudo.ps1` (ecossistema inteiro, inclui mobile e desktop) /
@@ -114,28 +114,28 @@ pelos comandos acima.
 
 **Banco (Prisma — dois schemas independentes, `apps/api/prisma` e `apps/pdv-api/prisma`):**
 ```bash
-npm run db:migrate  -w @churrascaria/api      # prisma migrate dev (cria migration)
-npm run db:generate -w @churrascaria/api      # prisma generate (rode após mudar schema)
-npm run db:seed     -w @churrascaria/api      # dados demo (3 empresas, volume realista)
-npm run db:seed:demo -w @churrascaria/api     # demo multi-nicho: 3 tenants x 2 lojas (ADITIVO; --reset recria só os demos)
-npm run db:seed:vazio -w @churrascaria/api    # 1 empresa + 1 master (interativo)
-npm run db:reset    -w @churrascaria/api      # APAGA TUDO + reaplica migrations
+npm run db:migrate  -w @perseu/api      # prisma migrate dev (cria migration)
+npm run db:generate -w @perseu/api      # prisma generate (rode após mudar schema)
+npm run db:seed     -w @perseu/api      # dados demo (3 empresas, volume realista)
+npm run db:seed:demo -w @perseu/api     # demo multi-nicho: 3 tenants x 2 lojas (ADITIVO; --reset recria só os demos)
+npm run db:seed:vazio -w @perseu/api    # 1 empresa + 1 master (interativo)
+npm run db:reset    -w @perseu/api      # APAGA TUDO + reaplica migrations
 cd apps/pdv-api && npx prisma migrate deploy && npx prisma generate   # PDV não tem migrate dev
 ```
 
 **Testes:**
 ```bash
-npm run -w @churrascaria/shared test          # unit, funções puras (rápido, sem banco)
-npm run -w @churrascaria/api test             # integração — precisa de churrascaria_test + Redis
-npm run -w @churrascaria/pdv-api test         # integração PDV — precisa de pdv_test
-npm run -w @churrascaria/web test             # unit do front (poucos; passWithNoTests)
-npm run -w @churrascaria/web test:e2e         # Playwright — exige API :3001 e Web :5173 NO AR
+npm run -w @perseu/shared test          # unit, funções puras (rápido, sem banco)
+npm run -w @perseu/api test             # integração — precisa de churrascaria_test + Redis
+npm run -w @perseu/pdv-api test         # integração PDV — precisa de pdv_test
+npm run -w @perseu/web test             # unit do front (poucos; passWithNoTests)
+npm run -w @perseu/web test:e2e         # Playwright — exige API :3001 e Web :5173 NO AR
 
 # Um arquivo / um caso:
-npm run -w @churrascaria/api test -- tests/compras.test.ts
-npm run -w @churrascaria/api test -- -t "nome do caso"
-npm run -w @churrascaria/shared test -- src/business/dre.test.ts
-npm run -w @churrascaria/shared test:watch     # watch (só shared tem esse script)
+npm run -w @perseu/api test -- tests/compras.test.ts
+npm run -w @perseu/api test -- -t "nome do caso"
+npm run -w @perseu/shared test -- src/business/dre.test.ts
+npm run -w @perseu/shared test:watch     # watch (só shared tem esse script)
 ```
 `tests/setup.ts` aponta `DATABASE_URL` para `TEST_DATABASE_URL` (default `churrascaria_test`) e
 **aborta** se o nome do banco não contiver `test` — a suíte faz `deleteMany()` em tudo.
@@ -152,8 +152,8 @@ docker compose -f docker-compose.prod.yml --env-file .env.producao up -d --build
 **Typecheck / lint / build:**
 ```bash
 npx tsc --noEmit                 # dentro de apps/api, apps/web, ... (api e web são o mínimo)
-npm run lint -w @churrascaria/api    # eslint src (api, pdv-api, web, pdv-web, shared, contracts)
-npm run build -w @churrascaria/web   # tsc -b + vite build
+npm run lint -w @perseu/api    # eslint src (api, pdv-api, web, pdv-web, shared, contracts)
+npm run build -w @perseu/web   # tsc -b + vite build
 npm run format                       # prettier na raiz
 ```
 
@@ -177,7 +177,7 @@ npm run format                       # prettier na raiz
 ## 5. Convenções de Código
 
 ### Backend (`apps/api/src`)
-- **Módulo por feature** em `modules/<feature>/`: `*.routes.ts` (HTTP + Zod schema inline), `*.service.ts` (orquestração/IO), reusa regra **pura** de `@churrascaria/shared`.
+- **Módulo por feature** em `modules/<feature>/`: `*.routes.ts` (HTTP + Zod schema inline), `*.service.ts` (orquestração/IO), reusa regra **pura** de `@perseu/shared`.
 - **Validação** com Zod no route (parse do body/query). Erros de domínio via classes de erro próprias (ex.: `CompraError(statusCode, msg, code)`), tratadas e mapeadas a HTTP.
 - **DTOs**: interfaces TS locais ao módulo; não há camada DTO formal — o tipo do service é o contrato.
 - **Guards**: `app.authenticate` (onRequest) + `requireModulo`/`authorizeEmpresa`/`escopoEmpresa`. RBAC por módulo é aplicado por **prefixo** em `server.ts` (`comModulo`).
@@ -245,10 +245,10 @@ npm run format                       # prettier na raiz
 
 ## 11. Checklist ANTES de commit
 
-- `npm run -w @churrascaria/shared test` (unit) e `npm run -w @churrascaria/api test` (integração).
+- `npm run -w @perseu/shared test` (unit) e `npm run -w @perseu/api test` (integração).
 - `npx tsc --noEmit` no app afetado (typecheck) — web e api.
 - `npm run lint` (eslint) onde aplicável.
-- `npm run -w @churrascaria/web build` se mexeu no front.
+- `npm run -w @perseu/web build` se mexeu no front.
 - **Evidência no relato**: hash do commit + diff + saída real dos testes.
 
 ---

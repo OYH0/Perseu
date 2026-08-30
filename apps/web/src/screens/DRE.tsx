@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Badge, Card, KPI, PageHeader } from '../ui/primitives';
 import { Icons } from '../ui/icons';
-import { formatarMoeda } from '@churrascaria/shared';
+import { formatarMoeda } from '@perseu/shared';
 import { api } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
 import { usePeriodo, periodoParams } from '../periodo/PeriodoContext';

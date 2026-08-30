@@ -1,5 +1,5 @@
-import { severidadeValidade, severidadeAtraso, calcularDiasAtraso, formatarMoeda } from '@churrascaria/shared';
-import type { SeveridadeAlerta } from '@churrascaria/shared';
+import { severidadeValidade, severidadeAtraso, calcularDiasAtraso, formatarMoeda } from '@perseu/shared';
+import type { SeveridadeAlerta } from '@perseu/shared';
 import { prisma } from '../../db/prisma.js';
 import { rodarReposicaoEstoque } from '../estoque/reposicao.service.js';
 import { notificarAlertasCriticos, enviarResumoDiario } from '../notify/notificacoes.service.js';

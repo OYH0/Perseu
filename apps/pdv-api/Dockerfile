@@ -23,7 +23,7 @@ COPY apps/mobile/package.json        apps/mobile/
 COPY packages/shared/package.json    packages/shared/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/config/package.json    packages/config/
-RUN npm ci --workspace @churrascaria/pdv-api --include-workspace-root
+RUN npm ci --workspace @perseu/pdv-api --include-workspace-root
 # garante o diretório: nem todo workspace tem node_modules local (depende do
 # hoisting), e um COPY de caminho inexistente quebraria o build
 RUN mkdir -p /app/apps/pdv-api/node_modules

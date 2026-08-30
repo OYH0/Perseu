@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Modal } from '../../ui/Modal';
 import { Button, Input, Select } from '../../ui/primitives';
-import { FORMAS_PAGAMENTO, formatarMoeda, calcularValorPago } from '@churrascaria/shared';
+import { FORMAS_PAGAMENTO, formatarMoeda, calcularValorPago } from '@perseu/shared';
 
 export interface PagamentoInput {
   valor: number;

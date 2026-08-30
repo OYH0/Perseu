@@ -1,5 +1,5 @@
 {
-  "name": "@churrascaria/contracts",
+  "name": "@perseu/contracts",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -12,7 +12,7 @@
     "lint": "eslint src"
   },
   "devDependencies": {
-    "@churrascaria/config": "*",
+    "@perseu/config": "*",
     "typescript": "^5.7.2"
   },
   "dependencies": {

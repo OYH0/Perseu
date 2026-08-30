@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Badge, Button, Card, KPI, PageHeader } from '../ui/primitives';
 import { Icons } from '../ui/icons';
-import { formatarMoeda } from '@churrascaria/shared';
+import { formatarMoeda } from '@perseu/shared';
 import { api, downloadPdf } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
 

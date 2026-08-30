@@ -13,7 +13,7 @@
  * Toda confirmação humana vira aprendizado (descrição + código do fornecedor) —
  * a próxima nota daquele fornecedor reconhece sozinha.
  */
-import { normalizarDescricaoProduto, similaridadeDescricao } from '@churrascaria/shared';
+import { normalizarDescricaoProduto, similaridadeDescricao } from '@perseu/shared';
 import { prisma } from '../../db/prisma.js';
 
 export const LIMIAR_AUTO = 0.85;     // ≥ → vincula automaticamente

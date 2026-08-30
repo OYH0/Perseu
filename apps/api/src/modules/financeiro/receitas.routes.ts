@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { receitaSchema, recebimentoReceitaSchema, parseDataLocal, saldoPendente } from '@churrascaria/shared';
+import { receitaSchema, recebimentoReceitaSchema, parseDataLocal, saldoPendente } from '@perseu/shared';
 import type { Prisma } from '@prisma/client';
 import { registrarAuditoria } from '../audit/audit.service.js';
 import { prisma } from '../../db/prisma.js';

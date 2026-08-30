@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, Card, Input, PageHeader, Select, tdStyle, thStyle } from '../ui/primitives';
 import { Modal, ConfirmDialog } from '../ui/Modal';
 import { Icons } from '../ui/icons';
-import { calcularInfoItem } from '@churrascaria/shared';
+import { calcularInfoItem } from '@perseu/shared';
 import { api, type Paginated } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
 import { useGrupo } from '../grupo/GrupoContext';

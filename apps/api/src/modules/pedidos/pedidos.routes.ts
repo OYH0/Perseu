@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { pedidoSchema, pedidoItensSchema, cancelarPedidoSchema, parseDataLocal } from '@churrascaria/shared';
-import type { StatusPedido } from '@churrascaria/shared';
+import { pedidoSchema, pedidoItensSchema, cancelarPedidoSchema, parseDataLocal } from '@perseu/shared';
+import type { StatusPedido } from '@perseu/shared';
 import { prisma } from '../../db/prisma.js';
 import { type JwtPayload, podeAcessarEmpresa } from '../../middleware/auth.js';
 import { escopoEmpresa, ehDev } from '../../middleware/auth.js';

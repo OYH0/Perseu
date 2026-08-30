@@ -16,7 +16,7 @@
  * o que ele faria sem esta função. Nunca é pior que o estado anterior.
  */
 import { inflateSync } from 'node:zlib';
-import { chavePlausivel } from '@churrascaria/shared';
+import { chavePlausivel } from '@perseu/shared';
 
 /** Descomprime todos os streams que forem Flate; devolve o conteúdo concatenado. */
 function conteudoDosStreams(pdf: Buffer): string {

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Button, Input, Select } from '../../ui/primitives';
 import { useCategorias } from '../../grupo/useCategorias';
 import { CentroCustoSelect } from '../financeiro/CentroCustoSelect';
-import { FORMAS_PAGAMENTO, calcularValorPago, formatarMoeda } from '@churrascaria/shared';
+import { FORMAS_PAGAMENTO, calcularValorPago, formatarMoeda } from '@perseu/shared';
 
 export type DespesaStatus = 'Pendente' | 'Pago' | 'Parcelado' | 'Atrasado' | 'Cancelado';
 

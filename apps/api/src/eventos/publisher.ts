@@ -1,10 +1,10 @@
 /**
  * CRM → ecossistema: publica eventos de domínio na fila do barramento.
- * O CRM não conhece o PDV — só emite eventos padronizados (@churrascaria/contracts).
+ * O CRM não conhece o PDV — só emite eventos padronizados (@perseu/contracts).
  * Best-effort: falha de publicação nunca derruba a requisição do CRM.
  */
 import { Queue } from 'bullmq';
-import { FILA_CRM_PARA_PDV, OPCOES_PUBLICACAO, criarEvento, type ProdutoUpsert, type ClienteUpsert, type EmpresaUpsert, type OperadorUpsert, type TipoEvento } from '@churrascaria/contracts';
+import { FILA_CRM_PARA_PDV, OPCOES_PUBLICACAO, criarEvento, type ProdutoUpsert, type ClienteUpsert, type EmpresaUpsert, type OperadorUpsert, type TipoEvento } from '@perseu/contracts';
 
 const connection = {
   host: process.env['REDIS_HOST'] ?? 'localhost',

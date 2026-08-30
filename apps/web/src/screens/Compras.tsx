@@ -4,7 +4,7 @@ import { api, type Paginated } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
 import { useGrupo } from '../grupo/GrupoContext';
 import { Badge, Button, Card, Input, PageHeader, thStyle, tdStyle } from '../ui/primitives';
-import { formatarMoeda } from '@churrascaria/shared';
+import { formatarMoeda } from '@perseu/shared';
 import { Modal } from '../ui/Modal';
 import { Segmented } from '../ui/Segmented';
 import { ScannerNota } from '../ui/ScannerNota';

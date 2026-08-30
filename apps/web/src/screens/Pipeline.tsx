@@ -4,7 +4,7 @@ import { api } from '../lib/api';
 import { Badge, Button, Input, PageHeader, Select } from '../ui/primitives';
 import { Modal } from '../ui/Modal';
 import { Icons } from '../ui/icons';
-import { formatarMoeda } from '@churrascaria/shared';
+import { formatarMoeda } from '@perseu/shared';
 import { useAuth } from '../auth/AuthContext';
 
 interface Oportunidade {

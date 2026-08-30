@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { fornecedorSchema } from '@churrascaria/shared';
+import { fornecedorSchema } from '@perseu/shared';
 import { prisma } from '../../db/prisma.js';
 import { type JwtPayload, podeAcessarEmpresa } from '../../middleware/auth.js';
 import { escopoEmpresa } from '../../middleware/auth.js';

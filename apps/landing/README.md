@@ -15,8 +15,8 @@ zero JS de framework (Lighthouse 95+), apenas dois pontos dinâmicos:
 ## Rodar
 
 ```powershell
-npm run dev -w @churrascaria/landing   # http://localhost:5175 (proxy /api -> :3001)
-npm run build -w @churrascaria/landing # build estático em dist/
+npm run dev -w @perseu/landing   # http://localhost:5175 (proxy /api -> :3001)
+npm run build -w @perseu/landing # build estático em dist/
 ```
 
 ## Produção

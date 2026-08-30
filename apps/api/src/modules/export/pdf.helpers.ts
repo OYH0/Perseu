@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { formatarMoeda } from '@churrascaria/shared';
+import { formatarMoeda } from '@perseu/shared';
 
 export interface PdfRow {
   cols: (string | number)[];

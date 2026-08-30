@@ -8,7 +8,7 @@
  * - reconcilia a réplica do PDV (produto.upsert) e métricas do cliente.
  * Idempotente por id do evento (cada devolução gera um evento único).
  */
-import { vendaDevolvidaSchema, type Evento } from '@churrascaria/contracts';
+import { vendaDevolvidaSchema, type Evento } from '@perseu/contracts';
 import { prisma } from '../db/prisma.js';
 import { publicarProdutoUpsert, produtoDeItem } from './publisher.js';
 import { recalcularMetricasCliente } from './metricas-cliente.js';

@@ -1,5 +1,5 @@
 import { Queue, Worker } from 'bullmq';
-import { proximaGeracaoApos } from '@churrascaria/shared';
+import { proximaGeracaoApos } from '@perseu/shared';
 import { prisma } from '../db/prisma.js';
 
 const QUEUE_NAME = 'recorrencias';

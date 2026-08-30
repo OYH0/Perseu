@@ -20,7 +20,7 @@ COPY apps/mobile/package.json        apps/mobile/
 COPY packages/shared/package.json    packages/shared/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/config/package.json    packages/config/
-RUN npm ci --workspace @churrascaria/web --include-workspace-root
+RUN npm ci --workspace @perseu/web --include-workspace-root
 COPY packages/ ./packages/
 COPY apps/web/ ./apps/web/
 RUN cd apps/web && npx vite build

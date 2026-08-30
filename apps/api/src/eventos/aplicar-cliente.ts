@@ -5,7 +5,7 @@
  * - republica cliente.upsert (canônico) para a réplica do PDV.
  * Idempotente via EventoProcessado.
  */
-import { clienteCriadoSchema, type Evento } from '@churrascaria/contracts';
+import { clienteCriadoSchema, type Evento } from '@perseu/contracts';
 import { prisma } from '../db/prisma.js';
 import { publicarClienteUpsert, clienteUpsertDe } from './publisher.js';
 

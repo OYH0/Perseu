@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Modal } from '../../ui/Modal';
 import { Badge } from '../../ui/primitives';
-import { formatarMoeda } from '@churrascaria/shared';
+import { formatarMoeda } from '@perseu/shared';
 import { api } from '../../lib/api';
 
 interface Movimento {

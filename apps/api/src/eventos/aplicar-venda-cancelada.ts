@@ -7,7 +7,7 @@
  * - reconcilia a réplica do PDV (produto.upsert).
  * Idempotente por id do evento e por status do pedido.
  */
-import { vendaCanceladaSchema, type Evento } from '@churrascaria/contracts';
+import { vendaCanceladaSchema, type Evento } from '@perseu/contracts';
 import { prisma } from '../db/prisma.js';
 import { publicarProdutoUpsert, produtoDeItem } from './publisher.js';
 import { recalcularMetricasCliente } from './metricas-cliente.js';

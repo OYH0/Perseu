@@ -4,7 +4,7 @@ import { api, type Paginated, downloadPdf } from '../lib/api';
 import { Avatar, Badge, Button, Card, Input, KPI, PageHeader, Select, tdStyle, thStyle } from '../ui/primitives';
 import { Modal, ConfirmDialog } from '../ui/Modal';
 import { Icons } from '../ui/icons';
-import { formatarMoeda } from '@churrascaria/shared';
+import { formatarMoeda } from '@perseu/shared';
 import { useAuth } from '../auth/AuthContext';
 import { ClienteForm, type ClienteFormValues } from './crm/ClienteForm';
 

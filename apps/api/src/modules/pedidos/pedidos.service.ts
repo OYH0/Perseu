@@ -1,5 +1,5 @@
-import { transicaoValida, gerarNumeroPedido } from '@churrascaria/shared';
-import type { StatusPedido } from '@churrascaria/shared';
+import { transicaoValida, gerarNumeroPedido } from '@perseu/shared';
+import type { StatusPedido } from '@perseu/shared';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../db/prisma.js';
 

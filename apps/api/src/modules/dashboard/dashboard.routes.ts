@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { prisma } from '../../db/prisma.js';
 import { redis } from '../../db/redis.js';
-import { calcularJuros, estaAtrasado, MESES_ABREV, mesInicialDoGrafico } from '@churrascaria/shared';
+import { calcularJuros, estaAtrasado, MESES_ABREV, mesInicialDoGrafico } from '@perseu/shared';
 import { ehDev, type JwtPayload } from '../../middleware/auth.js';
 import { getPeriodoBounds, type PeriodoModo } from '../../lib/periodo.js';
 

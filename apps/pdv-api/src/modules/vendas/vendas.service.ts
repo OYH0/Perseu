@@ -5,7 +5,7 @@
  */
 import { prisma } from '../../db/prisma.js';
 import { enfileirar, drenarOutbox } from '../../eventos/outbox.js';
-import type { VendaRealizada, VendaDevolvida } from '@churrascaria/contracts';
+import type { VendaRealizada, VendaDevolvida } from '@perseu/contracts';
 
 export class VendaError extends Error {
   constructor(public statusCode: number, message: string, public code?: string) { super(message); }

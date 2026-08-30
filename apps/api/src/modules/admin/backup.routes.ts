@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { validarBackup, contarTotais, totalRegistros, type BackupEnvelope } from '@churrascaria/shared';
+import { validarBackup, contarTotais, totalRegistros, type BackupEnvelope } from '@perseu/shared';
 import { prisma } from '../../db/prisma.js';
 import { ehDev, podeAcessarEmpresa, type JwtPayload } from '../../middleware/auth.js';
 import { registrarAuditoria } from '../audit/audit.service.js';

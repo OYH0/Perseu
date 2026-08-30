@@ -28,7 +28,7 @@
 ## 3. Primeira instalação
 
 ```bash
-git clone <repo> && cd churrascaria-system
+git clone <repo> && cd perseu
 cp .env.producao.example .env.producao
 # Gere segredos fortes (a API RECUSA subir em produção com JWT_SECRET fraco):
 openssl rand -base64 48   # → JWT_SECRET

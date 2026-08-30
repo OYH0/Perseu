@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import {
   calcularMargem, calcularROI, calcularPercentuaisEmpresa, MESES_ABREV, mesInicialDoGrafico,
   classificarDespesaDRE, montarDRE, type GrupoDespesaDRE,
-} from '@churrascaria/shared';
+} from '@perseu/shared';
 import { prisma } from '../../db/prisma.js';
 import { ehDev, type JwtPayload } from '../../middleware/auth.js';
 import { getPeriodoBounds, type PeriodoModo, type PeriodoBounds } from '../../lib/periodo.js';

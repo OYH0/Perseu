@@ -1,7 +1,7 @@
 /** Autenticação do PDV — operador autenticado por código + PIN (JWT próprio). */
 import jwt from '@fastify/jwt';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { temPermissao, type Papel, type Permissao } from '@churrascaria/contracts';
+import { temPermissao, type Papel, type Permissao } from '@perseu/contracts';
 
 export interface OperadorToken {
   sub: string;            // operadorId

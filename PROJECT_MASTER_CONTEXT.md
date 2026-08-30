@@ -19,7 +19,7 @@
 
 ## 1. Visão Geral do Projeto
 
-- **Nome:** `churrascaria-system` (package raiz) `[V]`. Produto comercial referido como **"Perseu"** (ERP+CRM white-label, multi-tenant) `[I — nome de produto não aparece no código; vem do contexto do projeto]`.
+- **Nome:** `perseu` (package raiz) `[V]`. ERP+CRM white-label multi-tenant. O escopo npm dos workspaces é `@perseu/*`. `[V — 2026-08-30]`
 - **Objetivo principal:** plataforma SaaS de gestão (ERP + CRM) **white-label e multiempresa**, vendida a grupos (tenants), com um **PDV offline-first** acoplado por eventos. `[V — schema Grupo/Empresa/Plano/Assinatura, ADRs]`
 - **Problema que resolve:** centralizar estoque, financeiro, compras, CRM, RH e vendas de redes de food-service (e, por ser white-label, outros segmentos), eliminando redigitação — ver ADR-016 (Compras como motor). `[V]`
 - **Público-alvo:** redes/grupos com múltiplas empresas e lojas (o seed de volume cria um grupo fictício com três lojas). `[V — README]`
@@ -100,7 +100,7 @@ flowchart TB
 - **Frontend Web:** `apps/web` (React 18 + Vite 6 + TanStack Query + react-router). `[V]`
 - **Mobile:** `apps/mobile` (Expo ~56, React Native 0.85, expo-router). `[V]`
 - **Backend(s):** `apps/api` (CRM/ERP) e `apps/pdv-api` (PDV) — ambos Fastify 4 + Prisma 6. `[V]`
-- **Banco:** PostgreSQL 16 (compartilhado; `pdv-api` usa `@churrascaria/contracts` e Prisma). `[V — docker-compose, package.json]`
+- **Banco:** PostgreSQL 16 (compartilhado; `pdv-api` usa `@perseu/contracts` e Prisma). `[V — docker-compose, package.json]`
 - **Cache/Filas:** Redis 7 (rate-limit, revogação de acesso, BullMQ). `[V]`
 - **Storage:** filesystem local via `@fastify/static` (`/uploads`). `[V — dep + ADR]` Sem S3/cloud storage `[NV]`.
 - **Serviços externos:** Resend (e-mail, opcional/no-op sem `RESEND_API_KEY`), Expo Push (mobile). `[V — .env.example, código notify]`
@@ -115,7 +115,7 @@ flowchart TB
 - Estado/dados: **TanStack Query v5** (sem Redux/Zustand). HTTP: **axios**.
 - Roteamento: **react-router-dom v6**.
 - UI: **componentes próprios** (`apps/web/src/ui` + `packages/ui`); **sem** lib de UI externa (MUI/Chakra). `[I]`
-- Validação: **zod** (via `@churrascaria/shared`). Gráficos: **não há lib** dedicada → SVG/markup próprios `[I]`.
+- Validação: **zod** (via `@perseu/shared`). Gráficos: **não há lib** dedicada → SVG/markup próprios `[I]`.
 - QR: **html5-qrcode**. E2E: **Playwright**.
 
 ### Mobile (`apps/mobile`)
@@ -132,7 +132,7 @@ flowchart TB
 - Testes: **vitest**.
 
 ### PDV (`apps/pdv-api` / `apps/pdv-web`)
-- pdv-api: Fastify 4 + Prisma 6 + bullmq + ioredis + @fastify/jwt + zod; consome `@churrascaria/contracts`. `[V]`
+- pdv-api: Fastify 4 + Prisma 6 + bullmq + ioredis + @fastify/jwt + zod; consome `@perseu/contracts`. `[V]`
 - pdv-web: React 18 + Vite 6, **deps mínimas** (react/react-dom apenas) → muito inicial. `[V]`
 
 ### Banco de Dados
@@ -149,7 +149,7 @@ flowchart TB
 ## 4. Estrutura de Diretórios `[V]`
 
 ```
-churrascaria-system/
+perseu/
 ├─ apps/
 │  ├─ api/         # Backend CRM/ERP (Fastify+Prisma). src/modules/* + prisma/ + tests/
 │  ├─ web/         # Frontend CRM/ERP (React/Vite). src/{screens,ui,auth,layout,lib,periodo,grupo}
@@ -355,7 +355,7 @@ grupo — o tipo mentia), `CategoriaCarnes`/`CategoriaEstoqueSeco`/… (0 usos),
 legadas nomeadas com os estoques daquele cliente, e placeholders que davam exemplo de
 ramo em vez de dizer o que o campo quer.
 
-**Decidido NÃO mexer, com motivo:** o escopo npm `@churrascaria/*` (interno, só dev vê;
+**Decidido NÃO mexer, com motivo:** o escopo npm `@perseu/*` (interno, só dev vê;
 renomear toca todos os imports do monorepo sem ganho para o usuário — vale como decisão
 separada); `apps/api/src/db/seed.ts` (é a demo de um cliente fictício específico, e uma
 demo precisa ser sobre *algo* — diferente de um padrão oferecido a todo tenant);
@@ -449,7 +449,7 @@ demo precisa ser sobre *algo* — diferente de um padrão oferecido a todo tenan
 
 **Baixa**
 - Matriz RBAC da UI não expõe ação `exportar` (backend aceita). `[V — turno anterior]`
-- **Escopo npm `@churrascaria/*` e `Descongelamento`**: resíduos assumidos da origem, com motivo registrado em §9.6. Nenhum é visível ao cliente; viram trabalho quando houver razão melhor que estética. `[V]`
+- **Escopo npm `@perseu/*` e `Descongelamento`**: resíduos assumidos da origem, com motivo registrado em §9.6. Nenhum é visível ao cliente; viram trabalho quando houver razão melhor que estética. `[V]`
 - **Contratos do Mobile escritos à mão** divergem da API sem o TypeScript perceber (§9 Mobile) — 5 bugs até agora. Mover para `packages/contracts` fecharia a classe inteira. `[V]`
 - Edição de permissão só vale no próximo login (decisão consciente). `[V]`
 
@@ -483,4 +483,4 @@ demo precisa ser sobre *algo* — diferente de um padrão oferecido a todo tenan
 
 - Este arquivo é **memória permanente**: ao concluir uma frente, atualize §14/§15 e os ADRs (`ARCHITECTURE_DECISIONS.md`, fonte primária das decisões 001-019).
 - **O que NÃO foi verificado nesta auditoria** (para um próximo passe): endpoints completos por módulo; telas do PDV-web (as do Mobile foram auditadas em 2026-08-29, §9); `npm audit`/`outdated`/dead-code; profiling de performance; conteúdo de `apps/landing`, `packages/ui`, `packages/contracts` (apenas propósito inferido); o arquivo `spec-driven-system.md` (referenciado, não localizado).
-- Para verificação independente: `git log --oneline origin/develop`, `git show <hash>`, `npm run -w @churrascaria/api test`, Swagger em `/docs` (dev).
+- Para verificação independente: `git log --oneline origin/develop`, `git show <hash>`, `npm run -w @perseu/api test`, Swagger em `/docs` (dev).

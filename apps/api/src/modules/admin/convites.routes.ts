@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { conviteSchema, aceitarConviteSchema, validarSenhaForte } from '@churrascaria/shared';
+import { conviteSchema, aceitarConviteSchema, validarSenhaForte } from '@perseu/shared';
 import { prisma } from '../../db/prisma.js';
 import { type JwtPayload, podeAcessarEmpresa } from '../../middleware/auth.js';
 import { type EmailInput } from '../notify/notify.service.js';

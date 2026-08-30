@@ -30,9 +30,9 @@ jobs:
           cache: 'npm'
       - run: npm ci
       - name: Typecheck shared
-        run: npm run -w @churrascaria/shared build
+        run: npm run -w @perseu/shared build
       - name: Test shared
-        run: npm run -w @churrascaria/shared test
+        run: npm run -w @perseu/shared test
 
   api-tests:
     name: API integration tests
@@ -62,7 +62,7 @@ jobs:
           cache: 'npm'
       - run: npm ci
       - name: Prisma generate
-        run: npm run -w @churrascaria/api db:generate
+        run: npm run -w @perseu/api db:generate
       - name: Apply migrations
         working-directory: apps/api
         run: npx prisma migrate deploy
@@ -70,7 +70,7 @@ jobs:
         working-directory: apps/api
         run: npx tsc --noEmit
       - name: Integration tests
-        run: npm run -w @churrascaria/api test
+        run: npm run -w @perseu/api test
 
   web-build:
     name: Web typecheck + build
@@ -83,9 +83,9 @@ jobs:
           cache: 'npm'
       - run: npm ci
       - name: Prisma generate (needed for shared/api types)
-        run: npm run -w @churrascaria/api db:generate
+        run: npm run -w @perseu/api db:generate
       - name: Typecheck + build web
-        run: npm run -w @churrascaria/web build
+        run: npm run -w @perseu/web build
 
   e2e:
     name: E2E Playwright
@@ -121,7 +121,7 @@ jobs:
           cache: 'npm'
       - run: npm ci
       - name: Prisma generate
-        run: npm run -w @churrascaria/api db:generate
+        run: npm run -w @perseu/api db:generate
       - name: Migrate + seed (dev DB)
         working-directory: apps/api
         run: |

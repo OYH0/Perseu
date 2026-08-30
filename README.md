@@ -57,19 +57,19 @@ cd apps/web && npm run dev    # Web em :5173
 ## Testes
 
 ```bash
-npm run -w @churrascaria/shared test     # 209 testes unit (21 arquivos) — sem banco
-npm run -w @churrascaria/api test        # 242 testes integração (37 arquivos)
-npm run -w @churrascaria/pdv-api test    #  65 testes integração PDV (9 arquivos)
-npm run -w @churrascaria/web test        #   9 testes unit do front (1 arquivo)
-npm run -w @churrascaria/web test:e2e    #   7 testes E2E Playwright (exige API :3001 + web :5173 no ar)
+npm run -w @perseu/shared test     # 209 testes unit (21 arquivos) — sem banco
+npm run -w @perseu/api test        # 242 testes integração (37 arquivos)
+npm run -w @perseu/pdv-api test    #  65 testes integração PDV (9 arquivos)
+npm run -w @perseu/web test        #   9 testes unit do front (1 arquivo)
+npm run -w @perseu/web test:e2e    #   7 testes E2E Playwright (exige API :3001 + web :5173 no ar)
 ```
 
 Contagens conferidas em 2026-08-27 (suítes acima executadas, todas verdes; a E2E precisa
 dos serviços no ar). Rodar um arquivo ou um caso:
 
 ```bash
-npm run -w @churrascaria/api test -- tests/compras.test.ts
-npm run -w @churrascaria/api test -- -t "trecho do nome do caso"
+npm run -w @perseu/api test -- tests/compras.test.ts
+npm run -w @perseu/api test -- -t "trecho do nome do caso"
 ```
 
 Bancos de teste: `churrascaria_test` (CRM) e `pdv_test` (PDV), separados do dev e criados

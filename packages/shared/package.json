@@ -1,5 +1,5 @@
 {
-  "name": "@churrascaria/shared",
+  "name": "@perseu/shared",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -18,7 +18,7 @@
     "test:watch": "vitest"
   },
   "devDependencies": {
-    "@churrascaria/config": "*",
+    "@perseu/config": "*",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"
   },

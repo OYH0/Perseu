@@ -9,7 +9,7 @@
  * e a função nunca derruba o job que a invoca.
  */
 import { prisma } from '../../db/prisma.js';
-import { formatarMoeda } from '@churrascaria/shared';
+import { formatarMoeda } from '@perseu/shared';
 import { enviarEmail, enviarPush } from './notify.service.js';
 
 interface ConfigAutomacoes {

@@ -14,7 +14,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 
 // Nome explícito ANTES de qualquer getPath: empacotado, o Electron derivaria o
-// userData de "@churrascaria/desktop" (nome do pacote no monorepo) e a config
+// userData de "@perseu/desktop" (nome do pacote no monorepo) e a config
 // cairia numa pasta diferente da do modo dev. Fixando aqui, o caminho é sempre
 // %APPDATA%/Perseu — em dev e em produção.
 app.setName('Perseu');

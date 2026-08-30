@@ -5,7 +5,7 @@ import { Badge, Button, Card, Input, PageHeader, Select } from '../ui/primitives
 import { Icons } from '../ui/icons';
 import { api } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
-import { validarSenhaForte } from '@churrascaria/shared';
+import { validarSenhaForte } from '@perseu/shared';
 
 /**
  * Configurações — painel seccionado (estilo SaaS). Cada seção é isolada; a navegação

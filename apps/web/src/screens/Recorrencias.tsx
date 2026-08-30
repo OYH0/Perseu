@@ -4,7 +4,7 @@ import { api } from '../lib/api';
 import { Badge, Button, Card, Input, PageHeader, Select, tdStyle, thStyle } from '../ui/primitives';
 import { Modal, ConfirmDialog } from '../ui/Modal';
 import { Icons } from '../ui/icons';
-import { formatarMoeda } from '@churrascaria/shared';
+import { formatarMoeda } from '@perseu/shared';
 import { useAuth } from '../auth/AuthContext';
 import { useCategorias } from '../grupo/useCategorias';
 

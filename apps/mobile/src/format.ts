@@ -1,4 +1,4 @@
-import { formatarMoeda } from '@churrascaria/shared';
+import { formatarMoeda } from '@perseu/shared';
 
 /** R$ 1.234,56 — reusa a formatação canônica do pacote shared. */
 export const fmtMoeda = (n: number) => formatarMoeda(n);

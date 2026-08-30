@@ -3,7 +3,7 @@ import { Html5Qrcode } from 'html5-qrcode';
 import { Modal } from './Modal';
 import { Button, Input } from './primitives';
 import { Icons } from './icons';
-import { extrairChaveNFe, parseChaveNFe, type ChaveNFe } from '@churrascaria/shared';
+import { extrairChaveNFe, parseChaveNFe, type ChaveNFe } from '@perseu/shared';
 
 /**
  * Leitor de chave de acesso (QR da DANFE, imagem ou digitação).

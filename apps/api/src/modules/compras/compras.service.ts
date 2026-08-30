@@ -13,7 +13,7 @@ import { prisma } from '../../db/prisma.js';
 import { registrarAuditoria } from '../audit/audit.service.js';
 import { proximoNumeroPedido } from '../pedidos/pedidos.service.js';
 import { custoMedioPonderado } from './custo.service.js';
-import { unidadesCompativeis, conferirParcelas } from '@churrascaria/shared';
+import { unidadesCompativeis, conferirParcelas } from '@perseu/shared';
 import { sugerirVinculo, registrarAprendizado } from './matching.service.js';
 import { extrairDeXml, type ExtracaoDocumento } from './extrator.js';
 
@@ -494,7 +494,7 @@ export async function aprovarDocumento(
 
 /** Aprendizado dentro da transação (mesma lógica do matching.service, sem novo client). */
 async function registrarAprendizadoTrx(trx: Prisma.TransactionClient, empresaId: string, descricaoNota: string, produtoId: string, fornecedorCnpj: string | null, codigoFornecedor: string | null) {
-  const { normalizarDescricaoProduto } = await import('@churrascaria/shared');
+  const { normalizarDescricaoProduto } = await import('@perseu/shared');
   const descricaoNorm = normalizarDescricaoProduto(descricaoNota);
   if (!descricaoNorm) return;
   await trx.vinculoProdutoFornecedor.upsert({

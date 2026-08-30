@@ -10,7 +10,7 @@ import {
   tonsPorCategoria,
   tomDe,
   type ChaveNFe,
-} from '@churrascaria/shared';
+} from '@perseu/shared';
 import { api, downloadPdf, type Paginated } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
 import { DespesaForm, type DespesaFormValues, type DespesaStatus } from './despesas/DespesaForm';

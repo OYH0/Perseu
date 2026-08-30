@@ -1,5 +1,5 @@
 // Metro config para monorepo (Expo + npm workspaces).
-// Permite que o app resolva e transpile pacotes do workspace (ex: @churrascaria/shared).
+// Permite que o app resolva e transpile pacotes do workspace (ex: @perseu/shared).
 const { getDefaultConfig } = require('expo/metro-config');
 const path = require('path');
 

@@ -2,7 +2,7 @@
  * Vigia de alertas críticos — o que transforma um registro no banco em aviso.
  *
  * Consulta os críticos PENDENTES de tempos em tempos e anuncia os que chegaram
- * desde a última olhada (a decisão é pura: `decidirAnuncio`, em @churrascaria/shared).
+ * desde a última olhada (a decisão é pura: `decidirAnuncio`, em @perseu/shared).
  *
  * ── Onde o aviso aparece ──
  * **A notificação do sistema operacional é o canal principal, sempre** — como em
@@ -25,7 +25,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { decidirAnuncio, type AlertaAnunciavel } from '@churrascaria/shared';
+import { decidirAnuncio, type AlertaAnunciavel } from '@perseu/shared';
 import { api } from '../lib/api';
 import { useToasts } from '../ui/Toasts';
 

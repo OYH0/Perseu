@@ -20,7 +20,7 @@ A configuração fica em `%APPDATA%\Perseu\config.json`.
 
 ```bash
 npm install                                   # na raiz do monorepo
-npm run build:win -w @churrascaria/desktop    # gera em apps/desktop/release/
+npm run build:win -w @perseu/desktop    # gera em apps/desktop/release/
 ```
 
 Saída:

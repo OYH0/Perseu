@@ -13,7 +13,7 @@ O sistema tem **2 produtos independentes** que sobem juntos:
 | Redis | localhost:6379 | Fila de eventos (via Docker) |
 
 > A landing é opcional no dia a dia — suba quando quiser mexer no site:
-> `npm run dev -w @churrascaria/landing` (precisa da CRM API de pé para planos/leads).
+> `npm run dev -w @perseu/landing` (precisa da CRM API de pé para planos/leads).
 
 ---
 
@@ -27,7 +27,7 @@ O sistema tem **2 produtos independentes** que sobem juntos:
 
 ## Primeira vez (setup — só na 1ª execução)
 
-Abra o **PowerShell** na pasta do projeto (`C:\Users\oyh01\Projetos\churrascaria-system`) e rode, na ordem:
+Abra o **PowerShell** na pasta do projeto (`C:\Users\oyh01\Projetos\Perseu`) e rode, na ordem:
 
 ```powershell
 # 1. Instalar dependências (todas as apps de uma vez)

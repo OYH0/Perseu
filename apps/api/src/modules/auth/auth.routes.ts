@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { loginSchema, alterarSenhaSchema, perfilSchema, validarSenhaForte } from '@churrascaria/shared';
+import { loginSchema, alterarSenhaSchema, perfilSchema, validarSenhaForte } from '@perseu/shared';
 import { enfileirarEmail } from '../notify/email.queue.js';
 import type { EmailInput } from '../notify/notify.service.js';
 import {

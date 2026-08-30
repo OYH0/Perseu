@@ -5,7 +5,7 @@
  * reenvia quando a conexão voltar. Garante "ao menos uma vez" (idempotência no CRM).
  */
 import type { Prisma, PrismaClient } from '../../generated/prisma/index.js';
-import { criarEvento, type TipoEvento, type Evento } from '@churrascaria/contracts';
+import { criarEvento, type TipoEvento, type Evento } from '@perseu/contracts';
 import { prisma } from '../db/prisma.js';
 import { publicarParaCrm } from './bus.js';
 

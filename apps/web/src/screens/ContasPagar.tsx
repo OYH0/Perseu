@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, Card, Input, PageHeader, Select, tdStyle, thStyle, KPI } from '../ui/primitives';
 import { Modal } from '../ui/Modal';
 import { Icons } from '../ui/icons';
-import { formatarMoeda } from '@churrascaria/shared';
+import { formatarMoeda } from '@perseu/shared';
 import { api, type Paginated } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
 import { useCategorias } from '../grupo/useCategorias';

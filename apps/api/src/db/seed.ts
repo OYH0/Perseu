@@ -11,7 +11,7 @@
  */
 import bcrypt from 'bcryptjs';
 import { PrismaClient } from '@prisma/client';
-import { gerarNumeroPedido } from '@churrascaria/shared';
+import { gerarNumeroPedido } from '@perseu/shared';
 
 const prisma = new PrismaClient();
 

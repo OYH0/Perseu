@@ -9,7 +9,7 @@ import { useAuth } from '../../src/auth';
 import { useItensEstoque, useEstoqueResumo, type ItemEstoque } from '../../src/data';
 import { ItemSheet } from '../../src/sheets';
 import { ItemAcoes } from '../../src/estoque-acoes';
-import { tonsPorCategoria, tomDe } from '@churrascaria/shared';
+import { tonsPorCategoria, tomDe } from '@perseu/shared';
 
 function statusCor(it: ItemEstoque): string {
   const s = it.status?.toLowerCase() ?? '';

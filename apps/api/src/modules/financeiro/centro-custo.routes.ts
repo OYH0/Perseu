@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { rollupCentros, idsComDescendentes, movimentoValido, type CentroBase } from '@churrascaria/shared';
+import { rollupCentros, idsComDescendentes, movimentoValido, type CentroBase } from '@perseu/shared';
 import { prisma } from '../../db/prisma.js';
 import { podeAcessarEmpresa, type JwtPayload } from '../../middleware/auth.js';
 import { getPeriodoBounds, type PeriodoModo, type PeriodoBounds } from '../../lib/periodo.js';

@@ -4,7 +4,7 @@
  * por id do evento. Depois RE-PUBLICA o produto (produto.upsert) para a réplica do
  * PDV reconciliar o estoque com o valor autoritativo do CRM.
  */
-import { vendaRealizadaSchema, type Evento } from '@churrascaria/contracts';
+import { vendaRealizadaSchema, type Evento } from '@perseu/contracts';
 import { prisma } from '../db/prisma.js';
 import { proximoNumeroPedido } from '../modules/pedidos/pedidos.service.js';
 import { publicarProdutoUpsert, produtoDeItem } from './publisher.js';

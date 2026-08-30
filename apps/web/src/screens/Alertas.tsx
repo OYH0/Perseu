@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, Card, KPI, PageHeader, Select } from '../ui/primitives';
 import { Icons } from '../ui/icons';
-import { formatarRelativo } from '@churrascaria/shared';
+import { formatarRelativo } from '@perseu/shared';
 import { api, type Paginated } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
 

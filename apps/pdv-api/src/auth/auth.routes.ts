@@ -3,7 +3,7 @@ import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../db/prisma.js';
 import { autorizadoNaEmpresa, assinarAprovacao } from './auth.js';
-import { temPermissao, permissoesDoPapel, ACAO_PERMISSAO, type Papel } from '@churrascaria/contracts';
+import { temPermissao, permissoesDoPapel, ACAO_PERMISSAO, type Papel } from '@perseu/contracts';
 
 const loginSchema = z.object({ codigo: z.string().min(1), pin: z.string().min(1) });
 const supervisorSchema = z.object({

@@ -1,5 +1,5 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
-import type { Papel, Modulo, Acao } from '@churrascaria/shared';
+import type { Papel, Modulo, Acao } from '@perseu/shared';
 
 /** Papéis de PLATAFORMA (ADR-013). Hoje só 'dev' tem poderes; demais são reservados. */
 export type PapelSistema = 'dev' | 'suporte' | 'auditoria';

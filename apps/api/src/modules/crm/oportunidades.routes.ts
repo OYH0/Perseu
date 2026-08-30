@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { oportunidadeSchema, moverEtapaSchema, parseDataLocal } from '@churrascaria/shared';
+import { oportunidadeSchema, moverEtapaSchema, parseDataLocal } from '@perseu/shared';
 import { prisma } from '../../db/prisma.js';
 import { type JwtPayload, podeAcessarEmpresa } from '../../middleware/auth.js';
 import { escopoEmpresa } from '../../middleware/auth.js';
