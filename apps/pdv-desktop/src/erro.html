@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" /><title>PerseuPDV — Sem conexão</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+         background:#0A0A0F; color:#E8E8ED; font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif; padding:24px; }
+  .card { max-width:460px; text-align:center; }
+  h1 { font-size:17px; margin:0 0 8px; }
+  p { font-size:13px; color:#8A8A99; line-height:1.6; margin:0 0 6px; }
+  code { background:#14141B; padding:2px 6px; border-radius:5px; font-size:12px; color:#C0C0CC; }
+  button { margin-top:18px; padding:10px 18px; border:0; border-radius:8px; background:#22C55E;
+           color:#fff; font-size:13px; font-weight:600; cursor:pointer; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Não foi possível conectar ao servidor</h1>
+    <p id="detalhe"></p>
+    <p>Verifique se o servidor da loja está ligado e se este caixa tem acesso à rede dele.</p>
+    <button onclick="location.reload()">Tentar novamente</button>
+  </div>
+<script>
+  const p = new URLSearchParams(location.search);
+  document.getElementById('detalhe').innerHTML =
+    'Motivo: <code>' + (p.get('motivo') || 'desconhecido') + '</code><br>Endereço: <code>' + (p.get('url') || '-') + '</code>';
+</script>
+</body>
+</html>

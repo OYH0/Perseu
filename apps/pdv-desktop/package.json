@@ -1,0 +1,55 @@
+{
+  "name": "@perseu/pdv-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PerseuPDV Desktop — aplicativo de caixa (shell Electron sobre o PDV web)",
+  "main": "src/main.js",
+  "desktopName": "perseupdv.desktop",
+  "scripts": {
+    "dev": "electron .",
+    "build:win": "electron-builder --win --publish never",
+    "build:win:portable": "electron-builder --win portable --publish never",
+    "build:linux": "electron-builder --linux AppImage --publish never",
+    "build:linux:deb": "electron-builder --linux deb --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.perseu.pdv",
+    "productName": "PerseuPDV",
+    "copyright": "© Perseu",
+    "directories": { "output": "release", "buildResources": "build" },
+    "files": ["src/**/*", "package.json"],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [{ "target": "AppImage", "arch": ["x64"] }],
+      "icon": "build/icon.png",
+      "category": "Office",
+      "synopsis": "PerseuPDV — frente de caixa",
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "PerseuPDV",
+      "installerLanguages": ["pt_BR"],
+      "language": "1046"
+    },
+    "portable": { "artifactName": "${productName}-${version}-portable.${ext}" },
+    "electronVersion": "33.4.11",
+    "npmRebuild": false
+  },
+  "author": { "name": "Perseu", "email": "contato@perseu.local" }
+}

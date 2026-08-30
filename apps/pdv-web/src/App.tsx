@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, setToken, getToken, type ApiError, type CaixaResumo, type ClienteHistorico, type ClientePdv, type CupomResultado, type Impressora, type LogCaixa, type LoginResp, type Produto, type UltimaVenda } from './api';
 import { executarImpressao, imprimirComprovanteCaixa } from './print';
 import type { ComprovanteCaixa } from './api';
+import { protegerVenda } from './venda-aberta';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -94,7 +95,7 @@ function Login({ onLogin }: { onLogin: (r: LoginResp) => void }) {
     <Centro>
       <div style={card}>
         <Logo />
-        <h1 style={{ fontSize: 22, fontWeight: 800, marginTop: 14 }}>PDV — Caixa</h1>
+        <h1 style={{ fontSize: 22, fontWeight: 800, marginTop: 14 }}>PerseuPDV</h1>
         <p style={{ color: 'var(--fg2)', fontSize: 14, marginBottom: 20 }}>Entre com seu código de operador e PIN.</p>
         {erro && <Erro>{erro}</Erro>}
         <label style={lbl}>Código</label>
@@ -245,6 +246,10 @@ function Caixa({ loja, caixa, onMudou, onTrocarLoja, onBloquear }: { loja: LojaS
   const [busca, setBusca] = useState('');
   const [categoria, setCategoria] = useState('Todas');
   const [cart, setCart] = useState<CartItem[]>([]);
+
+  // O carrinho não persiste: fechar a janela no meio de uma venda perde os itens
+  // já bipados. Avisa o ambiente para que ele confirme antes (ver venda-aberta.ts).
+  useEffect(() => protegerVenda(cart.length > 0), [cart.length]);
   const [pagamento, setPagamento] = useState('dinheiro');
   const [valorPago, setValorPago] = useState('');
   const [desconto, setDesconto] = useState('');
