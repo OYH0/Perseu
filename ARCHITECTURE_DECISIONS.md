@@ -997,3 +997,75 @@ anterior** (`git stash` do `src`) e passando com o fix.
 `/despesas`: só pode aparecer o próprio tenant. Repita passando o `empresaId` de outro
 tenant em `/despesas`, `/despesas/kpis` e `/empresas/:id/unidades`: os três devem
 responder **403**.
+
+---
+
+## ADR-020 — Offline real: o desktop hospeda a própria API e o próprio banco
+
+**Status:** Aceito. Implementação em fases (Fase 1 do PDV em andamento).
+
+**Contexto.** A ADR-004 garante que o PDV não depende do **CRM** estar no ar, e isso é
+verdade: existe réplica local no banco do PDV, `EventoOutbox` e worker de drenagem. Mas ela
+cobre um eixo só. O outro eixo estava aberto e não estava escrito em lugar nenhum:
+
+> o **cliente** (navegador ou shell Electron) depende da **própria API** estar acessível.
+
+Verificado no código, não suposto:
+- `apps/pdv-web/src/api.ts` — todo dado vem de `fetch`; o catálogo é buscado a cada
+  consulta e **não há cache local**. Só token, sessão, loja e autolock ficam em
+  `localStorage`. O carrinho é `useState`: some ao recarregar.
+- O `OfflineBadge` citado na ADR-004 consulta `/sync/status` **na API**. Ele fica vermelho
+  exatamente quando já não é possível vender — mede a fila PDV→CRM, não a sobrevivência do
+  caixa.
+- `apps/web` → `apps/api` tem a mesma forma.
+
+Consequência prática: se a API estiver numa VPS, internet caiu = caixa parado e lançamento
+parado. Se estiver numa máquina da loja, a internet é irrelevante e o risco vira a máquina.
+O `DEPLOY.md` não se comprometia com nenhuma das duas topologias — e a decisão de produto é
+que **as duas precisam funcionar**, porque não dá para exigir servidor local de todo cliente.
+
+**Decisão.** Os aplicativos desktop deixam de ser cascas sobre um servidor remoto e passam a
+**hospedar a API e o banco localmente**, sincronizando com o servidor central quando houver
+rede. O front não muda de arquitetura: continua falando HTTP, só que com `127.0.0.1`.
+
+Escolhido por reaproveitar o que já existe em vez de inventar caminho novo:
+- o PDV **já** tem API própria, banco próprio, réplica e outbox (ADR-001/002/004). Hospedar
+  isso localmente é mudar onde o processo roda, não como o sistema pensa;
+- a sincronização já é por **eventos versionados e idempotentes** — o mecanismo que faz o
+  offline funcionar é o mesmo que já existe para o PDV não depender do CRM;
+- alternativa considerada e **descartada**: PWA + IndexedDB com fila no navegador. Resolve
+  queda curta, mas duplicaria em JS regras que hoje vivem no servidor (RBAC, validação,
+  cascata de compras) — e ADR-010 existe justamente para impedir regra duplicada.
+
+**Banco local: SQLite, com uma restrição medida.** Spike executado em 2026-08-30 sobre o
+schema real do PDV (15 modelos):
+- `@db.Decimal(x,y)` **não** é aceito pelo conector SQLite; o `Decimal` escalar é. `Json`
+  passa. Uma coluna `String[]` (`Impressora.formasAutoImprimir`) precisa virar texto.
+- Ida e volta de dinheiro **exato** para `1234.56`, `0.07`, `19.99`, `0.1`, `0.2`, e
+  `0.1 + 0.2 = 0.3` em decimal.js.
+- **MAS**: fisicamente a coluna é `real` (float64). `SELECT SUM(precoVenda)` no SQLite
+  devolve `0.30000000000000004`.
+
+→ **Restrição que passa a valer:** dinheiro nunca é agregado pelo BANCO no caminho offline.
+Soma é em JS, com decimal.js. Hoje isso já é verdade por acaso — o único agregado do
+pdv-api é um `_count` — e vira regra explícita: `_sum` sobre dinheiro é proibido no PDV.
+
+**Fases.**
+1. **PerseuPDV Desktop offline.** Embarca pdv-api + SQLite; vende com a máquina desconectada
+   de tudo; drena o outbox quando volta. É onde parar custa dinheiro na hora.
+2. **CRM: leitura offline + fila de lançamentos.** Cache local para consulta e enfileiramento
+   de *criações* (despesa, receita, pedido), que são o caso conflito-leve.
+3. **CRM: edição offline** — só depois de fase 2 em uso real. Editar e apagar concorrente
+   exige resolução de conflito de verdade; dado financeiro duplicado ou fora de ordem é pior
+   que lançamento atrasado.
+
+**Consequências que assumimos.**
+- Dois bancos por instalação de desktop (local e central) e um caminho de sincronização a
+  mais para manter — é o custo de não depender de rede.
+- O binário do desktop cresce: passa a levar runtime de servidor e engine do Prisma.
+- Segurança muda de forma: o banco local guarda dados do tenant no disco do caixa. Precisa de
+  decisão sobre criptografia em repouso antes da Fase 1 ir para cliente.
+- Migrations passam a rodar na máquina do cliente, no primeiro boot da versão nova.
+
+**Onde no código.** `apps/pdv-desktop/` (Fase 1), `apps/pdv-api/prisma/` (variante SQLite),
+`packages/contracts` (eventos, inalterados).
