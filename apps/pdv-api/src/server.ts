@@ -15,6 +15,7 @@ import authRoutes from './auth/auth.routes.js';
 import vendasRoutes from './modules/vendas/vendas.routes.js';
 import caixaRoutes from './modules/caixa/caixa.routes.js';
 import impressorasRoutes from './modules/impressao/impressoras.routes.js';
+import { conexaoRedis } from './eventos/conexao-redis.js';
 
 const novoClienteSchema = z.object({
   empresaId: z.string().uuid(),
@@ -47,7 +48,7 @@ export async function buildServer() {
     try { await prisma.$queryRaw`SELECT 1`; deps['postgres'] = 'ok'; } catch { /* down */ }
     try {
       const { Queue } = await import('bullmq');
-      const q = new Queue('health-ping', { connection: { host: process.env['REDIS_HOST'] ?? 'localhost', port: parseInt(process.env['REDIS_PORT'] ?? '6379') } });
+      const q = new Queue('health-ping', { connection: conexaoRedis() });
       await q.client.then((c) => (c as unknown as { ping: () => Promise<string> }).ping());
       await q.close();
       deps['redis'] = 'ok';

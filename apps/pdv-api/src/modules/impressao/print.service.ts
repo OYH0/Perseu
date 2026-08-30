@@ -12,6 +12,7 @@
 import net from 'node:net';
 import { prisma } from '../../db/prisma.js';
 import { montarTexto, type CupomConteudo } from './cupom.js';
+import { paraLista } from '../../db/lista.js';
 
 /* ESC/POS */
 const ESC_INIT = '\x1B\x40';        // inicializa
@@ -86,7 +87,9 @@ export async function gerarCupomPosVenda(vendaId: string, formaPagamento: string
   const texto = montarTexto(conteudo);
 
   const modo = imp?.modoImpressao ?? 'perguntar'; // sem impressora → pergunta (mostra botão)
-  const autoForma = imp ? imp.formasAutoImprimir.includes(formaPagamento) : false;
+  // paraLista: no SQLite este campo é texto separado por vírgula, não array —
+  // comparar com `includes` na string daria falso positivo (ver db/lista.ts).
+  const autoForma = imp ? paraLista(imp.formasAutoImprimir).includes(formaPagamento) : false;
   const deveImprimir = modo === 'auto' && autoForma;
   const vias = imp?.vias ?? 1;
 

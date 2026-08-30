@@ -11,7 +11,10 @@
     "db:generate": "prisma generate",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:schema:sqlite": "node prisma/gerar-schema-sqlite.mjs",
+    "db:generate:sqlite": "node prisma/gerar-schema-sqlite.mjs && prisma generate --schema prisma/schema.sqlite.prisma",
+    "db:push:sqlite": "prisma db push --schema prisma/schema.sqlite.prisma --skip-generate"
   },
   "dependencies": {
     "@perseu/contracts": "*",

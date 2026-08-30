@@ -3,6 +3,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../../db/prisma.js';
 import { autorizadoNaEmpresa } from '../../auth/auth.js';
+import { paraLista, daLista, ehSqlite } from '../../db/lista.js';
 
 const FORMAS = ['dinheiro', 'cartao_credito', 'cartao_debito', 'pix', 'fiado'] as const;
 
@@ -21,8 +22,17 @@ const baseSchema = z.object({
 
 const criarSchema = baseSchema.extend({ empresaId: z.string().uuid() });
 
-function out(i: { id: string; empresaId: string; nome: string; tipo: string; ip: string | null; porta: number | null; modoImpressao: string; vias: number; tipoDocumento: string; formasAutoImprimir: string[]; padrao: boolean; ativa: boolean }) {
-  return { id: i.id, empresaId: i.empresaId, nome: i.nome, tipo: i.tipo, ip: i.ip, porta: i.porta, modoImpressao: i.modoImpressao, vias: i.vias, tipoDocumento: i.tipoDocumento, formasAutoImprimir: i.formasAutoImprimir, padrao: i.padrao, ativa: i.ativa };
+// O CONTRATO DA API NÃO MUDA: `formasAutoImprimir` sai sempre como array, mesmo
+// quando o banco por baixo é SQLite e guarda texto (ADR-020). O front não precisa
+// saber em que banco está rodando — nem deve.
+function out(i: { id: string; empresaId: string; nome: string; tipo: string; ip: string | null; porta: number | null; modoImpressao: string; vias: number; tipoDocumento: string; formasAutoImprimir: string[] | string; padrao: boolean; ativa: boolean }) {
+  return { id: i.id, empresaId: i.empresaId, nome: i.nome, tipo: i.tipo, ip: i.ip, porta: i.porta, modoImpressao: i.modoImpressao, vias: i.vias, tipoDocumento: i.tipoDocumento, formasAutoImprimir: paraLista(i.formasAutoImprimir), padrao: i.padrao, ativa: i.ativa };
+}
+
+/** Converte o campo lista para o formato do banco em uso, sem tocar no resto. */
+function paraBanco<T extends { formasAutoImprimir?: readonly string[] }>(input: T) {
+  if (input.formasAutoImprimir === undefined) return input;
+  return { ...input, formasAutoImprimir: daLista(input.formasAutoImprimir, ehSqlite()) } as unknown as T;
 }
 
 // Só pode haver uma impressora padrão por loja — desmarca as demais.
@@ -45,7 +55,7 @@ const impressorasRoutes: FastifyPluginAsync = async (app) => {
     const input = criarSchema.parse(request.body);
     if (!autorizadoNaEmpresa(request, input.empresaId)) return reply.code(403).send({ error: 'Loja não autorizada.' });
     if (input.tipo === 'esc_pos_tcp' && !input.ip) return reply.code(400).send({ error: 'Impressora de rede exige IP.' });
-    const imp = await prisma.impressora.create({ data: input });
+    const imp = await prisma.impressora.create({ data: paraBanco(input) });
     if (imp.padrao) await garantirPadraoUnica(imp.empresaId, imp.id);
     return reply.code(201).send(out(imp));
   });
@@ -57,7 +67,7 @@ const impressorasRoutes: FastifyPluginAsync = async (app) => {
     if (!autorizadoNaEmpresa(request, atual.empresaId)) return reply.code(403).send({ error: 'Loja não autorizada.' });
     const input = baseSchema.partial().parse(request.body);
     if ((input.tipo ?? atual.tipo) === 'esc_pos_tcp' && !(input.ip ?? atual.ip)) return reply.code(400).send({ error: 'Impressora de rede exige IP.' });
-    const imp = await prisma.impressora.update({ where: { id }, data: input });
+    const imp = await prisma.impressora.update({ where: { id }, data: paraBanco(input) });
     if (imp.padrao) await garantirPadraoUnica(imp.empresaId, imp.id);
     return out(imp);
   });

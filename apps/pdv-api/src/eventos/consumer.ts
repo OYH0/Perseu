@@ -17,11 +17,9 @@ import {
   type Evento,
 } from '@perseu/contracts';
 import { prisma } from '../db/prisma.js';
+import { conexaoRedis } from './conexao-redis.js';
 
-const connection = {
-  host: process.env['REDIS_HOST'] ?? 'localhost',
-  port: parseInt(process.env['REDIS_PORT'] ?? '6379'),
-};
+const connection = conexaoRedis();
 
 export function startConsumidorCrm(): Worker {
   const worker = new Worker(

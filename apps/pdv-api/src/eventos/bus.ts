@@ -2,10 +2,9 @@
 import { Queue } from 'bullmq';
 import { FILA_PDV_PARA_CRM, OPCOES_PUBLICACAO, type Evento } from '@perseu/contracts';
 
-const connection = {
-  host: process.env['REDIS_HOST'] ?? 'localhost',
-  port: parseInt(process.env['REDIS_PORT'] ?? '6379'),
-};
+import { conexaoRedis } from './conexao-redis.js';
+
+const connection = conexaoRedis();
 
 let _fila: Queue | null = null;
 function fila(): Queue {
