@@ -138,6 +138,36 @@ function menu() {
           click: () => janela?.setFullScreen(!janela.isFullScreen()),
         },
         {
+          /**
+           * Recarregar EXISTE, mas passa pela mesma guarda de venda aberta.
+           *
+           * Eu tinha removido o atalho inteiro porque recarregar apaga o
+           * carrinho. Foi longe demais: sem nenhuma forma de recarregar, o app
+           * seguiu exibindo a versão que carregou na abertura mesmo depois de o
+           * servidor ter sido atualizado — e parecia que nada havia mudado. O
+           * problema nunca foi recarregar; era recarregar SEM AVISO no meio de
+           * um atendimento. Com a confirmação, o risco some e a função volta.
+           */
+          label: 'Recarregar',
+          accelerator: 'CmdOrCtrl+R',
+          click: () => {
+            if (vendaAberta) {
+              const r = dialog.showMessageBoxSync(janela, {
+                type: 'warning',
+                buttons: ['Continuar a venda', 'Recarregar mesmo assim'],
+                defaultId: 0,
+                cancelId: 0,
+                title: 'Venda em andamento',
+                message: 'Há itens no carrinho.',
+                detail: 'Recarregar descarta a venda que está sendo montada.',
+              });
+              if (r !== 1) return;
+            }
+            vendaAberta = false;
+            janela?.webContents.reloadIgnoringCache();
+          },
+        },
+        {
           label: 'Configurar servidor…',
           click: () => janela?.loadFile(path.join(__dirname, 'configurar.html')),
         },

@@ -70,14 +70,28 @@ input { font-family: inherit; }
   display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
   padding: 12px 18px; border-bottom: 1px solid var(--bd); background: var(--bg1);
 }
-.pdv-header > :first-child { min-width: 0; }
+
+/* Identificação da loja/operador: encolhe até certo ponto e PARA. Antes tinha só
+   `min-width: 0` e era esmagada a ~130px pelas ações — o nome da loja quebrava em
+   três linhas e o texto do operador colidia com o indicador de sincronização. */
+.pdv-header-loja { flex: 1 1 200px; min-width: 170px; line-height: 1.35; }
+.pdv-header-loja > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* `flex-basis` grande é o que faz as ações QUEBRAREM para a linha de baixo em vez
+   de se espremerem: com `overflow-x: auto` e basis automático elas encolhiam
+   indefinidamente e "Fechar caixa" saía pela borda. Aqui, quando não sobram
+   ~620px na primeira linha, a faixa inteira desce e ocupa a largura toda. */
 .pdv-header-acoes {
   margin-left: auto; display: flex; align-items: center; gap: 10px;
-  max-width: 100%; overflow-x: auto;
+  flex: 1 1 620px; max-width: 100%; flex-wrap: wrap; justify-content: flex-end;
 }
+/* Quebra de linha, e não rolagem horizontal: numa barra de FERRAMENTAS a rolagem
+   é pouco descoberta — o operador não vê que existe mais botão e conclui que a
+   função sumiu. Quebrando, tudo fica visível de uma vez. */
 .pdv-header-acoes > * { flex: 0 0 auto; }
+@media (max-width: 700px) { .pdv-header-acoes { justify-content: flex-start; } }
 
 @media (max-width: 700px) {
   .pdv-header { padding: 10px 12px; gap: 10px; }
-  .pdv-header-acoes { margin-left: 0; width: 100%; }
+  .pdv-header-acoes { margin-left: 0; }
 }

@@ -44,7 +44,8 @@ npm run build:linux -w @perseu/pdv-desktop  # AppImage
 Não é o mesmo aplicativo com outro ícone. O caixa tem exigências próprias:
 
 - **Abre maximizado**, com tela cheia em F11. Quem opera não redimensiona janela.
-- **Sem recarregar (F5)**. No CRM recarregar é inofensivo; aqui apaga o carrinho.
+- **Recarregar (Ctrl+R) passa pela guarda de venda aberta.** No CRM recarregar é
+  inofensivo; aqui apaga o carrinho — então avisa antes, em vez de não existir.
 - **Fechar com venda aberta pede confirmação.** O carrinho do PDV vive só em
   memória — sessão, loja e autolock persistem, os itens bipados não. O shell não
   adivinha isso: o próprio PDV avisa por `window.perseuPdv.vendaEmAndamento()`

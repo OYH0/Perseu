@@ -355,8 +355,8 @@ function Caixa({ loja, caixa, onMudou, onTrocarLoja, onBloquear }: { loja: LojaS
       <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, borderRight: '1px solid var(--bd)' }}>
         <header className="pdv-header">
           <Logo small />
-          <div style={{ minWidth: 0, lineHeight: 1.35 }}>
-            <div style={{ fontSize: 13.5 }}><b>{loja.nome}</b></div>
+          <div className="pdv-header-loja">
+            <div style={{ fontSize: 13.5 }} title={loja.nome}><b>{loja.nome}</b></div>
             <div style={{ color: 'var(--fg3)', fontSize: 11.5 }}>Operador: {loja.operador} · Caixa: <span className="mono">{codigoCaixa}</span></div>
           </div>
           <div className="pdv-header-acoes">
