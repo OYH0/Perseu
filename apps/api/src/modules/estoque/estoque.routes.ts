@@ -643,7 +643,7 @@ const estoqueRoutes: FastifyPluginAsync = async (app) => {
     const anterior = await prisma.itemEstoque.findUnique({ where: { id: item.id }, select: { imagemUrl: true } });
     const atualizado = await prisma.itemEstoque.update({
       where: { id: item.id },
-      data: { imagemUrl: `/uploads/${nome}` },
+      data: { imagemUrl: `/uploads/${nome}`, imagemAutomatica: false },
     });
 
     // Remove a anterior: sem isso a pasta cresce a cada troca de foto.

@@ -1,12 +1,10 @@
 import { Queue, Worker } from 'bullmq';
 import { proximaGeracaoApos } from '@perseu/shared';
 import { prisma } from '../db/prisma.js';
+import { conexaoRedis } from '../lib/conexao-redis.js';
 
 const QUEUE_NAME = 'recorrencias';
-const connection = {
-  host: process.env['REDIS_HOST'] ?? 'localhost',
-  port: parseInt(process.env['REDIS_PORT'] ?? '6379'),
-};
+const connection = conexaoRedis();
 
 export const recorrenciasQueue = new Queue(QUEUE_NAME, { connection });
 

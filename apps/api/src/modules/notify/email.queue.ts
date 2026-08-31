@@ -11,13 +11,11 @@
  */
 import { Queue } from 'bullmq';
 import { enviarEmail, type EmailInput } from './notify.service.js';
+import { conexaoRedis } from '../../lib/conexao-redis.js';
 
 export const EMAIL_QUEUE = 'emails';
 
-export const emailConnection = {
-  host: process.env['REDIS_HOST'] ?? 'localhost',
-  port: parseInt(process.env['REDIS_PORT'] ?? '6379'),
-};
+export const emailConnection = conexaoRedis();
 
 export const emailsQueue = new Queue(EMAIL_QUEUE, { connection: emailConnection });
 

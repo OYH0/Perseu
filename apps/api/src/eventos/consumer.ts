@@ -5,11 +5,9 @@ import { aplicarVendaRealizada } from './aplicar-venda.js';
 import { aplicarVendaCancelada } from './aplicar-venda-cancelada.js';
 import { aplicarVendaDevolvida } from './aplicar-venda-devolvida.js';
 import { aplicarClienteCriado } from './aplicar-cliente.js';
+import { conexaoRedis } from '../lib/conexao-redis.js';
 
-const connection = {
-  host: process.env['REDIS_HOST'] ?? 'localhost',
-  port: parseInt(process.env['REDIS_PORT'] ?? '6379'),
-};
+const connection = conexaoRedis();
 
 export function startConsumidorPdv(): Worker {
   const worker = new Worker(

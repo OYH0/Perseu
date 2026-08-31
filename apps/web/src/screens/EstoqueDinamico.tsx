@@ -26,6 +26,7 @@ interface ItemEstoque {
   unidadeMedida?: string | null;
   marca?: string | null;
   imagemUrl?: string | null;
+  imagemAutomatica?: boolean;
 }
 
 interface CategoriaDinamica {
@@ -267,6 +268,7 @@ export function EstoqueDinamico({ embutido }: { embutido?: boolean } = {}) {
             tipoEstoque={slug}
             itemId={editar.id}
             imagemUrl={editar.imagemUrl ?? null}
+            imagemAutomatica={editar.imagemAutomatica}
             categorias={categoriasNomes}
             exibirLocal={tipo.exibirLocal}
             exibirValidade={tipo.exigirValidade}

@@ -1,12 +1,10 @@
 import { Queue, Worker } from 'bullmq';
 import { rodarJobAlertas } from '../modules/alertas/alertas.service.js';
+import { conexaoRedis } from '../lib/conexao-redis.js';
 
 const QUEUE_NAME = 'alertas';
 
-const connection = {
-  host: process.env['REDIS_HOST'] ?? 'localhost',
-  port: parseInt(process.env['REDIS_PORT'] ?? '6379'),
-};
+const connection = conexaoRedis();
 
 export const alertasQueue = new Queue(QUEUE_NAME, { connection });
 

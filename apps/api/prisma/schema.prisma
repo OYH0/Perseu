@@ -593,6 +593,14 @@ model ItemEstoque {
   // Foto do produto. Guardamos o CAMINHO do arquivo que NÓS servimos, nunca uma
   // URL externa: o PDV precisa da imagem offline, e link de terceiro morre.
   imagemUrl       String?
+  // Quando o robô tentou buscar a foto pelo código de barras. Existe para NÃO
+  // tentar para sempre: produto fora dos catálogos abertos (eletrônico, roupa)
+  // nunca teria imagem e seria consultado a cada rodada, para sempre.
+  imagemBuscadaEm DateTime?
+  // A foto veio do robô (true) ou de alguém (false)? Os catálogos são
+  // comunitários e podem ter entrada errada; marcar a origem deixa o lojista
+  // revisar o que a máquina escolheu, em vez de descobrir no caixa.
+  imagemAutomatica Boolean @default(false)
   quantidadeAtual Decimal  @db.Decimal(10, 3)
   quantidadeMinima Decimal @db.Decimal(10, 3)
   custoUnitario   Decimal  @db.Decimal(12, 2)

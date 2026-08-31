@@ -17,3 +17,4 @@ export * from './unidade';
 export * from './categoria-tom';
 export * from './grafico-meses';
 export * from './aviso-critico';
+export * from './gtin';

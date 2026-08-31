@@ -32,6 +32,7 @@ interface Props {
   /** Id do item — só existe na EDIÇÃO. A foto precisa de um item já salvo. */
   itemId?: string;
   imagemUrl?: string | null;
+  imagemAutomatica?: boolean;
   initial?: Partial<ItemEstoqueFormValues>;
   exibirLocal?: boolean;
   exibirValidade?: boolean;
@@ -46,6 +47,7 @@ export function ItemEstoqueForm({
   tipoEstoque,
   itemId,
   imagemUrl,
+  imagemAutomatica,
   initial,
   exibirLocal,
   exibirValidade,
@@ -121,7 +123,7 @@ export function ItemEstoqueForm({
       {itemId && (
         <div className="span-2">
           <Field label="Foto do produto">
-            <FotoProduto itemId={itemId} imagemUrl={foto} temGtin={!!values.gtin?.trim()} onMudou={setFoto} />
+            <FotoProduto itemId={itemId} imagemUrl={foto} temGtin={!!values.gtin?.trim()} automatica={imagemAutomatica} onMudou={setFoto} />
           </Field>
         </div>
       )}

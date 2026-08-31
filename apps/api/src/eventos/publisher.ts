@@ -5,11 +5,9 @@
  */
 import { Queue } from 'bullmq';
 import { FILA_CRM_PARA_PDV, OPCOES_PUBLICACAO, criarEvento, type ProdutoUpsert, type ClienteUpsert, type EmpresaUpsert, type OperadorUpsert, type TipoEvento } from '@perseu/contracts';
+import { conexaoRedis } from '../lib/conexao-redis.js';
 
-const connection = {
-  host: process.env['REDIS_HOST'] ?? 'localhost',
-  port: parseInt(process.env['REDIS_PORT'] ?? '6379'),
-};
+const connection = conexaoRedis();
 
 // Fila criada sob demanda (não no import) — assim os testes não abrem Redis.
 let _fila: Queue | null = null;

@@ -28,10 +28,12 @@ interface Sugestao {
   precisao: 'exata' | 'aproximada';
 }
 
-export function FotoProduto({ itemId, imagemUrl, temGtin, onMudou }: {
+export function FotoProduto({ itemId, imagemUrl, temGtin, automatica, onMudou }: {
   itemId: string;
   imagemUrl: string | null;
   temGtin: boolean;
+  /** A foto foi escolhida pelo robô? Merece revisão do lojista. */
+  automatica?: boolean;
   onMudou: (url: string | null) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -99,6 +101,14 @@ export function FotoProduto({ itemId, imagemUrl, temGtin, onMudou }: {
       </div>
 
       <div style={{ flex: 1, minWidth: 220, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {/* Os catálogos são comunitários e podem ter entrada errada. Dizer que a
+            foto veio da máquina é o que permite ao lojista corrigir ANTES de o
+            operador ver a imagem errada no caixa. */}
+        {imagemUrl && automatica && (
+          <div style={{ fontSize: 12.5, color: 'var(--fg-3)' }}>
+            Foto obtida automaticamente pelo código de barras — confira se é o produto certo.
+          </div>
+        )}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Button type="button" variant="primary" icon={<Icons.plus size={13} />}
                   disabled={!!ocupado} onClick={() => inputRef.current?.click()}>

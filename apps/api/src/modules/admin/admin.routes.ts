@@ -6,6 +6,7 @@ import { provisionarGrupo, listarGrupos, SETORES, ProvisioningError } from './pr
 import { registrarAuditoria } from '../audit/audit.service.js';
 import { revogarAcessoEmpresa } from '../../lib/revogacao.js';
 import { publicarProdutoUpsert, publicarClienteUpsert, publicarEmpresaUpsert, publicarOperadorUpsert, produtoDeItem, clienteUpsertDe, empresaUpsertDe } from '../../eventos/publisher.js';
+import { conexaoRedis } from '../../lib/conexao-redis.js';
 
 // "Último deploy" do CRM = boot do processo (até existir pipeline de deploy real).
 const INICIO_PROCESSO = new Date();
@@ -48,7 +49,7 @@ const adminRoutes: FastifyPluginAsync = async (app) => {
       try {
         const { Queue } = await import('bullmq');
         const { FILA_CRM_PARA_PDV } = await import('@perseu/contracts');
-        const q = new Queue(FILA_CRM_PARA_PDV, { connection: { host: process.env['REDIS_HOST'] ?? 'localhost', port: parseInt(process.env['REDIS_PORT'] ?? '6379') } });
+        const q = new Queue(FILA_CRM_PARA_PDV, { connection: conexaoRedis() });
         try { await q.count(); servicos['bullmq'] = true; } finally { await q.close(); }
       } catch { /* down */ }
     }
@@ -182,7 +183,7 @@ const adminRoutes: FastifyPluginAsync = async (app) => {
     const { Queue } = await import('bullmq');
     const { FILA_DLQ } = await import('@perseu/contracts');
     const dlq = new Queue(FILA_DLQ, {
-      connection: { host: process.env['REDIS_HOST'] ?? 'localhost', port: parseInt(process.env['REDIS_PORT'] ?? '6379') },
+      connection: conexaoRedis(),
     });
     try {
       const total = await dlq.count();

@@ -1,3 +1,4 @@
+import { gtinValido } from '@perseu/shared';
 /**
  * Sugestões de imagem para um produto — duas fontes, com confiabilidade MUITO
  * diferente. A distinção não é detalhe: num caixa, imagem errada é pior que
@@ -53,7 +54,12 @@ async function pegar(url: string): Promise<Response> {
 /** Busca EXATA pelo código de barras nos catálogos abertos. */
 export async function buscarPorGtin(gtin: string): Promise<ResultadoBusca> {
   const limpo = gtin.replace(/\D/g, '');
-  if (limpo.length < 8) return { ok: false, code: 'nao_encontrado', motivo: 'Código de barras inválido.' };
+  // Confere o dígito verificador ANTES de consultar. Um código digitado errado
+  // tem chance real de existir como OUTRO produto — e aí a busca traria a foto
+  // errada com cara de acerto (ver business/gtin.ts).
+  if (!gtinValido(limpo)) {
+    return { ok: false, code: 'nao_encontrado', motivo: 'Código de barras inválido (dígito verificador não confere).' };
+  }
 
   // Os três catálogos compartilham o mesmo formato; tentamos na ordem de
   // cobertura para o varejo brasileiro.
