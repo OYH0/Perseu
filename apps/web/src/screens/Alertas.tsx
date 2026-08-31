@@ -108,7 +108,7 @@ export function Alertas() {
         }
       />
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 12 }}>
+      <div className="grid-4" style={{ gap: 10, marginBottom: 12 }}>
         <KPI label="Críticos" value={counts.critico} sub="ação imediata" icon={<Icons.bell size={13} />} tone="danger" />
         <KPI label="Atenção" value={counts.atencao} sub="próximos dias" icon={<Icons.calendar size={13} />} tone="warning" />
         <KPI label="Informativos" value={counts.info} sub="acompanhar" icon={<Icons.bell size={13} />} tone="info" />
@@ -165,13 +165,13 @@ export function Alertas() {
               </span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 2 }}>
-                  <span style={{ fontSize: 15, fontWeight: 600 }}>{a.titulo}</span>
+                  <span className="truncar" title={a.titulo} style={{ fontSize: 15, fontWeight: 600 }}>{a.titulo}</span>
                   <Badge tone={SEV_TONE[a.severidade]} dot>
                     {SEV_LABEL[a.severidade]}
                   </Badge>
                   <Badge tone="neutral">{a.fonte === 'financeiro' ? 'Despesa' : 'Estoque'}</Badge>
                 </div>
-                <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{a.descricao}</div>
+                <div className="truncar" title={a.descricao} style={{ fontSize: 13, color: 'var(--fg-3)' }}>{a.descricao}</div>
               </div>
               <span style={{ fontSize: 13, color: 'var(--fg-3)', minWidth: 36, textAlign: 'right' }}>
                 {formatarRelativo(a.geradoEm)}

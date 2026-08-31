@@ -80,14 +80,14 @@ export function Inventario() {
         }
       />
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 12 }}>
+      <div className="grid-4" style={{ gap: 10, marginBottom: 12 }}>
         <KPI label="Total de itens" value={k?.totalItens ?? '—'} sub={k ? `em ${k.quantidadeEstoques} estoques` : ''} icon={<Icons.layers size={13} />} tone="info" />
         <KPI label="Baixo estoque" value={k?.baixoEstoque ?? '—'} sub="requerem atenção" icon={<Icons.trendingDown size={13} />} tone="danger" />
         <KPI label="Movimentações 7d" value={k?.movimentacoes7d ?? '—'} sub="últimos 7 dias" icon={<Icons.trending size={13} />} tone="accent" />
         <KPI label="Valor inventariado" value={k ? formatarMoeda(k.valorInventariado) : '—'} sub="custo total" icon={<Icons.dollar size={13} />} tone="success" />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+      <div className="grid-2" style={{ gap: 10 }}>
         <Card padding={0}>
           <CardHeader title="Itens mais movimentados" subtitle="Saídas dos últimos 7 dias" />
           <div style={{ padding: 16 }}>
@@ -133,15 +133,15 @@ export function Inventario() {
                   <IconC size={14} />
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 500 }}>{r.label}</div>
-                  <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{r.total} itens</div>
+                  <div className="truncar" title={r.label} style={{ fontSize: 14, fontWeight: 500 }}>{r.label}</div>
+                  <div className="truncar" style={{ fontSize: 13, color: 'var(--fg-3)' }}>{r.total} itens</div>
                 </div>
                 {r.baixoEstoque > 0 && (
                   <Badge tone="danger" dot>
                     {r.baixoEstoque} baixo
                   </Badge>
                 )}
-                <div style={{ width: 90 }}>
+                <div style={{ width: 90, flexShrink: 1, minWidth: 40 }}>
                   <div style={{ height: 4, background: 'var(--bg-3)', borderRadius: 2, overflow: 'hidden' }}>
                     <div
                       style={{

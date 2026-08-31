@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Card, Input, KPI, PageHeader, tdStyle, thStyle } from '../ui/primitives';
+import { Badge, Button, Card, Input, KPI, PageHeader, tdStyle, thStyle, Tabela } from '../ui/primitives';
 import { Modal, ConfirmDialog } from '../ui/Modal';
 import { Icons } from '../ui/icons';
 import { formatarMoeda, formatarPaginacao } from '@perseu/shared';
@@ -313,7 +313,7 @@ export function Pedidos() {
 
       {feedback && <Feedback texto={feedback} onClose={() => setFeedback(null)} />}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 10, marginBottom: 12 }}>
+      <div className="grid-kpis" style={{ gap: 10, marginBottom: 12 }}>
         <KPI label="Pendentes" value={k?.pendentes ?? '—'} sub="aguardando" icon={<Icons.calendar size={13} />} tone="warning" />
         <KPI label="Processando" value={k?.processando ?? '—'} sub="em andamento" icon={<Icons.cart size={13} />} tone="accent" />
         <KPI label="Enviados" value={k?.enviados ?? '—'} sub="em trânsito" icon={<Icons.truck size={13} />} tone="info" />
@@ -322,17 +322,9 @@ export function Pedidos() {
         <KPI label="Receita hoje" value={k ? formatarMoeda(k.receitaHoje) : '—'} sub="hoje" icon={<Icons.trending size={13} />} tone="accent" />
       </div>
 
-      <div
-        style={{
-          display: 'inline-flex',
-          padding: 3,
-          gap: 2,
-          background: 'var(--bg-1)',
-          border: '1px solid var(--bd-1)',
-          borderRadius: 6,
-          marginBottom: 12,
-        }}
-      >
+      {/* `inline-flex` com 7 abas não cabe em tela pequena e as últimas eram
+          cortadas. `abas-rolaveis` mantém a aparência e deixa rolar. */}
+      <div className="abas-rolaveis" style={{ marginBottom: 12 }}>
         {TABS.map((t) => {
           const active = t === tab;
           return (
@@ -372,7 +364,7 @@ export function Pedidos() {
         {listQuery.data && pedidos.length === 0 && <Empty texto="Nenhum pedido encontrado." />}
 
         {pedidos.length > 0 && (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <Tabela>
             <thead>
               <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                 <th style={thStyle}>Número</th>
@@ -446,7 +438,7 @@ export function Pedidos() {
                 );
               })}
             </tbody>
-          </table>
+          </Tabela>
         )}
 
         <div style={{ padding: '10px 16px', borderTop: '1px solid var(--bd-1)', fontSize: 13, color: 'var(--fg-3)' }}>
@@ -484,7 +476,7 @@ export function Pedidos() {
                 ] : []}
               />
             )}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <div className="grid-2" style={{ gap: 8 }}>
               <KV label="Tipo" value={detalheQuery.data.tipo} />
               <KV label="Data" value={detalheQuery.data.data.slice(0, 10).split('-').reverse().join('/')} />
               <KV label="Status" value={detalheQuery.data.status} />
@@ -523,7 +515,7 @@ export function Pedidos() {
                   }
                 />
               ) : (
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+              <Tabela>
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--bd-1)' }}>
                     <th style={{ ...thStyle, padding: 8 }}>Produto</th>
@@ -550,7 +542,7 @@ export function Pedidos() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Tabela>
               )}
             </div>
 

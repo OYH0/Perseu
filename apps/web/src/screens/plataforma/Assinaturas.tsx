@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
-import { Badge, Button, Card, PageHeader, thStyle, tdStyle } from '../../ui/primitives';
+import { Badge, Button, Card, PageHeader, thStyle, tdStyle, Tabela } from '../../ui/primitives';
 import { Modal } from '../../ui/Modal';
 import { Icons } from '../../ui/icons';
 import { type AssinaturasResp, type AssinaturaRow, type DashboardResp, STATUS_TONE, fmtLimite, fmtData, fmtPreco } from './types';
@@ -127,7 +127,7 @@ export function AssinaturasPlataforma({ focoGrupo, onConsumirFoco }: { focoGrupo
       </Card>
 
       <Card padding={0}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <Tabela minLargura={640}>
           <thead>
             <tr style={{ borderBottom: '1px solid var(--bd-1)' }}>
               <th style={thStyle}>Grupo</th>
@@ -172,7 +172,7 @@ export function AssinaturasPlataforma({ focoGrupo, onConsumirFoco }: { focoGrupo
               </tr>
             ))}
           </tbody>
-        </table>
+        </Tabela>
       </Card>
 
       {/* Modal gerenciar assinatura */}
@@ -217,7 +217,7 @@ export function AssinaturasPlataforma({ focoGrupo, onConsumirFoco }: { focoGrupo
               )}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div className="grid-2" style={{ gap: 12 }}>
               <Campo label="Plano">
                 <select value={form.planoId} onChange={(e) => setForm({ ...form, planoId: e.target.value })} style={selectStyle}>
                   {planos.map((p) => (

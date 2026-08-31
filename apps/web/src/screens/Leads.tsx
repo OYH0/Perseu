@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type Paginated } from '../lib/api';
-import { Badge, Button, Card, Input, KPI, PageHeader, Select, tdStyle, thStyle } from '../ui/primitives';
+import { Badge, Button, Card, Input, KPI, PageHeader, Select, tdStyle, thStyle, Tabela } from '../ui/primitives';
 import { Modal, ConfirmDialog } from '../ui/Modal';
 import { Icons } from '../ui/icons';
 import { formatarMoeda } from '@perseu/shared';
@@ -121,7 +121,7 @@ export function Leads() {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 10, marginBottom: 12 }}>
+      <div className="grid-kpis" style={{ gap: 10, marginBottom: 12 }}>
         <KPI label="Total leads" value={k?.totalLeads ?? '—'} sub="cadastrados" icon={<Icons.users size={13} />} tone="info" />
         <KPI label="Ativos" value={k?.leadsAtivos ?? '—'} sub="em aberto" icon={<Icons.trending size={13} />} tone="accent" />
         <KPI label="Conversão" value={k ? `${k.taxaConversao}%` : '—'} sub={`${k?.convertidos ?? 0} convertidos`} icon={<Icons.check size={13} />} tone="success" />
@@ -139,7 +139,7 @@ export function Leads() {
         {listQuery.data && leads.length === 0 && <Empty texto="Nenhum lead. Clique em 'Novo lead' para começar a captar." />}
 
         {leads.length > 0 && (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <Tabela>
             <thead>
               <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                 <th style={thStyle}>Lead</th>
@@ -184,7 +184,7 @@ export function Leads() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Tabela>
         )}
       </Card>
 
@@ -216,7 +216,7 @@ function LeadForm({ onCancel, onSubmit, submitting }: { onCancel: () => void; on
       style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
     >
       <Field label="Nome"><Input value={nome} onChange={(e) => setNome(e.target.value)} required style={{ width: '100%' }} /></Field>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+      <div className="grid-2" style={{ gap: 12 }}>
         <Field label="Telefone"><Input value={telefone} onChange={(e) => setTelefone(e.target.value)} style={{ width: '100%' }} /></Field>
         <Field label="Origem">
           <Select value={origem} options={['manual', 'site', 'indicacao', 'redes', 'evento', 'outro']} onChange={setOrigem} style={{ width: '100%' }} />

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type Paginated } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
 import { useGrupo } from '../grupo/GrupoContext';
-import { Badge, Button, Card, Input, PageHeader, thStyle, tdStyle } from '../ui/primitives';
+import { Badge, Button, Card, Input, PageHeader, thStyle, tdStyle, Tabela } from '../ui/primitives';
 import { formatarMoeda } from '@perseu/shared';
 import { Modal } from '../ui/Modal';
 import { Segmented } from '../ui/Segmented';
@@ -81,7 +81,7 @@ export function Compras() {
       />
 
       <Card padding={0}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <Tabela minLargura={520} style={{ fontSize: 13 }}>
           <thead>
             <tr style={{ borderBottom: '1px solid var(--bd-1)' }}>
               <th style={thStyle}>Fornecedor</th>
@@ -116,7 +116,7 @@ export function Compras() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Tabela>
       </Card>
 
       {abrirEnvio && (
@@ -424,7 +424,7 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <div className="grid-2" style={{ gap: 12 }}>
           {/* Bloco 1 — NF-e */}
           <Bloco titulo="Nota Fiscal">
             <Linha rotulo="Fornecedor" valor={p.nf.fornecedorNome ?? '—'} />
@@ -468,7 +468,7 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
 
         {/* Bloco 4 — Itens */}
         <div style={{ border: '1px solid var(--bd-1)', borderRadius: 8, overflow: 'hidden' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <Tabela>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--bd-1)', background: 'var(--bg-0)', color: 'var(--fg-3)', fontSize: 12, textTransform: 'uppercase' }}>
                 <th style={thStyle}>Produto</th>
@@ -502,7 +502,7 @@ function EnvioDocumento({ empresaId, onClose, onCriado }: { empresaId: string; o
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Tabela>
         </div>
 
         {erro && <div style={{ background: 'var(--danger-soft)', color: 'var(--danger)', padding: '8px 10px', borderRadius: 7, fontSize: 14 }}>{erro}</div>}
@@ -604,7 +604,7 @@ function DetalheDocumento({ documentoId, empresaId, onClose, onMudou }: { docume
 
           {/* Itens */}
           <div style={{ border: '1px solid var(--bd-1)', borderRadius: 8, overflow: 'hidden' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <Tabela minLargura={560} style={{ fontSize: 13 }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--bd-1)', background: 'var(--bg-0)' }}>
                   <th style={thStyle}>Descrição na nota</th>
@@ -659,7 +659,7 @@ function DetalheDocumento({ documentoId, empresaId, onClose, onMudou }: { docume
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Tabela>
           </div>
 
           {!lancado && pendentes > 0 && (

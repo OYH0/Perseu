@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Badge, Button, Card, Input, PageHeader, Select } from '../ui/primitives';
+import { Badge, Button, Card, Input, PageHeader, Select, Tabela } from '../ui/primitives';
 import { Icons } from '../ui/icons';
 import { api } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
@@ -51,9 +51,9 @@ export function Configuracoes() {
     <div className="fade-in">
       <PageHeader icon={<Icons.settings size={19} />} title="Configurações" subtitle="Gerencie sua conta, segurança e o sistema" />
 
-      <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start' }}>
+      <div className="config-layout">
         {/* Navegação das seções */}
-        <nav style={{ width: 220, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <nav className="config-nav">
           {itens.map((s) => {
             const IconC = Icons[s.icon];
             const ativo = secao === s.id;
@@ -208,7 +208,7 @@ function Ativar2FA() {
     return (
       <div style={{ padding: 16 }}>
         <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--success)', marginBottom: 8 }}>✓ 2FA ativado. Guarde seus backup codes — não serão exibidos de novo:</div>
-        <div className="mono" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, background: 'var(--bg-0)', border: '1px solid var(--bd-1)', borderRadius: 8, padding: 14, fontSize: 15 }}>
+        <div className="mono grid-2" style={{ gap: 6, background: 'var(--bg-0)', border: '1px solid var(--bd-1)', borderRadius: 8, padding: 14, fontSize: 15 }}>
           {backupCodes.map((c) => <span key={c}>{c}</span>)}
         </div>
       </div>
@@ -400,7 +400,7 @@ function SecaoUsuarios() {
 
           {userObj && vinculo && !ehMasterVinculo && (
             <div style={{ border: '1px solid var(--bd-1)', borderRadius: 8, overflow: 'hidden' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+              <Tabela>
                 <thead>
                   <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                     <th style={{ textAlign: 'left', padding: '9px 12px', fontSize: 13, color: 'var(--fg-3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Módulo</th>
@@ -429,7 +429,7 @@ function SecaoUsuarios() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Tabela>
             </div>
           )}
 
@@ -466,7 +466,7 @@ function SecaoIntegracoes() {
   return (
     <>
       <EmBreve titulo="Integrações" descricao="Conecte canais e serviços externos. A arquitetura já está preparada (mesmo padrão do gateway de pagamento); cada conector entra atrás desta tela." />
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+      <div className="grid-2" style={{ gap: 12 }}>
         {grupos.map((g) => (
           <Card key={g.titulo}>
             <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>{g.titulo}</div>
@@ -577,10 +577,10 @@ function PerfilForm() {
   };
 
   return (
-    <div style={{ padding: 16, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+    <div className="grid-2" style={{ padding: 16, gap: 12 }}>
       <Field label="Nome completo"><Input value={nome} onChange={(e) => setNome(e.target.value)} style={{ width: '100%' }} /></Field>
       <Field label="E-mail"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} style={{ width: '100%' }} /></Field>
-      <div style={{ gridColumn: '1 / span 2', display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div className="span-2" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <Button variant="primary" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : 'Atualizar perfil'}</Button>
         {feedback && <FeedbackPill {...feedback} />}
       </div>
@@ -612,13 +612,13 @@ function AlterarSenhaForm() {
   };
 
   return (
-    <div style={{ padding: 16, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+    <div className="grid-2" style={{ padding: 16, gap: 12 }}>
       <Field label="Senha atual"><Input type="password" value={atual} onChange={(e) => setAtual(e.target.value)} style={{ width: '100%' }} /></Field>
       <div />
       <Field label="Nova senha"><Input type="password" value={nova} onChange={(e) => setNova(e.target.value)} style={{ width: '100%' }} /></Field>
       <Field label="Confirmar nova senha"><Input type="password" value={conf} onChange={(e) => setConf(e.target.value)} style={{ width: '100%' }} /></Field>
-      <div style={{ gridColumn: '1 / span 2', fontSize: 13, color: 'var(--fg-3)' }}>Mínimo 8 caracteres · 1 maiúscula · 1 número · 1 caractere especial (!@#$%…)</div>
-      <div style={{ gridColumn: '1 / span 2', display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div className="span-2" style={{ fontSize: 13, color: 'var(--fg-3)' }}>Mínimo 8 caracteres · 1 maiúscula · 1 número · 1 caractere especial (!@#$%…)</div>
+      <div className="span-2" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <Button variant="primary" onClick={submit} disabled={salvando || !atual || !nova || !conf}>{salvando ? 'Salvando…' : 'Alterar senha'}</Button>
         {feedback && <FeedbackPill {...feedback} />}
       </div>

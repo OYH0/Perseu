@@ -350,16 +350,16 @@ function Caixa({ loja, caixa, onMudou, onTrocarLoja, onBloquear }: { loja: LojaS
     setSupervisorPedido({ acao, motivo, onAprovar: (t) => { setSupervisorPedido(null); onAprovar(t); } });
 
   return (
-    <div style={{ height: '100vh', display: 'grid', gridTemplateColumns: '1fr 460px', overflow: 'hidden' }}>
+    <div className="pdv-layout">
       {/* ESQUERDA — produtos */}
       <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, borderRight: '1px solid var(--bd)' }}>
-        <header style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 18px', borderBottom: '1px solid var(--bd)', background: 'var(--bg1)' }}>
+        <header className="pdv-header">
           <Logo small />
           <div style={{ minWidth: 0, lineHeight: 1.35 }}>
             <div style={{ fontSize: 13.5 }}><b>{loja.nome}</b></div>
             <div style={{ color: 'var(--fg3)', fontSize: 11.5 }}>Operador: {loja.operador} · Caixa: <span className="mono">{codigoCaixa}</span></div>
           </div>
-          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div className="pdv-header-acoes">
             <OfflineBadge />
             <button onClick={() => setModal('ultima')} style={btnSec} title="Reimprimir o cupom da última venda">🧾 Última venda</button>
             <button onClick={() => setModal('impressao')} style={btnSec} title="Configurar impressoras">🖨️ Impressão</button>
@@ -369,7 +369,7 @@ function Caixa({ loja, caixa, onMudou, onTrocarLoja, onBloquear }: { loja: LojaS
           </div>
         </header>
         {/* topo compacto: busca | categoria | leitor */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 180px 1fr', gap: 10, padding: '12px 18px' }}>
+        <div className="pdv-busca">
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="🔎 Buscar produto…" style={{ ...input, marginTop: 0 }} />
           <select value={categoria} onChange={(e) => setCategoria(e.target.value)} style={{ ...input, marginTop: 0 }}>
             {categorias.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -425,7 +425,7 @@ function Caixa({ loja, caixa, onMudou, onTrocarLoja, onBloquear }: { loja: LojaS
         </div>
 
         <div style={{ flexShrink: 0, padding: 18, borderTop: '1px solid var(--bd)', display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+          <div className="pdv-pagamentos">
             {PAGAMENTOS.map((p) => (
               <button key={p.v} onClick={() => setPagamento(p.v)} style={{ position: 'relative', padding: '12px 4px', borderRadius: 10, border: `1px solid ${pagamento === p.v ? 'var(--accent)' : 'var(--bd)'}`, background: pagamento === p.v ? 'rgba(34,197,94,0.14)' : 'var(--bg2)', color: pagamento === p.v ? 'var(--accent)' : 'var(--fg1)', fontWeight: 600, fontSize: 13 }}>
                 {p.label}{p.atalho && <span style={{ position: 'absolute', top: 3, right: 5, fontSize: 8.5, color: 'var(--fg3)' }}>{p.atalho}</span>}

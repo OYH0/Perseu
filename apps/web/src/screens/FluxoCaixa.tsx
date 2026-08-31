@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Card, KPI, PageHeader, Input, tdStyle, thStyle } from '../ui/primitives';
+import { Button, Card, KPI, PageHeader, Input, tdStyle, thStyle, Tabela } from '../ui/primitives';
 import { Icons } from '../ui/icons';
 import { formatarMoeda } from '@perseu/shared';
 import { api } from '../lib/api';
@@ -70,7 +70,7 @@ export function FluxoCaixa({ embutido }: { embutido?: boolean } = {}) {
         </Card>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 12 }}>
+      <div className="grid-4" style={{ gap: 10, marginBottom: 12 }}>
         <KPI label="Saldo inicial" value={f ? formatarMoeda(f.saldoInicial) : '—'} sub="ponto de partida" icon={<Icons.dollar size={13} />} tone="neutral" />
         <KPI label="Entradas previstas" value={f ? formatarMoeda(f.totais.entradasPrevistas) : '—'} sub={f ? `realizado ${formatarMoeda(f.totais.entradasRealizadas)}` : ''} icon={<Icons.trending size={13} />} tone="success" />
         <KPI label="Saídas previstas" value={f ? formatarMoeda(f.totais.saidasPrevistas) : '—'} sub={f ? `realizado ${formatarMoeda(f.totais.saidasRealizadas)}` : ''} icon={<Icons.trendingDown size={13} />} tone="danger" />
@@ -88,7 +88,7 @@ export function FluxoCaixa({ embutido }: { embutido?: boolean } = {}) {
 
       {f && f.dias.length > 0 && (
         <Card padding={0}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <Tabela>
             <thead>
               <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                 <th style={thStyle}>Data</th>
@@ -109,7 +109,7 @@ export function FluxoCaixa({ embutido }: { embutido?: boolean } = {}) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Tabela>
         </Card>
       )}
     </div>

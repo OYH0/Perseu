@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Card, PageHeader } from '../ui/primitives';
+import { Badge, Button, Card, PageHeader, Tabela } from '../ui/primitives';
 import { Icons } from '../ui/icons';
 import { api } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
@@ -127,7 +127,7 @@ export function Backups() {
         ) : (histQ.data?.length ?? 0) === 0 ? (
           <div style={{ padding: 40, textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>Nenhum backup ainda. Clique em “Gerar backup”.</div>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <Tabela>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--bd-1)', color: 'var(--fg-3)', fontSize: 13, textTransform: 'uppercase' }}>
                 <th style={th}>Data</th>
@@ -155,7 +155,7 @@ export function Backups() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Tabela>
         )}
       </Card>
     </div>

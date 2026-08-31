@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, KPI, PageHeader } from '../ui/primitives';
+import { Button, Card, KPI, PageHeader, Tabela } from '../ui/primitives';
 import { Icons } from '../ui/icons';
 import { formatarMoeda } from '@perseu/shared';
 import { api } from '../lib/api';
@@ -82,7 +82,7 @@ export function CentrosCusto({ embutido }: { embutido?: boolean } = {}) {
         }
       />
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 12 }}>
+      <div className="grid-3" style={{ gap: 10, marginBottom: 12 }}>
         <KPI label="Despesas (todos os centros)" value={formatarMoeda(totalGeral.despesas)} icon={<Icons.trendingDown size={13} />} tone="danger" />
         <KPI label="Receitas (todos os centros)" value={formatarMoeda(totalGeral.receitas)} icon={<Icons.trending size={13} />} tone="success" />
         <KPI label="Saldo" value={formatarMoeda(totalGeral.receitas - totalGeral.despesas)} icon={<Icons.dollar size={13} />} tone={totalGeral.receitas - totalGeral.despesas >= 0 ? 'success' : 'danger'} />
@@ -96,7 +96,7 @@ export function CentrosCusto({ embutido }: { embutido?: boolean } = {}) {
             Nenhum centro de custo. Crie a estrutura em níveis (ex.: Operações → Loja, Depósito, Entrega).
           </div>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <Tabela>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--bd-1)', color: 'var(--fg-3)', fontSize: 13, textTransform: 'uppercase' }}>
                 <th style={{ ...th, textAlign: 'left' }}>Centro</th>
@@ -135,7 +135,7 @@ export function CentrosCusto({ embutido }: { embutido?: boolean } = {}) {
                 </tr>
               )}
             </tbody>
-          </table>
+          </Tabela>
         )}
       </Card>
     </div>

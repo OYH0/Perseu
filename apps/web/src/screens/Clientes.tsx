@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type Paginated, downloadPdf } from '../lib/api';
-import { Avatar, Badge, Button, Card, Input, KPI, PageHeader, Select, tdStyle, thStyle } from '../ui/primitives';
+import { Avatar, Badge, Button, Card, Input, KPI, PageHeader, Select, tdStyle, thStyle, Tabela } from '../ui/primitives';
 import { Modal, ConfirmDialog } from '../ui/Modal';
 import { Icons } from '../ui/icons';
 import { formatarMoeda } from '@perseu/shared';
@@ -120,7 +120,7 @@ export function ScreenClientes() {
 
       {feedback && <Feedback texto={feedback} onClose={() => setFeedback(null)} />}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 12 }}>
+      <div className="grid-4" style={{ gap: 10, marginBottom: 12 }}>
         <KPI label="Clientes ativos" value={kpis?.ativos ?? '—'} sub={`${kpis?.total ?? 0} cadastrados`} icon={<Icons.users size={13} />} tone="info" />
         <KPI label="Pessoa Física" value={kpis?.pf ?? '—'} sub="PF" icon={<Icons.user size={13} />} tone="success" />
         <KPI label="Pessoa Jurídica" value={kpis?.pj ?? '—'} sub="PJ" icon={<Icons.building size={13} />} tone="accent" />
@@ -148,7 +148,7 @@ export function ScreenClientes() {
         )}
 
         {clientes.length > 0 && (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <Tabela>
             <thead>
               <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                 <th style={thStyle}>Cliente</th>
@@ -202,7 +202,7 @@ export function ScreenClientes() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Tabela>
         )}
       </Card>
 

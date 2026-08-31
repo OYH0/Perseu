@@ -27,3 +27,57 @@ input { font-family: inherit; }
 .mono { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: var(--bd); border-radius: 8px; }
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Responsividade do caixa
+   ────────────────────────────────────────────────────────────────────────────
+   O layout era `1fr 460px` fixo, sem nenhum ponto de quebra. Numa tela menor —
+   monitor de caixa antigo, janela reduzida, o PerseuPDV lado a lado com outra
+   coisa — o painel de pagamento continuava reivindicando 460px e sobrava quase
+   nada para o catálogo: os produtos ficavam ilegíveis e a busca espremida.
+
+   Abaixo de 1100px o painel encolhe; abaixo de 860px ele vai para BAIXO do
+   catálogo, virando uma coluna só. Num caixa o essencial é enxergar o produto e
+   o total — e é isso que sobrevive à redução. */
+
+.pdv-layout { height: 100vh; display: grid; grid-template-columns: 1fr 460px; overflow: hidden; }
+.pdv-busca  { display: grid; grid-template-columns: 1fr 180px 1fr; gap: 10px; padding: 12px 18px; }
+.pdv-pagamentos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+@media (max-width: 1100px) {
+  .pdv-layout { grid-template-columns: 1fr 360px; }
+  .pdv-busca { grid-template-columns: 1fr 140px; }
+  /* O código de barras passa a ocupar a linha inteira: é o campo mais usado do
+     caixa e o que mais sofre quando espremido. */
+  .pdv-busca > :last-child { grid-column: 1 / -1; }
+}
+
+@media (max-width: 860px) {
+  .pdv-layout { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+  .pdv-pagamentos { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 560px) {
+  .pdv-busca { grid-template-columns: 1fr; }
+  .pdv-busca > :last-child { grid-column: auto; }
+}
+
+/* Cabeçalho do caixa: nome da loja + operador + 5 ações. Numa linha só isso não
+   cabe abaixo de ~1000px e as últimas ações (Bloquear, Fechar caixa) saíam pela
+   borda — sem rolagem, sem alcance. Agora as ações quebram para a linha de baixo
+   e, se ainda não couberem, a faixa delas rola. */
+.pdv-header {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding: 12px 18px; border-bottom: 1px solid var(--bd); background: var(--bg1);
+}
+.pdv-header > :first-child { min-width: 0; }
+.pdv-header-acoes {
+  margin-left: auto; display: flex; align-items: center; gap: 10px;
+  max-width: 100%; overflow-x: auto;
+}
+.pdv-header-acoes > * { flex: 0 0 auto; }
+
+@media (max-width: 700px) {
+  .pdv-header { padding: 10px 12px; gap: 10px; }
+  .pdv-header-acoes { margin-left: 0; width: 100%; }
+}

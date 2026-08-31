@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
-import { Badge, Button, Card, Input, PageHeader, thStyle, tdStyle } from '../../ui/primitives';
+import { Badge, Button, Card, Input, PageHeader, thStyle, tdStyle, Tabela } from '../../ui/primitives';
 import { Modal, ConfirmDialog } from '../../ui/Modal';
 import { Icons } from '../../ui/icons';
 import { type AssinaturasResp, type AssinaturaRow, STATUS_TONE, fmtLimite } from './types';
@@ -99,7 +99,7 @@ export function GruposPlataforma({ onAssinatura }: { onAssinatura: (grupoId: str
       />
 
       <Card padding={0}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <Tabela minLargura={640}>
           <thead>
             <tr style={{ borderBottom: '1px solid var(--bd-1)' }}>
               <th style={thStyle}>Grupo</th>
@@ -142,7 +142,7 @@ export function GruposPlataforma({ onAssinatura }: { onAssinatura: (grupoId: str
               </tr>
             ))}
           </tbody>
-        </table>
+        </Tabela>
       </Card>
 
       {/* Modal criar organização */}

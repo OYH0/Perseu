@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Button, Card, KPI, PageHeader, tdStyle } from '../ui/primitives';
+import { Badge, Button, Card, KPI, PageHeader, tdStyle, Tabela } from '../ui/primitives';
 import { Icons } from '../ui/icons';
 import { formatarMoeda, formatarVariacao, formatarEixoY, MESES_ABREV, tonsPorCategoria, tomDe } from '@perseu/shared';
 import { api, downloadPdf } from '../lib/api';
@@ -104,7 +104,7 @@ export function Relatorios({ embutido }: { embutido?: boolean } = {}) {
       {data && (
         <>
           <KPIsConsolidado data={data} />
-          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10, marginBottom: 12 }}>
+          <div className="grid-principal" style={{ gap: 10, marginBottom: 12 }}>
             <Card padding={0}>
               <CardHeader title="Evolução Mensal" subtitle="Receitas / Despesas / Lucro" />
               <div style={{ padding: 16 }}>
@@ -122,7 +122,7 @@ export function Relatorios({ embutido }: { embutido?: boolean } = {}) {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 10 }}>
             <Card padding={0}>
               <CardHeader title="Indicadores do período" subtitle="Resumo financeiro" />
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+              <Tabela>
                 <tbody>
                   <IndicadorRow label="Saldo do período" valor={data.indicadores.saldoPeriodo} positivo />
                   <IndicadorRow label="Total recebido" valor={data.indicadores.totalRecebido} tone="success" />
@@ -142,7 +142,7 @@ export function Relatorios({ embutido }: { embutido?: boolean } = {}) {
                     </td>
                   </tr>
                 </tbody>
-              </table>
+              </Tabela>
             </Card>
           </div>
         </>
@@ -157,7 +157,7 @@ function KPIsConsolidado({ data }: { data: Consolidado }) {
   const variacaoDesp = v(data.kpis.totalDespesas, data.kpis.comparativoAnterior.totalDespesas);
   const variacaoLucro = v(data.kpis.lucroLiquido, data.kpis.comparativoAnterior.lucroLiquido);
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 12 }}>
+    <div className="grid-4" style={{ gap: 10, marginBottom: 12 }}>
       <KPI
         label="Total Receitas"
         value={formatarMoeda(data.kpis.totalReceitas)}

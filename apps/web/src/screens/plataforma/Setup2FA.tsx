@@ -38,7 +38,7 @@ export function Setup2FA({ onConcluido }: { onConcluido: () => void }) {
               <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--warning)', marginBottom: 8 }}>
                 Guarde seus backup codes — não serão exibidos de novo:
               </div>
-              <div className="mono" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, background: 'var(--bg-0)', border: '1px solid var(--bd-1)', borderRadius: 8, padding: 14, fontSize: 15, marginBottom: 14 }}>
+              <div className="mono grid-2" style={{ gap: 6, background: 'var(--bg-0)', border: '1px solid var(--bd-1)', borderRadius: 8, padding: 14, fontSize: 15, marginBottom: 14 }}>
                 {backupCodes.map((c) => <span key={c}>{c}</span>)}
               </div>
               <Button variant="primary" size="lg" onClick={onConcluido}>

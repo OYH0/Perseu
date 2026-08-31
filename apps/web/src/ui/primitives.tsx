@@ -413,6 +413,32 @@ export function Avatar({ name, size = 28, role }: AvatarProps) {
 
 /* ─── Table helpers ──────────────────────────────────────────── */
 
+/**
+ * Tabela que ROLA em vez de cortar.
+ *
+ * Toda tabela do CRM era `<table style={{ width: '100%' }}>` solta dentro de um
+ * Card. Em tela estreita — janela reduzida, notebook pequeno, o desktop lado a
+ * lado com outra janela — as últimas colunas simplesmente sumiam: sem barra de
+ * rolagem, sem indicação, sem jeito de alcançá-las. Numa tabela de auditoria o
+ * IP ficava inacessível; em Compras, a coluna de status.
+ *
+ * O container rola na horizontal e a tabela recebe uma largura mínima, para as
+ * colunas não se espremerem a ponto de ficarem ilegíveis antes de rolar.
+ *
+ * `minLargura` é ajustável porque uma tabela de 4 colunas não precisa do mesmo
+ * espaço que uma de 9 — forçar o mesmo mínimo criaria rolagem desnecessária na
+ * pequena.
+ */
+export function Tabela({ children, minLargura = 720, style }: { children: ReactNode; minLargura?: number; style?: CSSProperties }) {
+  return (
+    <div style={{ width: '100%', overflowX: 'auto' }}>
+      <table style={{ width: '100%', minWidth: minLargura, borderCollapse: 'collapse', fontSize: 14, ...style }}>
+        {children}
+      </table>
+    </div>
+  );
+}
+
 export const thStyle: CSSProperties = {
   padding: '9px 14px',
   textAlign: 'left',

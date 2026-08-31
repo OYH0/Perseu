@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useParams, Navigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Card, Input, PageHeader, Select, tdStyle, thStyle } from '../ui/primitives';
+import { Badge, Button, Card, Input, PageHeader, Select, tdStyle, thStyle, Tabela } from '../ui/primitives';
 import { Modal, ConfirmDialog } from '../ui/Modal';
 import { Icons } from '../ui/icons';
 import { calcularInfoItem } from '@perseu/shared';
@@ -376,7 +376,7 @@ interface ItemLayoutProps {
 function TabelaLayout({ itens, tipo, onEditar, onExcluir, onAjustar, onExtrato, podeEditar, podeExcluir }: ItemLayoutProps) {
   return (
     <Card padding={0}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+      <Tabela>
         <thead>
           <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
             <th style={thStyle}>Item</th>
@@ -468,7 +468,7 @@ function TabelaLayout({ itens, tipo, onEditar, onExcluir, onAjustar, onExtrato, 
             );
           })}
         </tbody>
-      </table>
+      </Tabela>
     </Card>
   );
 }

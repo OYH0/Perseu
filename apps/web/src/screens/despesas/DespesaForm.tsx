@@ -118,7 +118,7 @@ export function DespesaForm({ initial, fornecedores = [], empresaId, modoEdicao,
   const statusOpcoes = baseOpcoes.includes(values.status) ? baseOpcoes : [values.status, ...baseOpcoes];
 
   return (
-    <form onSubmit={submit} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+    <form onSubmit={submit} className="grid-2" style={{ gap: 12 }}>
       <Field label="Situação">
         <Select
           value={values.status}
@@ -185,7 +185,7 @@ export function DespesaForm({ initial, fornecedores = [], empresaId, modoEdicao,
         )}
       </Field>
 
-      <div style={{ gridColumn: '1 / span 2' }}>
+      <div className="span-2">
         <Field label="Descrição">
           <Input
             value={values.descricao}
@@ -238,7 +238,7 @@ export function DespesaForm({ initial, fornecedores = [], empresaId, modoEdicao,
 
       {/* Pagamento — quando Pago */}
       {ehPago && (
-        <div style={{ gridColumn: '1 / span 2', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, padding: 12, background: 'var(--bg-0)', borderRadius: 8, border: '1px solid var(--bd-1)' }}>
+        <div className="grid-2 span-2" style={{ gap: 12, padding: 12, background: 'var(--bg-0)', borderRadius: 8, border: '1px solid var(--bd-1)' }}>
           <Field label="Data do pagamento">
             <Input
               type="date"
@@ -255,7 +255,7 @@ export function DespesaForm({ initial, fornecedores = [], empresaId, modoEdicao,
               style={{ width: '100%' }}
             />
           </Field>
-          <div style={{ gridColumn: '1 / span 2' }}>
+          <div className="span-2">
             <Field label="Conta / Banco (opcional)">
               <Input
                 value={values.contaBanco ?? ''}
@@ -279,7 +279,7 @@ export function DespesaForm({ initial, fornecedores = [], empresaId, modoEdicao,
         </div>
       )}
 
-      <div style={{ gridColumn: '1 / span 2' }}>
+      <div className="span-2">
         <Field label="Observações (opcional)">
           <Input
             value={values.observacoes ?? ''}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Avatar, Badge, Button, Card, KPI, PageHeader, tdStyle, thStyle } from '../ui/primitives';
+import { Avatar, Badge, Button, Card, KPI, PageHeader, tdStyle, thStyle, Tabela } from '../ui/primitives';
 import { Modal } from '../ui/Modal';
 import { Icons } from '../ui/icons';
 import { api } from '../lib/api';
@@ -133,14 +133,14 @@ export function PainelMaster() {
       {aba === 'auditoria' && <AuditoriaTab />}
 
       {aba === 'visao' && <>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 12 }}>
+      <div className="grid-4" style={{ gap: 10, marginBottom: 12 }}>
         <KPI label="Total usuários" value={k?.totalUsuarios ?? '—'} sub="cadastrados" icon={<Icons.users size={13} />} tone="info" />
         <KPI label="Masters" value={k?.masters ?? '—'} sub="acesso total" icon={<Icons.crown size={13} />} tone="warning" />
         <KPI label="Convites abertos" value={k?.convitesAbertos ?? '—'} sub="aguardando aceite" icon={<Icons.calendar size={13} />} tone="accent" />
         <KPI label="Ativos 30d" value={k?.ativos30d ?? '—'} sub="login recente" icon={<Icons.check size={13} />} tone="success" />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 280px', gap: 10 }}>
+      <div className="grid-principal" style={{ gap: 10 }}>
         <Card padding={0}>
           <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--bd-1)' }}>
             <div style={{ fontSize: 15, fontWeight: 600 }}>Usuários</div>
@@ -153,7 +153,7 @@ export function PainelMaster() {
             <div style={{ padding: 48, textAlign: 'center', color: 'var(--fg-3)', fontSize: 14 }}>Nenhum usuário.</div>
           )}
           {usuarios.length > 0 && (
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+            <Tabela>
               <thead>
                 <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                   <th style={thStyle}>Usuário</th>
@@ -224,7 +224,7 @@ export function PainelMaster() {
                   );
                 })}
               </tbody>
-            </table>
+            </Tabela>
           )}
         </Card>
 
@@ -272,7 +272,7 @@ export function PainelMaster() {
             <div style={{ fontSize: 15, fontWeight: 600 }}>Convites pendentes</div>
             <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{convites.length} aguardando aceite</div>
           </div>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <Tabela>
             <thead>
               <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                 <th style={thStyle}>E-mail</th>
@@ -295,7 +295,7 @@ export function PainelMaster() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Tabela>
         </Card>
       )}
       </>}

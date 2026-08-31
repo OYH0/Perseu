@@ -63,8 +63,8 @@ export function FuncionarioForm({ empresaId, initial, onCancel, onSubmit, submit
   };
 
   return (
-    <form onSubmit={submit} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-      <div style={{ gridColumn: '1 / span 2' }}>
+    <form onSubmit={submit} className="grid-2" style={{ gap: 12 }}>
+      <div className="span-2">
         <Field label="Nome">
           <Input value={values.nome} onChange={(e) => setValues({ ...values, nome: e.target.value })} required style={{ width: '100%' }} />
         </Field>
@@ -99,7 +99,7 @@ export function FuncionarioForm({ empresaId, initial, onCancel, onSubmit, submit
           style={{ width: '100%' }}
         />
       </Field>
-      <div style={{ gridColumn: '1 / span 2' }}>
+      <div className="span-2">
         <Field label="Data de admissão">
           <Input
             type="date"
@@ -111,12 +111,12 @@ export function FuncionarioForm({ empresaId, initial, onCancel, onSubmit, submit
       </div>
 
       {erro && (
-        <div style={{ gridColumn: '1 / span 2', padding: '8px 10px', borderRadius: 6, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 14 }}>
+        <div className="span-2" style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 14 }}>
           {erro}
         </div>
       )}
 
-      <div style={{ gridColumn: '1 / span 2', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+      <div className="span-2" style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
         <Button variant="ghost" onClick={onCancel} type="button" disabled={submitting}>
           Cancelar
         </Button>

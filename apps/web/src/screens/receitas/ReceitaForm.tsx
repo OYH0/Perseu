@@ -85,7 +85,7 @@ export function ReceitaForm({ initial, empresaId, onCancel, onSubmit, submitting
   const subcategorias = subcategoriasDe(values.categoria);
 
   return (
-    <form onSubmit={submit} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+    <form onSubmit={submit} className="grid-2" style={{ gap: 12 }}>
       <Field label="Data">
         <Input
           type="date"
@@ -104,7 +104,7 @@ export function ReceitaForm({ initial, empresaId, onCancel, onSubmit, submitting
         />
       </Field>
       {subcategorias.length > 0 && (
-        <div style={{ gridColumn: '1 / span 2' }}>
+        <div className="span-2">
           <Field label="Subcategoria">
             <Select
               value={values.subcategoria || SEM_SUB}
@@ -115,7 +115,7 @@ export function ReceitaForm({ initial, empresaId, onCancel, onSubmit, submitting
           </Field>
         </div>
       )}
-      <div style={{ gridColumn: '1 / span 2' }}>
+      <div className="span-2">
         <Field label="Descrição">
           <Input
             value={values.descricao}
@@ -156,7 +156,7 @@ export function ReceitaForm({ initial, empresaId, onCancel, onSubmit, submitting
           onChange={(id) => setValues({ ...values, centroCustoId: id ?? '' })}
         />
       </Field>
-      <div style={{ gridColumn: '1 / span 2' }}>
+      <div className="span-2">
         <Field label="Observações (opcional)">
           <Input
             value={values.observacoes ?? ''}

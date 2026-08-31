@@ -1,3 +1,4 @@
+import { useLargura } from '../../ui/useLargura';
 export interface DiaFluxo { data: string; entradas: number; saidas: number; saldoDia: number; saldoAcumulado: number }
 
 const ddmm = (iso: string) => iso.slice(5, 10).split('-').reverse().join('/');
@@ -7,8 +8,14 @@ export function FluxoChart({ dias, saldoInicial }: { dias: DiaFluxo[]; saldoInic
   const HEIGHT = 200;
   const PAD_L = 44, PAD_R = 8, PAD_B = 26, PAD_T = 8;
   const n = dias.length;
-  const colW = Math.max(14, Math.min(46, 760 / Math.max(1, n)));
-  const totalW = PAD_L + n * colW + PAD_R;
+
+  // Desenhado no tamanho real do container. Antes o viewBox tinha largura
+  // derivada do NÚMERO DE DIAS e era esticado por `preserveAspectRatio="none"`:
+  // um período curto (poucas colunas) virava um gráfico deformado, ocupando a
+  // tela toda com barras enormes. Ver ui/useLargura.ts.
+  const [ref, largura] = useLargura<HTMLDivElement>();
+  const totalW = Math.max(largura, 320);
+  const colW = Math.max(4, (totalW - PAD_L - PAD_R) / Math.max(1, n));
 
   const maxBar = Math.max(1, ...dias.flatMap((d) => [d.entradas, d.saidas]));
   const saldos = [saldoInicial, ...dias.map((d) => d.saldoAcumulado)];
@@ -23,7 +30,9 @@ export function FluxoChart({ dias, saldoInicial }: { dias: DiaFluxo[]; saldoInic
   const pts = dias.map((d, i) => `${PAD_L + i * colW + colW / 2},${ySaldo(d.saldoAcumulado)}`).join(' ');
 
   return (
-    <svg width="100%" viewBox={`0 0 ${totalW} ${HEIGHT + 18}`} preserveAspectRatio="none" style={{ display: 'block' }}>
+    <div ref={ref} style={{ width: '100%' }}>
+    {largura > 0 && (
+    <svg width={totalW} height={HEIGHT + 18} viewBox={`0 0 ${totalW} ${HEIGHT + 18}`} style={{ display: 'block', maxWidth: '100%' }}>
       <line x1={PAD_L} x2={totalW - PAD_R} y1={base} y2={base} stroke="var(--bd-1)" />
       {minSaldo < 0 && <line x1={PAD_L} x2={totalW - PAD_R} y1={zeroY} y2={zeroY} stroke="var(--danger)" strokeDasharray="2 4" opacity={0.6} />}
       {dias.map((d, i) => {
@@ -51,5 +60,7 @@ export function FluxoChart({ dias, saldoInicial }: { dias: DiaFluxo[]; saldoInic
         <rect x={150} width={8} height={8} fill="var(--accent)" rx={1} /><text x={162} y={7} fontSize={10} fill="var(--fg-2)">Saldo acumulado</text>
       </g>
     </svg>
+    )}
+    </div>
   );
 }

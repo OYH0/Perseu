@@ -73,7 +73,7 @@ export function BrandingTab() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <Card padding={0}>
         <CardHeader title="Identidade do grupo" subtitle="Aparece na sidebar e no topbar" />
-        <div style={{ padding: 16, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <div className="grid-2" style={{ padding: 16, gap: 12 }}>
           <Field label="Nome do grupo">
             <Input value={nome} onChange={(e) => setNome(e.target.value)} style={{ width: '100%' }} />
           </Field>

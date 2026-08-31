@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Card, Input, PageHeader, Select, tdStyle, thStyle, KPI } from '../ui/primitives';
+import { Badge, Button, Card, Input, PageHeader, Select, tdStyle, thStyle, KPI, Tabela } from '../ui/primitives';
 import { Modal } from '../ui/Modal';
 import { Icons } from '../ui/icons';
 import { formatarMoeda } from '@perseu/shared';
@@ -179,7 +179,7 @@ export function ContasPagar({ embutido }: { embutido?: boolean } = {}) {
         {listQuery.data && visiveis.length === 0 && <Empty texto="Nenhuma conta neste filtro." />}
 
         {visiveis.length > 0 && (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <Tabela>
             <thead>
               <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                 <th style={thStyle}>Fornecedor</th>
@@ -224,7 +224,7 @@ export function ContasPagar({ embutido }: { embutido?: boolean } = {}) {
                 );
               })}
             </tbody>
-          </table>
+          </Tabela>
         )}
         <div style={{ padding: '9px 16px', borderTop: '1px solid var(--bd-1)', fontSize: 13, color: 'var(--fg-3)' }}>
           {visiveis.length} conta(s) · saldo {formatarMoeda(soma(visiveis))}

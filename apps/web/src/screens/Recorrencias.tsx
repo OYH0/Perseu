@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
-import { Badge, Button, Card, Input, PageHeader, Select, tdStyle, thStyle } from '../ui/primitives';
+import { Badge, Button, Card, Input, PageHeader, Select, tdStyle, thStyle, Tabela } from '../ui/primitives';
 import { Modal, ConfirmDialog } from '../ui/Modal';
 import { Icons } from '../ui/icons';
 import { formatarMoeda } from '@perseu/shared';
@@ -92,7 +92,7 @@ export function Recorrencias() {
         {listQuery.isLoading && <Empty texto="Carregando…" />}
         {listQuery.data && recs.length === 0 && <Empty texto="Nenhuma recorrência. Cadastre aluguel, energia, salários e o sistema lança sozinho todo mês." />}
         {recs.length > 0 && (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <Tabela>
             <thead>
               <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                 <th style={thStyle}>Descrição</th>
@@ -135,7 +135,7 @@ export function Recorrencias() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Tabela>
         )}
       </Card>
 
@@ -180,7 +180,7 @@ function RecorrenciaForm({ onCancel, onSubmit, submitting }: { onCancel: () => v
       }}
       style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
     >
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+      <div className="grid-2" style={{ gap: 12 }}>
         <Field label="Tipo">
           <Select value={tipo === 'despesa' ? 'Despesa' : 'Receita'} options={['Despesa', 'Receita']} onChange={(v) => { setTipo(v === 'Receita' ? 'receita' : 'despesa'); setCategoria(''); }} style={{ width: '100%' }} />
         </Field>
@@ -189,7 +189,7 @@ function RecorrenciaForm({ onCancel, onSubmit, submitting }: { onCancel: () => v
         </Field>
       </div>
       <Field label="Descrição"><Input value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder="Ex: Aluguel, Energia, Salário..." required style={{ width: '100%' }} /></Field>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+      <div className="grid-2" style={{ gap: 12 }}>
         <Field label="Categoria">
           <Select value={categoria || categorias[0] || ''} options={categorias} onChange={setCategoria} style={{ width: '100%' }} />
         </Field>

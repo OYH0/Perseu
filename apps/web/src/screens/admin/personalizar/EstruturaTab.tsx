@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Card, Input, tdStyle, thStyle } from '../../../ui/primitives';
+import { Badge, Button, Card, Input, tdStyle, thStyle, Tabela } from '../../../ui/primitives';
 import { Modal, ConfirmDialog } from '../../../ui/Modal';
 import { Icons } from '../../../ui/icons';
 import { api } from '../../../lib/api';
@@ -594,7 +594,7 @@ function SecaoUnidades({ empresa }: { empresa: Empresa }) {
       {empresa.unidades.length === 0 ? (
         <Vazio texto="Nenhuma unidade ainda." />
       ) : (
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+        <Tabela>
           <thead>
             <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
               <th style={thStyle}>Unidade</th>
@@ -616,7 +616,7 @@ function SecaoUnidades({ empresa }: { empresa: Empresa }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Tabela>
       )}
 
       <Modal open={nova} onClose={() => setNova(false)} title={`Nova unidade — ${empresa.nome}`}>
@@ -1106,7 +1106,7 @@ function CategoriaForm({
       }}
       style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
     >
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12 }}>
+      <div className="grid-principal" style={{ gap: 12 }}>
         <Field label="Nome">
           <Input value={nome} onChange={(e) => setNome(e.target.value)} required style={{ width: '100%' }} />
         </Field>

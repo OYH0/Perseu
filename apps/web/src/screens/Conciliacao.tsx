@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Card, KPI, PageHeader, Select } from '../ui/primitives';
+import { Badge, Button, Card, KPI, PageHeader, Select, Tabela } from '../ui/primitives';
 import { Icons } from '../ui/icons';
 import { formatarMoeda } from '@perseu/shared';
 import { api } from '../lib/api';
@@ -101,7 +101,7 @@ export function Conciliacao({ embutido }: { embutido?: boolean } = {}) {
       )}
 
       {resumo && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, margin: '12px 0' }}>
+        <div className="grid-4" style={{ gap: 10, margin: '12px 0' }}>
           <KPI label="Transações" value={String(resumo.total)} icon={<Icons.layers size={13} />} tone="info" />
           <KPI label="Pendentes" value={String(resumo.pendentes)} icon={<Icons.bell size={13} />} tone={resumo.pendentes > 0 ? 'warning' : 'neutral'} />
           <KPI label="Conciliadas" value={String(resumo.conciliadas)} icon={<Icons.check size={13} />} tone="success" />
@@ -132,7 +132,7 @@ export function Conciliacao({ embutido }: { embutido?: boolean } = {}) {
             Nenhuma transação. Importe um extrato OFX ou CSV acima.
           </div>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <Tabela>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--bd-1)', color: 'var(--fg-3)', fontSize: 13, textTransform: 'uppercase' }}>
                 <th style={th}>Data</th>
@@ -147,7 +147,7 @@ export function Conciliacao({ embutido }: { embutido?: boolean } = {}) {
                 <LinhaTransacao key={t.id} t={t} podeEditar={podeEditar} onAcao={(acao, body) => acaoMut.mutate({ id: t.id, acao, body })} ocupado={acaoMut.isPending} />
               ))}
             </tbody>
-          </table>
+          </Tabela>
         )}
       </Card>
 

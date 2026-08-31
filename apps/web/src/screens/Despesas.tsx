@@ -1,6 +1,6 @@
 import { useState, useMemo, lazy, Suspense } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Card, Input, KPI, PageHeader, Select, tdStyle, thStyle } from '../ui/primitives';
+import { Badge, Button, Card, Input, KPI, PageHeader, Select, tdStyle, thStyle, Tabela } from '../ui/primitives';
 import { Modal, ConfirmDialog } from '../ui/Modal';
 import { Icons } from '../ui/icons';
 import {
@@ -282,7 +282,7 @@ export function Despesas({ embutido }: { embutido?: boolean } = {}) {
 
       {feedback && <Feedback texto={feedback} onClose={() => setFeedback(null)} />}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 10, marginBottom: 12 }}>
+      <div className="grid-kpis" style={{ gap: 10, marginBottom: 12 }}>
         <KPI label="Total" value={k ? formatarMoeda(k.total) : '—'} sub="no período" icon={<Icons.dollar size={13} />} tone="neutral" />
         <KPI label="Pagas" value={k ? formatarMoeda(k.pagas) : '—'} sub="quitadas" icon={<Icons.check size={13} />} tone="success" />
         <KPI label="Pendentes" value={k ? formatarMoeda(k.pendentes) : '—'} sub="a pagar" icon={<Icons.calendar size={13} />} tone="warning" />
@@ -371,7 +371,7 @@ export function Despesas({ embutido }: { embutido?: boolean } = {}) {
         {listQuery.data && despesas.length === 0 && <Empty texto="Nenhuma despesa encontrada com esses filtros." />}
 
         {despesas.length > 0 && (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <Tabela>
             <thead>
               <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                 <th style={thStyle}>Data</th>
@@ -461,7 +461,7 @@ export function Despesas({ embutido }: { embutido?: boolean } = {}) {
                 );
               })}
             </tbody>
-          </table>
+          </Tabela>
         )}
 
         <div

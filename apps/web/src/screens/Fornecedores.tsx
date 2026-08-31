@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type Paginated, downloadPdf } from '../lib/api';
-import { Badge, Button, Card, Input, KPI, PageHeader, Select, tdStyle, thStyle } from '../ui/primitives';
+import { Badge, Button, Card, Input, KPI, PageHeader, Select, tdStyle, thStyle, Tabela } from '../ui/primitives';
 import { Modal, ConfirmDialog } from '../ui/Modal';
 import { Icons } from '../ui/icons';
 import { formatarMoeda } from '@perseu/shared';
@@ -126,7 +126,7 @@ export function ScreenFornecedores() {
 
       {feedback && <Feedback texto={feedback} onClose={() => setFeedback(null)} />}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 12 }}>
+      <div className="grid-4" style={{ gap: 10, marginBottom: 12 }}>
         <KPI label="Fornecedores" value={kpis?.total ?? '—'} sub="ativos" icon={<Icons.truck size={13} />} tone="info" />
         <KPI label="Volume 30d" value={kpis ? formatarMoeda(kpis.volume30d) : '—'} sub="total comprado" icon={<Icons.dollar size={13} />} tone="success" />
         <KPI label="Crédito A" value={kpis?.creditoA ?? '—'} sub="alta confiança" icon={<Icons.star size={13} />} tone="warning" />
@@ -159,7 +159,7 @@ export function ScreenFornecedores() {
         )}
 
         {fornecedores.length > 0 && (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <Tabela>
             <thead>
               <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                 <th style={thStyle}>Fornecedor</th>
@@ -212,7 +212,7 @@ export function ScreenFornecedores() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Tabela>
         )}
       </Card>
 

@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Badge, Button, Card, KPI, PageHeader, tdStyle, thStyle } from '../ui/primitives';
+import { Badge, Button, Card, KPI, PageHeader, tdStyle, thStyle, Tabela } from '../ui/primitives';
 import { Icons } from '../ui/icons';
+import { useLargura } from '../ui/useLargura';
 import { formatarMoeda, formatarVariacao, formatarEixoY, MESES_ABREV, formatarRelativo } from '@perseu/shared';
 import { api } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
@@ -110,7 +111,7 @@ export function Dashboard() {
         actions={<PeriodFilter />}
       />
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 12 }}>
+      <div className="grid-4" style={{ gap: 10, marginBottom: 12 }}>
         <KPI
           label="Receita"
           value={k ? formatarMoeda(k.receitaHoje) : '—'}
@@ -144,7 +145,7 @@ export function Dashboard() {
         />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10, marginBottom: 12 }}>
+      <div className="grid-principal" style={{ gap: 10, marginBottom: 12 }}>
         <Card padding={0}>
           <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--bd-1)' }}>
             <div style={{ fontSize: 15, fontWeight: 600 }}>Movimentação financeira</div>
@@ -168,7 +169,7 @@ export function Dashboard() {
         </Card>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
+      <div className="grid-principal" style={{ gap: 10 }}>
         <Card padding={0}>
           <div
             style={{
@@ -190,7 +191,7 @@ export function Dashboard() {
           {itensMov.isLoading && <SkeletonInline texto="Carregando…" />}
           {itensMov.data && itensMov.data.length === 0 && <SkeletonInline texto="Sem movimentações no período" />}
           {itensMov.data && itensMov.data.length > 0 && (
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+            <Tabela>
               <thead>
                 <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                   <th style={{ ...thStyle, width: 48 }}>#</th>
@@ -236,7 +237,7 @@ export function Dashboard() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Tabela>
           )}
         </Card>
 
@@ -287,9 +288,13 @@ export function Dashboard() {
                 >
                   {a.fonte === 'financeiro' ? <Icons.dollar size={14} /> : <Icons.snowflake size={14} />}
                 </span>
+                {/* `truncar`: a linha do alerta é compacta e o título pode ser longo
+                    ("NF 90008 Distribuidora MobileTech…"). Sem isto o texto era
+                    CORTADO pela borda, sem reticências — o usuário não tinha como
+                    saber que faltava conteúdo. O título completo fica no `title`. */}
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--fg-0)' }}>{a.titulo}</div>
-                  <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>{a.fonte === 'financeiro' ? 'Despesa' : 'Estoque'}</div>
+                  <div className="truncar" title={a.titulo} style={{ fontSize: 14, fontWeight: 500, color: 'var(--fg-0)' }}>{a.titulo}</div>
+                  <div className="truncar" style={{ fontSize: 13, color: 'var(--fg-3)' }}>{a.fonte === 'financeiro' ? 'Despesa' : 'Estoque'}</div>
                 </div>
                 <Badge
                   tone={a.severidade === 'critico' ? 'danger' : a.severidade === 'atencao' ? 'warning' : 'info'}
@@ -320,24 +325,39 @@ function BarChartAno({ data }: { data: MesGrafico[] }) {
   const maxVal = Math.max(1, ...ordered.flatMap((d) => [d.receitas ?? 0, d.despesas ?? 0]));
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * maxVal);
   const HEIGHT = 200;
-  const BAR_W = 12;
-  const GAP = 4;
-  const GROUP_W = BAR_W * 2 + GAP;
   const PAD_X = 12;
-  const totalW = ordered.length * (GROUP_W + 24) + PAD_X * 2;
+  const EIXO = 36; // faixa reservada aos rótulos do eixo Y
+
+  // Desenhado no tamanho REAL do container. Antes era um viewBox esticado por
+  // `preserveAspectRatio="none"`, cuja largura dependia da quantidade de barras:
+  // com poucas barras o fator de esticamento passava de 12× e o gráfico saía
+  // deformado — barras enormes, texto achatado. Ver ui/useLargura.ts.
+  const [ref, largura] = useLargura<HTMLDivElement>();
+  const totalW = Math.max(largura, 320);
+
+  // A barra se adapta ao espaço, entre um mínimo legível e um máximo que impede
+  // o "gráfico gigante" quando há poucos meses. A folga vira espaçamento.
+  const util = totalW - EIXO - PAD_X * 2;
+  const porGrupo = ordered.length > 0 ? util / ordered.length : util;
+  const BAR_W = Math.max(6, Math.min(28, Math.floor((porGrupo - 14) / 2)));
+  const GAP = Math.max(2, Math.round(BAR_W / 3));
+  const GROUP_W = BAR_W * 2 + GAP;
+  const passo = ordered.length > 0 ? util / ordered.length : 0;
 
   return (
+    <div ref={ref} style={{ width: '100%' }}>
+    {largura > 0 && (
     <svg
-      width="100%"
+      width={totalW}
+      height={HEIGHT + 36}
       viewBox={`0 0 ${totalW} ${HEIGHT + 36}`}
-      preserveAspectRatio="none"
-      style={{ display: 'block' }}
+      style={{ display: 'block', maxWidth: '100%' }}
     >
       {ticks.map((t, i) => {
         const y = HEIGHT - (t / maxVal) * HEIGHT;
         return (
           <g key={i}>
-            <line x1={36} x2={totalW} y1={y} y2={y} stroke="var(--bd-1)" strokeDasharray="2 4" />
+            <line x1={EIXO} x2={totalW - PAD_X} y1={y} y2={y} stroke="var(--bd-1)" strokeDasharray="2 4" />
             <text x={4} y={y + 3} fontSize={9} fill="var(--fg-3)" className="mono">
               {formatarEixoY(t)}
             </text>
@@ -345,7 +365,7 @@ function BarChartAno({ data }: { data: MesGrafico[] }) {
         );
       })}
       {ordered.map((d, i) => {
-        const x = PAD_X + 32 + i * (GROUP_W + 24);
+        const x = PAD_X + EIXO + i * passo + (passo - GROUP_W) / 2;
         const recH = d.receitas != null ? (d.receitas / maxVal) * HEIGHT : 0;
         const despH = d.despesas != null ? (d.despesas / maxVal) * HEIGHT : 0;
         return (
@@ -380,7 +400,7 @@ function BarChartAno({ data }: { data: MesGrafico[] }) {
           </g>
         );
       })}
-      <g transform={`translate(${PAD_X + 32}, ${HEIGHT + 30})`}>
+      <g transform={`translate(${PAD_X + EIXO}, ${HEIGHT + 30})`}>
         <rect width={8} height={8} fill="var(--success)" rx={1} />
         <text x={12} y={7} fontSize={10} fill="var(--fg-2)">
           Receitas
@@ -391,6 +411,8 @@ function BarChartAno({ data }: { data: MesGrafico[] }) {
         </text>
       </g>
     </svg>
+    )}
+    </div>
   );
 }
 

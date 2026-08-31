@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
-import { Badge, Card, PageHeader, thStyle, tdStyle } from '../../ui/primitives';
+import { Badge, Card, PageHeader, thStyle, tdStyle, Tabela } from '../../ui/primitives';
 import { Icons } from '../../ui/icons';
 import type { DashboardResp } from './types';
 
@@ -66,7 +66,7 @@ export function HealthPlataforma() {
             Nenhum evento com falha definitiva — o barramento está saudável. 🎉
           </div>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <Tabela minLargura={640}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--bd-1)' }}>
                 <th style={thStyle}>Quando</th>
@@ -85,7 +85,7 @@ export function HealthPlataforma() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Tabela>
         )}
       </Card>
     </div>

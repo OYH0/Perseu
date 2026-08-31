@@ -1,6 +1,6 @@
 import { useState, Fragment } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Card, Select, tdStyle, thStyle } from '../../ui/primitives';
+import { Badge, Card, Select, tdStyle, thStyle, Tabela } from '../../ui/primitives';
 import { Icons } from '../../ui/icons';
 import { api, type Paginated } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
@@ -75,7 +75,7 @@ export function AuditoriaTab() {
 
       {rows.length > 0 && (
         <Card padding={0}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <Tabela>
             <thead>
               <tr style={{ background: 'var(--bg-0)', borderBottom: '1px solid var(--bd-1)' }}>
                 <th style={thStyle}>Quando</th>
@@ -127,7 +127,7 @@ export function AuditoriaTab() {
                 </Fragment>
               ))}
             </tbody>
-          </table>
+          </Tabela>
         </Card>
       )}
     </div>

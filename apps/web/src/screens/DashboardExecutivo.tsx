@@ -79,7 +79,7 @@ export function DashboardExecutivo() {
       )}
 
       {/* Linha 1 — Saúde financeira */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 12 }}>
+      <div className="grid-4" style={{ gap: 10, marginBottom: 12 }}>
         <KPI label="Saldo do mês (realizado)" value={saldoMes != null ? formatarMoeda(saldoMes) : '—'} sub="recebido − pago" icon={<Icons.dollar size={13} />} tone={saldoMes != null && saldoMes < 0 ? 'danger' : 'success'} />
         <KPI label={`Entradas previstas (${horizonte}d)`} value={f ? formatarMoeda(f.totais.entradasPrevistas) : '—'} sub="a receber" icon={<Icons.trending size={13} />} tone="success" />
         <KPI label={`Saídas previstas (${horizonte}d)`} value={f ? formatarMoeda(f.totais.saidasPrevistas) : '—'} sub="a pagar" icon={<Icons.trendingDown size={13} />} tone="danger" />
@@ -87,7 +87,7 @@ export function DashboardExecutivo() {
       </div>
 
       {/* Linha 2 — Risco */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 12 }}>
+      <div className="grid-4" style={{ gap: 10, marginBottom: 12 }}>
         <KPI label="Contas vencidas" value={e ? e.risco.contasVencidas : '—'} sub="a pagar em atraso" icon={<Icons.calendar size={13} />} tone="danger" />
         <KPI label="Valor vencido" value={e ? formatarMoeda(e.risco.valorVencido) : '—'} sub="a pagar" icon={<Icons.trendingDown size={13} />} tone="danger" />
         <KPI label="Inadimplência" value={e ? formatarMoeda(e.risco.valorAReceberVencido) : '—'} sub={e ? `${e.risco.recebimentosVencidos} conta(s)` : ''} icon={<Icons.dollar size={13} />} tone="warning" />
@@ -95,14 +95,14 @@ export function DashboardExecutivo() {
       </div>
 
       {/* Linha 3 — Operação: tops */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 12 }}>
+      <div className="grid-4" style={{ gap: 10, marginBottom: 12 }}>
         <TopList titulo="Top clientes" itens={e?.topClientes} tone="success" carregando={exec.isLoading} />
         <TopList titulo="Top fornecedores" itens={e?.topFornecedores} tone="info" carregando={exec.isLoading} />
         <TopList titulo="Maior gasto por categoria" itens={e?.topCategorias} tone="accent" carregando={exec.isLoading} />
         <TopList titulo="Maior gasto por centro de custo" itens={e?.topCentrosCusto} tone="neutral" carregando={exec.isLoading} />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12 }}>
+      <div className="grid-principal" style={{ gap: 12 }}>
         {/* Linha 4 — Fluxo */}
         <Card padding={0}>
           <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--bd-1)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Card, KPI, PageHeader } from '../ui/primitives';
+import { Badge, Card, KPI, PageHeader, Tabela } from '../ui/primitives';
 import { Icons } from '../ui/icons';
 import { formatarMoeda } from '@perseu/shared';
 import { api } from '../lib/api';
@@ -87,40 +87,40 @@ export function DRE({ embutido }: { embutido?: boolean } = {}) {
 
       {data && (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 12 }}>
+          <div className="grid-4" style={{ gap: 10, marginBottom: 12 }}>
             <KPI label="Receita Líquida" value={formatarMoeda(data.receitaLiquida)} sub="bruta − devoluções − impostos" icon={<Icons.trending size={13} />} tone="info" />
             <KPI label="Lucro Bruto" value={formatarMoeda(data.lucroBruto)} sub={`margem ${data.margemBrutaPct.toFixed(1)}%`} icon={<Icons.barChart size={13} />} tone="accent" />
             <KPI label="EBITDA Operacional" value={formatarMoeda(data.ebitda)} sub={`margem ${data.margemEbitdaPct.toFixed(1)}%`} icon={<Icons.activity size={13} />} tone={data.ebitda >= 0 ? 'success' : 'danger'} />
             <KPI label="Resultado Líquido" value={formatarMoeda(data.resultadoLiquido)} sub={`margem ${data.margemLiquidaPct.toFixed(1)}%`} icon={<Icons.dollar size={13} />} tone={data.resultadoLiquido >= 0 ? 'success' : 'danger'} />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 10, alignItems: 'start' }}>
+          <div className="grid-principal" style={{ gap: 10, alignItems: 'start' }}>
             {/* Demonstrativo */}
             <Card padding={0}>
               <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--bd-1)' }}>
                 <div style={{ fontSize: 15, fontWeight: 600 }}>Demonstração do Resultado</div>
                 <div style={{ fontSize: 13, color: 'var(--fg-3)' }}>Regime de competência · CMV pelo custo médio das saídas</div>
               </div>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+              <Tabela>
                 <tbody>
                   {data.linhas.map((l) => (
                     <LinhaRow key={l.chave} linha={l} />
                   ))}
                 </tbody>
-              </table>
+              </Tabela>
             </Card>
 
             {/* Composição / transparência */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <Card padding={0}>
                 <SecaoHeader title="CMV — custo das saídas" />
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+                <Tabela>
                   <tbody>
                     <DetalheRow label="Saídas por venda (custo médio)" valor={data.detalhes.cmv.saidasVenda} />
                     <DetalheRow label="(−) Devoluções ao estoque" valor={-data.detalhes.cmv.entradasDevolucao} />
                     <DetalheRow label="= CMV do período" valor={data.detalhes.cmv.liquido} forte />
                   </tbody>
-                </table>
+                </Tabela>
               </Card>
 
               <Card padding={14}>
@@ -204,7 +204,7 @@ function Composicao({ titulo, itens }: { titulo: string; itens: CategoriaValor[]
   return (
     <Card padding={0}>
       <SecaoHeader title={titulo} />
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+      <Tabela>
         <tbody>
           {itens.map((c) => (
             <tr key={c.categoria} style={{ borderBottom: '1px solid var(--bd-1)' }}>
@@ -215,7 +215,7 @@ function Composicao({ titulo, itens }: { titulo: string; itens: CategoriaValor[]
             </tr>
           ))}
         </tbody>
-      </table>
+      </Tabela>
     </Card>
   );
 }

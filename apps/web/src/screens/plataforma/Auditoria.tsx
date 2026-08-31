@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
-import { Badge, Card, Input, PageHeader, thStyle, tdStyle } from '../../ui/primitives';
+import { Badge, Card, Input, PageHeader, thStyle, tdStyle, Tabela } from '../../ui/primitives';
 import { Icons } from '../../ui/icons';
 
 interface AuditItem {
@@ -53,7 +53,7 @@ export function AuditoriaPlataforma() {
       />
 
       <Card padding={0}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <Tabela minLargura={640}>
           <thead>
             <tr style={{ borderBottom: '1px solid var(--bd-1)' }}>
               <th style={thStyle}>Quando</th>
@@ -78,7 +78,7 @@ export function AuditoriaPlataforma() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Tabela>
       </Card>
     </div>
   );

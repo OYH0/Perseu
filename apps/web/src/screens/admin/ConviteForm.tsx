@@ -67,7 +67,7 @@ export function ConviteForm({ empresas, papelDeQuemConvida, onCancel, onSubmit, 
       <Field label="E-mail">
         <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required style={{ width: '100%' }} />
       </Field>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+      <div className="grid-2" style={{ gap: 12 }}>
         <Field label="Papel">
           <Select
             value={papel}

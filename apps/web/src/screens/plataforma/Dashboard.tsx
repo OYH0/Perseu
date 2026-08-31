@@ -31,7 +31,7 @@ export function DashboardPlataforma() {
         subtitle="Visão geral da plataforma"
       />
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 10, marginBottom: 14 }}>
+      <div className="grid-kpis" style={{ gap: 10, marginBottom: 14 }}>
         <KPI label="Total de grupos" value={g?.total ?? '—'} icon={<Icons.layers size={13} />} tone="accent" />
         <KPI label="Ativos" value={g?.ativos ?? '—'} icon={<Icons.check size={13} />} tone="success" />
         <KPI label="Trial" value={g?.trial ?? '—'} icon={<Icons.calendar size={13} />} tone="warning" />

@@ -284,14 +284,14 @@ export function ScannerNota({ open, onClose, onConfirmar }: Props) {
             Nota reconhecida e validada (dígito verificador OK)
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div className="grid-2" style={{ gap: 10 }}>
             <Campo label="Documento" valor={parsed.modelo} />
             <Campo label="UF" valor={parsed.uf} />
             <Campo label="Número" valor={String(parsed.numeroInt)} />
             <Campo label="Série" valor={parsed.serie} />
             <Campo label="Emitente (CNPJ)" valor={parsed.cnpjFormatado} mono />
             <Campo label="Emissão" valor={`${String(parsed.mes).padStart(2, '0')}/${parsed.ano}`} />
-            <div style={{ gridColumn: '1 / span 2' }}>
+            <div className="span-2">
               <Campo label="Chave de acesso" valor={parsed.chave} mono />
             </div>
           </div>

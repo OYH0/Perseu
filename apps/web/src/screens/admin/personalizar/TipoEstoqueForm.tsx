@@ -102,7 +102,7 @@ export function TipoEstoqueForm({ initial, onCancel, onSubmit, submitting, empre
 
   return (
     <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+      <div className="grid-2" style={{ gap: 12 }}>
         <Field label="Nome">
           <Input
             value={nome}
@@ -184,7 +184,7 @@ export function TipoEstoqueForm({ initial, onCancel, onSubmit, submitting, empre
         </Field>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+      <div className="grid-2" style={{ gap: 12 }}>
         <Field label="Layout">
           <Select
             value={layout}
