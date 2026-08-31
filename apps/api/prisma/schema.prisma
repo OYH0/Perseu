@@ -590,6 +590,9 @@ model ItemEstoque {
   unidadeMedida   String?  // un, kg, g, l, ml, m, m2, cx, fardo, saco... (white-label)
   ncm             String?  // classificação fiscal (vem da NF-e)
   marca           String?
+  // Foto do produto. Guardamos o CAMINHO do arquivo que NÓS servimos, nunca uma
+  // URL externa: o PDV precisa da imagem offline, e link de terceiro morre.
+  imagemUrl       String?
   quantidadeAtual Decimal  @db.Decimal(10, 3)
   quantidadeMinima Decimal @db.Decimal(10, 3)
   custoUnitario   Decimal  @db.Decimal(12, 2)

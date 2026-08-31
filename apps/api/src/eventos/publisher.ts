@@ -32,7 +32,7 @@ async function publicar(tipo: TipoEvento, payload: unknown) {
 export function produtoDeItem(item: {
   id: string; empresaId: string; nome: string; categoria: string;
   codigoQr?: string | null; precoVenda?: unknown; custoUnitario?: unknown; quantidadeAtual?: unknown;
-  tipoEstoque?: string | null; deletedAt?: Date | null;
+  tipoEstoque?: string | null; deletedAt?: Date | null; imagemUrl?: string | null;
 }): ProdutoUpsert {
   const preco = item.precoVenda != null ? Number(item.precoVenda) : item.custoUnitario != null ? Number(item.custoUnitario) : 0;
   return {
@@ -41,6 +41,7 @@ export function produtoDeItem(item: {
     nome: item.nome,
     categoria: item.categoria,
     codigo: item.codigoQr ?? null,
+    imagemUrl: item.imagemUrl ?? null,
     precoVenda: preco,
     estoqueDisponivel: item.quantidadeAtual != null ? Number(item.quantidadeAtual) : 0,
     ativo: item.deletedAt == null,

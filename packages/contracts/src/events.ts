@@ -31,6 +31,9 @@ export const produtoUpsertSchema = z.object({
   nome: z.string(),
   categoria: z.string(),
   codigo: z.string().nullish(), // código de barras / SKU (leitor do caixa)
+  // Caminho da foto no CRM (ex.: /uploads/produto-<id>.webp). Campo ADITIVO:
+  // `nullish` mantém compatível com PDV que ainda não conhece imagem (ADR-002/011).
+  imagemUrl: z.string().nullish(),
   precoVenda: z.number().nonnegative(),
   estoqueDisponivel: z.number(),
   ativo: z.boolean(),

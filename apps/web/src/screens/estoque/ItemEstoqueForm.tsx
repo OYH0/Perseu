@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Input, Select } from '../../ui/primitives';
 import { api } from '../../lib/api';
+import { FotoProduto } from './FotoProduto';
 
 export interface ItemEstoqueFormValues {
   nome: string;
@@ -28,6 +29,9 @@ interface Unidade {
 interface Props {
   empresaId: string;
   tipoEstoque: string;
+  /** Id do item — só existe na EDIÇÃO. A foto precisa de um item já salvo. */
+  itemId?: string;
+  imagemUrl?: string | null;
   initial?: Partial<ItemEstoqueFormValues>;
   exibirLocal?: boolean;
   exibirValidade?: boolean;
@@ -40,6 +44,8 @@ interface Props {
 export function ItemEstoqueForm({
   empresaId,
   tipoEstoque,
+  itemId,
+  imagemUrl,
   initial,
   exibirLocal,
   exibirValidade,
@@ -104,10 +110,21 @@ export function ItemEstoqueForm({
       custoUnitario: String(custo),
     });
   };
+  const [foto, setFoto] = useState<string | null>(imagemUrl ?? null);
   void tipoEstoque;
 
   return (
     <form onSubmit={submit} className="grid-2" style={{ gap: 12 }}>
+      {/* Só na edição: enviar foto exige um item já salvo, com id. Em item novo
+          o campo simplesmente não aparece, em vez de aparecer desabilitado sem
+          explicação. */}
+      {itemId && (
+        <div className="span-2">
+          <Field label="Foto do produto">
+            <FotoProduto itemId={itemId} imagemUrl={foto} temGtin={!!values.gtin?.trim()} onMudou={setFoto} />
+          </Field>
+        </div>
+      )}
       <div className="span-2">
         <Field label="Nome">
           <Input

@@ -24,6 +24,7 @@ model ProdutoPdv {
   nome              String
   categoria         String
   codigo            String?  // código de barras / SKU (leitor do caixa)
+  imagemUrl         String?  // caminho da foto no CRM (réplica; ver ADR-003)
   precoVenda        Decimal
   estoqueDisponivel Decimal @default(0)
   tipoEstoque       String?

@@ -37,6 +37,7 @@ export function startConsumidorCrm(): Worker {
             nome: p.nome,
             categoria: p.categoria,
             codigo: p.codigo ?? null,
+            imagemUrl: p.imagemUrl ?? null,
             precoVenda: p.precoVenda,
             estoqueDisponivel: p.estoqueDisponivel,
             tipoEstoque: p.tipoEstoque ?? null,

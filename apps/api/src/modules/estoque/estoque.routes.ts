@@ -5,6 +5,12 @@ import { registrarAuditoria } from '../audit/audit.service.js';
 import { prisma } from '../../db/prisma.js';
 import { escopoEmpresa, type JwtPayload, podeAcessarEmpresa } from '../../middleware/auth.js';
 import { publicarProdutoUpsert, publicarProdutoRemovido, produtoDeItem } from '../../eventos/publisher.js';
+import path from 'node:path';
+import { writeFile, unlink } from 'node:fs/promises';
+import type { FastifyRequest } from 'fastify';
+import { UPLOADS_DIR } from '../../plugins/uploads.js';
+import { uploadSeguro } from '../../lib/upload-seguro.js';
+import { buscarPorGtin, buscarPorNome, baixarImagem } from './imagem-busca.service.js';
 
 const estoqueRoutes: FastifyPluginAsync = async (app) => {
   // GET /estoque/resumo?empresaId= — totais por tipoEstoque para o overview
@@ -611,6 +617,122 @@ const estoqueRoutes: FastifyPluginAsync = async (app) => {
     ]);
     return reply.send({ data, total, page: p, pageSize: ps, totalPages: Math.ceil(total / ps) });
   });
+
+  /* ─── Imagem do produto ─────────────────────────────────────────────────
+   * Três caminhos para chegar à MESMA coisa: um arquivo servido por nós.
+   * Nunca gravamos URL externa — link de terceiro muda, morre, e não existe
+   * quando o caixa está sem internet (o PDV é offline-first, ADR-020).
+   */
+
+  /** Item + escopo, para as rotas de imagem não repetirem a verificação. */
+  async function itemAutorizado(id: string, user: JwtPayload) {
+    const item = await prisma.itemEstoque.findUnique({ where: { id } });
+    if (!item || item.deletedAt) return { erro: 404 as const };
+    if (!podeAcessarEmpresa(user, item.empresaId)) return { erro: 403 as const };
+    return { item };
+  }
+
+  /** Grava o arquivo, aponta o item para ele e replica para o PDV. */
+  async function salvarImagem(item: { id: string; empresaId: string }, buf: Buffer, mimetype: string, req: FastifyRequest) {
+    const ext = mimetype === 'image/jpeg' ? 'jpg' : mimetype.split('/')[1];
+    // Nome com carimbo de tempo: o navegador e o PDV cacheiam por URL, então
+    // trocar a foto precisa trocar o caminho — senão a antiga fica na tela.
+    const nome = `produto-${item.id}-${Date.now()}.${ext}`;
+    await writeFile(path.join(UPLOADS_DIR, nome), buf);
+
+    const anterior = await prisma.itemEstoque.findUnique({ where: { id: item.id }, select: { imagemUrl: true } });
+    const atualizado = await prisma.itemEstoque.update({
+      where: { id: item.id },
+      data: { imagemUrl: `/uploads/${nome}` },
+    });
+
+    // Remove a anterior: sem isso a pasta cresce a cada troca de foto.
+    if (anterior?.imagemUrl?.startsWith('/uploads/produto-')) {
+      await unlink(path.join(UPLOADS_DIR, anterior.imagemUrl.replace('/uploads/', ''))).catch(() => undefined);
+    }
+
+    await publicarProdutoUpsert(produtoDeItem(atualizado));
+    await registrarAuditoria({
+      req, acao: 'update', modulo: 'estoque', entidadeId: item.id, empresaId: item.empresaId,
+      descricao: `Definiu a foto de ${atualizado.nome}`,
+    });
+    return atualizado.imagemUrl;
+  }
+
+  // POST /estoque/itens/:id/imagem — envio manual (arquivo ou foto da câmera)
+  app.post('/itens/:id/imagem', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const r = await itemAutorizado(id, request.user as JwtPayload);
+    if (r.erro) return reply.code(r.erro).send({ error: r.erro === 404 ? 'Item não encontrado' : 'Acesso não autorizado' });
+
+    const arquivo = await request.file();
+    if (!arquivo) return reply.code(400).send({ error: 'Envie um arquivo de imagem.' });
+
+    const aceitos = ['image/png', 'image/jpeg', 'image/webp'];
+    if (!aceitos.includes(arquivo.mimetype)) {
+      return reply.code(415).send({ error: 'Use PNG, JPG ou WEBP.' });
+    }
+    const buf = await arquivo.toBuffer();
+    // O mimetype vem do cliente e é forjável — os magic bytes decidem.
+    if (!uploadSeguro(buf, arquivo.mimetype)) {
+      return reply.code(415).send({ error: 'O conteúdo do arquivo não é uma imagem válida.' });
+    }
+
+    const url = await salvarImagem(r.item, buf, arquivo.mimetype, request);
+    return reply.send({ imagemUrl: url });
+  });
+
+  // GET /estoque/itens/:id/imagem/sugestoes?fonte=gtin|nome
+  app.get('/itens/:id/imagem/sugestoes', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const { fonte } = request.query as { fonte?: string };
+    const r = await itemAutorizado(id, request.user as JwtPayload);
+    if (r.erro) return reply.code(r.erro).send({ error: r.erro === 404 ? 'Item não encontrado' : 'Acesso não autorizado' });
+
+    if (fonte === 'nome') {
+      const res = await buscarPorNome(r.item.nome, r.item.marca);
+      return res.ok ? reply.send({ sugestoes: res.sugestoes }) : reply.code(422).send({ error: res.motivo, code: res.code });
+    }
+
+    if (!r.item.gtin) {
+      return reply.code(422).send({
+        error: 'Este item não tem código de barras cadastrado — a busca exata precisa dele.',
+        code: 'sem_gtin',
+      });
+    }
+    const res = await buscarPorGtin(r.item.gtin);
+    return res.ok ? reply.send({ sugestoes: res.sugestoes }) : reply.code(422).send({ error: res.motivo, code: res.code });
+  });
+
+  // POST /estoque/itens/:id/imagem/aplicar — baixa a candidata escolhida
+  app.post('/itens/:id/imagem/aplicar', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const { url } = request.body as { url?: string };
+    const r = await itemAutorizado(id, request.user as JwtPayload);
+    if (r.erro) return reply.code(r.erro).send({ error: r.erro === 404 ? 'Item não encontrado' : 'Acesso não autorizado' });
+    if (!url) return reply.code(400).send({ error: 'Informe a URL da imagem escolhida.' });
+
+    const baixada = await baixarImagem(url);
+    if (!baixada) return reply.code(422).send({ error: 'Não foi possível baixar essa imagem (formato, tamanho ou origem inválidos).' });
+
+    const salvo = await salvarImagem(r.item, baixada.buf, baixada.mimetype, request);
+    return reply.send({ imagemUrl: salvo });
+  });
+
+  // DELETE /estoque/itens/:id/imagem
+  app.delete('/itens/:id/imagem', { onRequest: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const r = await itemAutorizado(id, request.user as JwtPayload);
+    if (r.erro) return reply.code(r.erro).send({ error: r.erro === 404 ? 'Item não encontrado' : 'Acesso não autorizado' });
+
+    if (r.item.imagemUrl?.startsWith('/uploads/produto-')) {
+      await unlink(path.join(UPLOADS_DIR, r.item.imagemUrl.replace('/uploads/', ''))).catch(() => undefined);
+    }
+    const atualizado = await prisma.itemEstoque.update({ where: { id }, data: { imagemUrl: null } });
+    await publicarProdutoUpsert(produtoDeItem(atualizado));
+    return reply.send({ ok: true });
+  });
+
 };
 
 export default estoqueRoutes;

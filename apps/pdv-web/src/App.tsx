@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, setToken, getToken, type ApiError, type CaixaResumo, type ClienteHistorico, type ClientePdv, type CupomResultado, type Impressora, type LogCaixa, type LoginResp, type Produto, type UltimaVenda } from './api';
+import { api, setToken, getToken, type ApiError, type CaixaResumo, type ClienteHistorico, type ClientePdv, type CupomResultado, type Impressora, type LogCaixa, type LoginResp, type Produto, type UltimaVenda, BASE_ARQUIVOS } from './api';
 import { executarImpressao, imprimirComprovanteCaixa } from './print';
 import type { ComprovanteCaixa } from './api';
 import { protegerVenda } from './venda-aberta';
@@ -384,6 +384,7 @@ function Caixa({ loja, caixa, onMudou, onTrocarLoja, onBloquear }: { loja: LojaS
               <button key={p.id} onClick={() => add(p)} disabled={out}
                 style={{ position: 'relative', textAlign: 'left', padding: 14, borderRadius: 14, background: 'var(--bg1)', border: `1px solid ${noCart ? 'var(--accent)' : 'var(--bd)'}`, color: 'var(--fg0)', opacity: out ? 0.4 : 1, minHeight: 104, display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {noCart > 0 && <span style={{ position: 'absolute', top: 8, right: 8, minWidth: 22, height: 22, borderRadius: 11, background: 'var(--accent)', color: '#04210f', fontWeight: 800, fontSize: 12, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{noCart}</span>}
+                <FotoProduto url={p.imagemUrl} />
                 <div style={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.25 }}>{p.nome}</div>
                 <div style={{ fontSize: 11, color: 'var(--fg3)' }}>{p.categoria}</div>
                 <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1096,6 +1097,30 @@ function Overlay({ children, onClick }: { children: React.ReactNode; onClick: ()
 function Erro({ children }: { children: React.ReactNode }) {
   return <div style={{ background: 'rgba(240,82,82,0.14)', color: 'var(--danger)', padding: '10px 12px', borderRadius: 9, fontSize: 13 }}>{children}</div>;
 }
+/**
+ * Foto do produto no card do caixa.
+ *
+ * Some sozinha se não carregar, em vez de deixar o ícone de imagem quebrada.
+ * Isso NÃO é detalhe estético: a foto vem do servidor do CRM, e no modo local
+ * (ADR-020) o caixa pode estar sem alcançá-lo. O card volta a ser o de texto,
+ * que sempre funciona — imagem é auxílio de reconhecimento, não requisito para
+ * vender.
+ *
+ * Cachear a imagem no banco local do PDV, para ela sobreviver ao offline, é a
+ * continuação natural — e ainda não está feito.
+ */
+function FotoProduto({ url }: { url?: string | null }) {
+  const [falhou, setFalhou] = useState(false);
+  if (!url || falhou) return null;
+  const src = url.startsWith('http') ? url : BASE_ARQUIVOS + url;
+  return (
+    <div style={{ width: '100%', height: 68, borderRadius: 9, overflow: 'hidden', background: 'var(--bg2)', marginBottom: 2 }}>
+      <img src={src} alt="" loading="lazy" onError={() => setFalhou(true)}
+           style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+    </div>
+  );
+}
+
 function Logo({ small }: { small?: boolean }) {
   const s = small ? 34 : 56;
   return <div style={{ width: s, height: s, borderRadius: s / 4, background: 'linear-gradient(135deg, var(--accent), var(--accent2))', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, color: '#04210f', fontSize: s / 2.4 }}>$</div>;
