@@ -199,9 +199,31 @@ export async function start() {
   const app = await buildServer();
   await app.listen({ port, host });
   app.log.info(`PDV-API rodando em http://${host}:${port}`);
-  // Barramento de eventos: consome catálogo/clientes do CRM (mantém réplica local).
+  // Barramento de eventos.
   try {
-    startConsumidorCrm();
+    /**
+     * CONSUMIR o barramento é OPT-IN quando esta instância tem banco próprio.
+     *
+     * `FILA_CRM_PARA_PDV` é fila de TRABALHO do BullMQ, não pub/sub: cada evento
+     * é entregue a UM consumidor. Com duas instâncias de PDV ligadas ao mesmo
+     * Redis — o servidor da loja e um PerseuPDV Desktop em modo local, por
+     * exemplo — os eventos se DIVIDEM entre elas em vez de chegarem às duas.
+     * Cada banco fica com metade do catálogo, sem erro nenhum aparecer.
+     *
+     * Não é hipótese: aconteceu duas vezes durante o desenvolvimento, e das duas
+     * o sintoma foi "o produto não atualizou" — nada apontando para a causa.
+     *
+     * Por isso, em modo SQLite (desktop local) o consumidor só liga com
+     * `PDV_CONSUMIR_BUS=1`, escolha explícita de quem sabe que essa instância é
+     * a única na fila. Fan-out de verdade para várias instâncias exige uma fila
+     * por consumidor, e isso é decisão de arquitetura ainda em aberto (ADR-002).
+     */
+    const bancoProprio = process.env['PDV_BANCO'] === 'sqlite';
+    if (!bancoProprio || process.env['PDV_CONSUMIR_BUS'] === '1') {
+      startConsumidorCrm();
+    } else {
+      app.log.info('[pdv-api] consumidor do CRM desligado (banco local; use PDV_CONSUMIR_BUS=1 para ligar)');
+    }
     startOutboxWorker(); // drena vendas/caixa pendentes p/ o CRM (offline-first)
   } catch (e) {
     app.log.error(`[pdv-api] barramento não iniciou: ${(e as Error).message}`);

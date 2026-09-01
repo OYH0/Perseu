@@ -1067,5 +1067,17 @@ pdv-api é um `_count` — e vira regra explícita: `_sum` sobre dinheiro é pro
   decisão sobre criptografia em repouso antes da Fase 1 ir para cliente.
 - Migrations passam a rodar na máquina do cliente, no primeiro boot da versão nova.
 
+**Achado durante a Fase 1 — duas instâncias de PDV DIVIDEM os eventos.**
+`FILA_CRM_PARA_PDV` é fila de TRABALHO do BullMQ, não pub/sub: cada evento vai
+para UM consumidor. Com o servidor da loja e um PerseuPDV Desktop em modo local
+ligados ao mesmo Redis, o catálogo se reparte entre os dois bancos — metade em
+cada um, sem erro nenhum aparecer. Custou duas investigações, e das duas o
+sintoma foi "o produto não atualizou".
+
+Mitigação aplicada: em modo SQLite o consumidor é OPT-IN (`PDV_CONSUMIR_BUS=1`).
+Fan-out real para N instâncias exige **uma fila por consumidor**, o que muda o
+publisher do CRM — decisão em aberto, a ser resolvida antes de um cliente ter
+servidor de loja E caixas em modo local ao mesmo tempo.
+
 **Onde no código.** `apps/pdv-desktop/` (Fase 1), `apps/pdv-api/prisma/` (variante SQLite),
 `packages/contracts` (eventos, inalterados).

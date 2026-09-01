@@ -55,7 +55,7 @@ interface Nicho {
   /** base do código de login no PDV (o operador recebe base+0 e base+1) */
   codigoOperador: number;
   lojas: { nome: string; codigo: string; cidade: string }[];
-  produtos: { nome: string; tipo: string; categoria: string; custo: number; venda: number; qtd: number; min: number; unidade: string }[];
+  produtos: { nome: string; tipo: string; categoria: string; custo: number; venda: number; qtd: number; min: number; unidade: string; /** GTIN REAL, conferido no catálogo aberto — sem isso a busca automática de foto não acha nada na demonstração. */ gtin?: string }[];
   fornecedores: { nome: string; categoria: string; cnpj: string }[];
   clientes: { nome: string; segmento: string }[];
   despesas: { descricao: string; categoria: string; valor: number }[];
@@ -195,8 +195,8 @@ const NICHOS: Nicho[] = [
     produtos: [
       { nome: 'Arroz Tipo 1 5kg', tipo: 'mercearia', categoria: 'Grãos', custo: 18.9, venda: 27.9, qtd: 120, min: 40, unidade: 'PCT' },
       { nome: 'Feijão Carioca 1kg', tipo: 'mercearia', categoria: 'Grãos', custo: 6.4, venda: 9.9, qtd: 90, min: 30, unidade: 'PCT' },
-      { nome: 'Óleo de Soja 900ml', tipo: 'mercearia', categoria: 'Enlatados', custo: 5.2, venda: 8.49, qtd: 15, min: 48, unidade: 'UN' },
-      { nome: 'Refrigerante Cola 2L', tipo: 'bebidas', categoria: 'Refrigerantes', custo: 5.8, venda: 9.99, qtd: 200, min: 60, unidade: 'UN' },
+      { nome: 'Óleo de Soja 900ml', tipo: 'mercearia', categoria: 'Enlatados', custo: 5.2, venda: 8.49, qtd: 15, min: 48, unidade: 'UN', gtin: '7891107101621' },
+      { nome: 'Refrigerante Cola 2L', tipo: 'bebidas', categoria: 'Refrigerantes', custo: 5.8, venda: 9.99, qtd: 200, min: 60, unidade: 'UN', gtin: '7894900011517' },
       { nome: 'Cerveja Lata 350ml', tipo: 'bebidas', categoria: 'Cervejas', custo: 2.9, venda: 4.99, qtd: 480, min: 120, unidade: 'UN' },
       { nome: 'Água Mineral 1,5L', tipo: 'bebidas', categoria: 'Refrigerantes', custo: 1.6, venda: 3.49, qtd: 300, min: 100, unidade: 'UN' },
       { nome: 'Queijo Mussarela kg', tipo: 'frios', categoria: 'Laticínios', custo: 32.9, venda: 49.9, qtd: 24, min: 10, unidade: 'KG' },
@@ -452,7 +452,12 @@ async function popular(n: Nicho, empresaId: string, grupoId: string) {
           categoria: p.categoria,
           unidadeMedida: p.unidade,
           sku: n.slug.toUpperCase().slice(0, 3) + '-' + String(1000 + i),
-          gtin: String(7890000000000 + i * 137 + n.slug.length),
+          // GTIN real quando o produto tem um (conferido contra o catálogo
+          // aberto); fictício no resto. Sem pelo menos alguns reais, a busca
+          // automática de foto NUNCA acha nada na demonstração e a
+          // funcionalidade parece quebrada quando na verdade é o dado que é
+          // inventado.
+          gtin: p.gtin ?? String(7890000000000 + i * 137 + n.slug.length),
           quantidadeAtual: dec(p.qtd),
           quantidadeMinima: dec(p.min),
           custoUnitario: dec(p.custo),
