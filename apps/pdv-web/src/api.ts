@@ -19,12 +19,17 @@ function resolverBase(): string {
 const BASE = resolverBase();
 
 /**
- * Onde estão os ARQUIVOS (fotos de produto). Diferente da API: a imagem é servida
- * pelo CRM, não pelo pdv-api — o CRM é dono do cadastro (ADR-003) e o PDV só
- * replica o caminho. `VITE_CRM_URL` aponta para lá; sem isso, tenta a própria
- * origem, e se a imagem não carregar o card cai no modo texto.
+ * URL da foto de um produto — servida pelo PRÓPRIO pdv-api.
+ *
+ * A primeira versão apontava para o CRM por uma variável de build
+ * (`VITE_CRM_URL`) que nunca foi configurada em lugar nenhum: o `src` virava um
+ * caminho relativo à origem do PDV, dava 404, e o fallback escondia a imagem.
+ * Nenhuma foto jamais apareceu. Agora os bytes vivem no banco do PDV e a rota é
+ * do mesmo servidor que o resto — sem configuração, e funcionando offline.
  */
-export const BASE_ARQUIVOS = ((import.meta.env.VITE_CRM_URL as string | undefined) ?? '').replace(/\/$/, '');
+export function urlFotoProduto(id: string): string {
+  return `${BASE}/produtos/${id}/imagem`;
+}
 
 const TOKEN_KEY = 'pdv.token';
 let token: string | null = localStorage.getItem(TOKEN_KEY);
@@ -63,7 +68,7 @@ export interface ApiError extends Error { status?: number; code?: string }
 export interface LoginResp { token: string; operador: { id: string; nome: string; papel?: string }; permissoes?: string[]; empresas: { id: string; nome: string }[] }
 
 export interface Loja { id: string; nome: string; grupoNome: string | null; produtos: number }
-export interface Produto { id: string; nome: string; categoria: string; codigo: string | null; precoVenda: number; estoqueDisponivel: number; tipoEstoque: string | null; imagemUrl?: string | null }
+export interface Produto { id: string; nome: string; categoria: string; codigo: string | null; precoVenda: number; estoqueDisponivel: number; tipoEstoque: string | null; temFoto?: boolean }
 export interface ClientePdv { id: string; nome: string; telefone: string | null; documento: string | null; email?: string | null; pontos?: number; cashback?: number; nivel?: string }
 export interface NovoCliente { empresaId: string; nome: string; documento?: string; telefone?: string; email?: string; nascimento?: string; observacoes?: string }
 export interface ClienteHistorico {

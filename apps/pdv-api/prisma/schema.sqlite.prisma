@@ -24,7 +24,12 @@ model ProdutoPdv {
   nome              String
   categoria         String
   codigo            String?  // código de barras / SKU (leitor do caixa)
-  imagemUrl         String?  // caminho da foto no CRM (réplica; ver ADR-003)
+  imagemUrl         String?  // caminho da foto no CRM — usado para saber se MUDOU
+  // Os BYTES da foto, guardados aqui. Não basta replicar a URL: o caixa precisa
+  // da imagem com a rede fora (ADR-020), e uma URL do CRM não resolve offline.
+  // Baixada uma vez, quando há conexão; servida pelo próprio pdv-api depois.
+  imagem            Bytes?
+  imagemTipo        String?  // mimetype, para servir com o header correto
   precoVenda        Decimal
   estoqueDisponivel Decimal @default(0)
   tipoEstoque       String?

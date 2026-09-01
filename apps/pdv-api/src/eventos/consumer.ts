@@ -18,6 +18,7 @@ import {
 } from '@perseu/contracts';
 import { prisma } from '../db/prisma.js';
 import { conexaoRedis } from './conexao-redis.js';
+import { baixarFotoSeMudou } from '../modules/produtos/imagem.service.js';
 
 const connection = conexaoRedis();
 
@@ -44,7 +45,26 @@ export function startConsumidorCrm(): Worker {
             ativo: p.ativo,
             atualizadoEm: new Date(p.atualizadoEm),
           };
-          await prisma.produtoPdv.upsert({ where: { id: p.id }, create: { id: p.id, ...dados }, update: dados });
+          // A foto vem em BYTES para o banco local: sem isso o caixa não a
+          // enxergaria offline, e o front não conhece o endereço do CRM.
+          const atual = await prisma.produtoPdv.findUnique({ where: { id: p.id }, select: { imagemUrl: true } });
+          const foto = await baixarFotoSeMudou(p.imagemUrl, atual?.imagemUrl ?? null);
+
+          // Três estados, escritos um a um em vez de spread condicional (o
+          // `exactOptionalPropertyTypes` do projeto recusa a união de shapes, e
+          // explícito fica mais claro de ler):
+          //   sem imagemUrl  → foto removida no CRM, limpa aqui também;
+          //   foto baixada   → grava os bytes novos;
+          //   nenhum dos dois→ mantém o que já está.
+          if (!p.imagemUrl) {
+            const d = { ...dados, imagem: null, imagemTipo: null };
+            await prisma.produtoPdv.upsert({ where: { id: p.id }, create: { id: p.id, ...d }, update: d });
+          } else if (foto) {
+            const d = { ...dados, imagem: foto.imagem, imagemTipo: foto.imagemTipo };
+            await prisma.produtoPdv.upsert({ where: { id: p.id }, create: { id: p.id, ...d }, update: d });
+          } else {
+            await prisma.produtoPdv.upsert({ where: { id: p.id }, create: { id: p.id, ...dados }, update: dados });
+          }
           break;
         }
         case 'produto.removido': {

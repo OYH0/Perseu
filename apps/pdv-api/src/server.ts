@@ -16,6 +16,7 @@ import vendasRoutes from './modules/vendas/vendas.routes.js';
 import caixaRoutes from './modules/caixa/caixa.routes.js';
 import impressorasRoutes from './modules/impressao/impressoras.routes.js';
 import { conexaoRedis } from './eventos/conexao-redis.js';
+import { fotoDoProduto } from './modules/produtos/imagem.service.js';
 
 const novoClienteSchema = z.object({
   empresaId: z.string().uuid(),
@@ -60,6 +61,33 @@ export async function buildServer() {
   await app.register(authRoutes, { prefix: '/auth' });
 
   // Catálogo local (réplica sincronizada do CRM) — o PDV vende a partir daqui. Exige login + loja autorizada.
+  /**
+   * Foto do produto, servida pelo PRÓPRIO pdv-api a partir dos bytes locais.
+   * É o que faz a imagem existir com o caixa offline — e o que dispensa o front
+   * de conhecer o endereço do CRM.
+   *
+   * SEM `authenticate`, e isso é decisão, não esquecimento: a tag `<img>` do
+   * navegador NÃO envia o header Authorization, então a rota autenticada daria
+   * 401 em toda foto. As alternativas seriam token na query (que vaza em log de
+   * acesso) ou baixar cada imagem por fetch e virar blob (mais memória e código
+   * para o mesmo resultado visual).
+   *
+   * O que se expõe é uma foto de produto — imagem de catálogo público ou tirada
+   * pela própria loja — atrás de um id UUID, não enumerável. Sem preço, sem
+   * estoque, sem nada de cliente. O risco é proporcional ao dado.
+   */
+  app.get('/produtos/:id/imagem', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const foto = await fotoDoProduto(id);
+    if (!foto) return reply.code(404).send({ error: 'Sem foto' });
+    // Cache longo: o caminho muda quando a foto muda (carimbo de tempo no CRM),
+    // então guardar por bastante tempo é seguro e poupa o banco do caixa.
+    return reply
+      .header('content-type', foto.imagemTipo)
+      .header('cache-control', 'private, max-age=86400')
+      .send(Buffer.from(foto.imagem));
+  });
+
   app.get('/produtos', { onRequest: [app.authenticate] }, async (request, reply) => {
     const { empresaId, busca } = request.query as { empresaId?: string; busca?: string };
     if (empresaId && !autorizadoNaEmpresa(request, empresaId)) return reply.code(403).send({ error: 'Loja não autorizada para este operador.' });
@@ -71,6 +99,13 @@ export async function buildServer() {
       },
       orderBy: { nome: 'asc' },
       take: 500,
+      // `imagem` sai do SELECT: são ~25KB por produto e 500 produtos por
+      // resposta. Trazer os bytes só para saber se existem seria 12MB de JSON.
+      select: {
+        id: true, empresaId: true, nome: true, categoria: true, codigo: true,
+        precoVenda: true, estoqueDisponivel: true, tipoEstoque: true,
+        imagemTipo: true,
+      },
     });
     return {
       data: itens.map((i) => ({
@@ -82,6 +117,10 @@ export async function buildServer() {
         precoVenda: Number(i.precoVenda),
         estoqueDisponivel: Number(i.estoqueDisponivel),
         tipoEstoque: i.tipoEstoque,
+        // Booleano, não a URL do CRM: o front pede a foto ao PRÓPRIO pdv-api
+        // (rota abaixo), que a tem em bytes. Assim funciona offline e o front
+        // não precisa saber o endereço do CRM.
+        temFoto: i.imagemTipo != null,
       })),
       total: itens.length,
     };

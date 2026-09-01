@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, setToken, getToken, type ApiError, type CaixaResumo, type ClienteHistorico, type ClientePdv, type CupomResultado, type Impressora, type LogCaixa, type LoginResp, type Produto, type UltimaVenda, BASE_ARQUIVOS } from './api';
+import { api, setToken, getToken, type ApiError, type CaixaResumo, type ClienteHistorico, type ClientePdv, type CupomResultado, type Impressora, type LogCaixa, type LoginResp, type Produto, type UltimaVenda, urlFotoProduto } from './api';
 import { executarImpressao, imprimirComprovanteCaixa } from './print';
 import type { ComprovanteCaixa } from './api';
 import { protegerVenda } from './venda-aberta';
@@ -384,7 +384,7 @@ function Caixa({ loja, caixa, onMudou, onTrocarLoja, onBloquear }: { loja: LojaS
               <button key={p.id} onClick={() => add(p)} disabled={out}
                 style={{ position: 'relative', textAlign: 'left', padding: 14, borderRadius: 14, background: 'var(--bg1)', border: `1px solid ${noCart ? 'var(--accent)' : 'var(--bd)'}`, color: 'var(--fg0)', opacity: out ? 0.4 : 1, minHeight: 104, display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {noCart > 0 && <span style={{ position: 'absolute', top: 8, right: 8, minWidth: 22, height: 22, borderRadius: 11, background: 'var(--accent)', color: '#04210f', fontWeight: 800, fontSize: 12, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{noCart}</span>}
-                <FotoProduto url={p.imagemUrl} />
+                <FotoProduto id={p.id} tem={p.temFoto} />
                 <div style={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.25 }}>{p.nome}</div>
                 <div style={{ fontSize: 11, color: 'var(--fg3)' }}>{p.categoria}</div>
                 <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1109,10 +1109,12 @@ function Erro({ children }: { children: React.ReactNode }) {
  * Cachear a imagem no banco local do PDV, para ela sobreviver ao offline, é a
  * continuação natural — e ainda não está feito.
  */
-function FotoProduto({ url }: { url?: string | null }) {
+function FotoProduto({ id, tem }: { id: string; tem?: boolean }) {
   const [falhou, setFalhou] = useState(false);
-  if (!url || falhou) return null;
-  const src = url.startsWith('http') ? url : BASE_ARQUIVOS + url;
+  // `tem` evita pedir imagem de produto que não tem nenhuma: sem isso seriam
+  // centenas de 404 a cada carga do catálogo.
+  if (!tem || falhou) return null;
+  const src = urlFotoProduto(id);
   return (
     <div style={{ width: '100%', height: 68, borderRadius: 9, overflow: 'hidden', background: 'var(--bg2)', marginBottom: 2 }}>
       <img src={src} alt="" loading="lazy" onError={() => setFalhou(true)}
