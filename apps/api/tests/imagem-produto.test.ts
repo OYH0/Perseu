@@ -1,5 +1,26 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { readdir, unlink } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { getApp, getPrisma, resetDb, seedSimples, login, closeAll } from './helpers';
+
+const UPLOADS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../uploads');
+
+/**
+ * Os testes de upload gravam arquivos DE VERDADE em apps/api/uploads — é o
+ * caminho real, e testá-lo com um diretório falso não provaria nada. Mas sem
+ * limpar, cada rodada deixa lixo permanente na pasta que o servidor publica.
+ * Foi assim que 6 órfãos apareceram antes de alguém notar.
+ */
+async function limparUploadsDeTeste() {
+  const antes = new Set(arquivosIniciais);
+  for (const f of await readdir(UPLOADS).catch(() => [])) {
+    if (f.startsWith('produto-') && !antes.has(f)) {
+      await unlink(path.join(UPLOADS, f)).catch(() => undefined);
+    }
+  }
+}
+let arquivosIniciais: string[] = [];
 
 /**
  * Foto do produto: upload, busca e escopo.
@@ -10,8 +31,11 @@ import { getApp, getPrisma, resetDb, seedSimples, login, closeAll } from './help
  * reais; aqui trava-se o que é NOSSO — autorização, validação e efeito.
  */
 describe('Imagem do produto', () => {
-  beforeAll(async () => { await getApp(); });
-  afterAll(async () => { await closeAll(); });
+  beforeAll(async () => {
+    await getApp();
+    arquivosIniciais = await readdir(UPLOADS).catch(() => []);
+  });
+  afterAll(async () => { await limparUploadsDeTeste(); await closeAll(); });
   beforeEach(async () => { await resetDb(); });
 
   async function criarItem(empresaId: string, gtin?: string) {
