@@ -39,6 +39,14 @@ const caixaRoutes: FastifyPluginAsync = async (app) => {
   app.post('/:id/movimento', async (request, reply) => {
     const { id } = request.params as { id: string };
     const input = movSchema.parse(request.body);
+    // ADR-019: o id do caixa NÃO é autorização. Sem esta checagem, um operador
+    // de outra loja registrava sangria/suprimento no caixa alheio — escrita
+    // financeira cruzando tenant, afetando o fechamento de quem nem sabia.
+    // Provado por exploração em 2026-09-01 antes da correção. Todas as outras
+    // rotas de caixa já faziam esta verificação; só esta estava sem.
+    const caixa = await prisma.caixa.findUnique({ where: { id }, select: { empresaId: true } });
+    if (!caixa) return reply.code(404).send({ error: 'Caixa não encontrado.' });
+    if (!autorizadoNaEmpresa(request, caixa.empresaId)) return reply.code(403).send({ error: 'Loja não autorizada.' });
     try { return reply.code(201).send(await movimentarCaixa(id, { ...input, operador: request.user.nome })); } catch (e) { return trata(reply, e); }
   });
 

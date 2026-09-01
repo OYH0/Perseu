@@ -172,10 +172,22 @@ export async function buildServer() {
   });
 
   // Lojas disponíveis (réplica) — seletor de loja do caixa.
-  app.get('/lojas', async () => {
+  /**
+   * Lojas que o OPERADOR AUTENTICADO pode operar.
+   *
+   * Estava sem autenticação nenhuma e devolvia TODAS as empresas de TODOS os
+   * tenants — nome, grupo e contagem de produtos — para quem alcançasse a API.
+   * Inteligência competitiva vazando entre clientes, sem login. Corrigido em
+   * 2026-09-01; ver ADR-019, que é a mesma classe de falha do CRM: id/listagem
+   * não é autorização, escopo vem do TOKEN.
+   */
+  app.get('/lojas', { onRequest: [app.authenticate] }, async (request) => {
+    const permitidas = (request.user?.empresas ?? []).map((e) => e.id);
+    if (permitidas.length === 0) return { data: [] };
+
     const [empresas, contagem] = await Promise.all([
-      prisma.empresaPdv.findMany({ orderBy: { nome: 'asc' } }),
-      prisma.produtoPdv.groupBy({ by: ['empresaId'], where: { ativo: true }, _count: { _all: true } }),
+      prisma.empresaPdv.findMany({ where: { id: { in: permitidas } }, orderBy: { nome: 'asc' } }),
+      prisma.produtoPdv.groupBy({ by: ['empresaId'], where: { ativo: true, empresaId: { in: permitidas } }, _count: { _all: true } }),
     ]);
     const porEmpresa = new Map(contagem.map((c) => [c.empresaId, c._count._all]));
     return {

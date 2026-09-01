@@ -998,6 +998,26 @@ anterior** (`git stash` do `src`) e passando com o fix.
 tenant em `/despesas`, `/despesas/kpis` e `/empresas/:id/unidades`: os três devem
 responder **403**.
 
+
+### Adendo ao ADR-019 (2026-09-01) — a mesma falha existia no PDV
+
+A auditoria do ADR-019 cobriu o CRM. O PDV não foi auditado na época, e tinha a
+mesma classe de problema. Duas brechas, **verificadas por exploração** antes da
+correção:
+
+1. **`GET /lojas` sem autenticação nenhuma**, devolvendo as empresas de TODOS os
+   tenants — nome, grupo e contagem de produtos. Bastava alcançar a API.
+2. **`POST /caixa/:id/movimento` sem checagem de empresa.** Um operador da loja A
+   registrou sangria de R$ 500 no caixa aberto da loja B. Escrita FINANCEIRA
+   cruzando tenant, afetando o fechamento de quem nem soube. Todas as outras
+   rotas de caixa já verificavam; só essa passou.
+
+Corrigidas, com 5 casos em `apps/pdv-api/tests/multitenant.test.ts` conferidos
+**falhando** contra o código anterior (3 dos 5 caem sem as correções).
+
+Lição que vale registrar: o ADR-019 foi tratado como "problema do CRM". Era
+problema de PADRÃO — e o padrão estava nos dois produtos.
+
 ---
 
 ## ADR-020 — Offline real: o desktop hospeda a própria API e o próprio banco
