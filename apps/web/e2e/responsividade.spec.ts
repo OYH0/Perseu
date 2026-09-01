@@ -1,5 +1,13 @@
 import { test, expect } from '@playwright/test';
 
+/**
+ * Credenciais do `db:seed`, que é o que o CI popula. Sobrescritíveis por env
+ * para rodar contra um banco semeado com `db:seed:demo` (TechCell) na máquina de
+ * quem desenvolve — foi essa diferença que fez o teste passar local e cair no CI.
+ */
+const EMAIL = process.env['E2E_EMAIL'] ?? 'master@grupoaurora.test';
+const SENHA = process.env['E2E_SENHA'] ?? 'Perseu@2026';
+
 const LARGURAS = [1920, 1280, 1024, 768, 480];
 // As telas mais densas — grade de KPIs, tabela larga, gráfico, kanban, formulário
 // em duas colunas. Cobrem os cinco padrões de layout que quebravam; varrer as 19
@@ -20,8 +28,13 @@ const TELAS = ['/', '/relatorios', '/pedidos', '/configuracoes', '/pipeline', '/
  */
 test('nenhuma tela corta conteúdo em nenhuma largura', async ({ page }) => {
   await page.goto('/');
-  await page.getByPlaceholder('seu@email.com').fill('master@techcell.test');
-  await page.getByPlaceholder('••••••••').fill('Perseu@2026');
+  // MESMAS credenciais do login.spec.ts, e isso importa: o CI popula com
+  // `db:seed` (Grupo Aurora), não com `db:seed:demo` (TechCell). Escrevi este
+  // teste contra o meu banco local e ele passou aqui e caiu no CI — o login nem
+  // acontecia, e o erro aparecia como "timeout de navegação", que não diz nada
+  // sobre a causa.
+  await page.getByPlaceholder('seu@email.com').fill(EMAIL);
+  await page.getByPlaceholder('••••••••').fill(SENHA);
   await page.getByRole('button', { name: 'Entrar' }).click();
   await page.waitForURL((u) => !u.pathname.includes('login'), { timeout: 15000 });
 
