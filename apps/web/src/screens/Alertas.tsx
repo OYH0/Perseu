@@ -7,7 +7,7 @@ import { api, type Paginated } from '../lib/api';
 import { useAuth } from '../auth/AuthContext';
 
 type Severidade = 'critico' | 'atencao' | 'info';
-type Fonte = 'estoque' | 'financeiro';
+type Fonte = 'estoque' | 'financeiro' | 'integracao';
 
 interface AlertaApi {
   id: string;
@@ -161,7 +161,7 @@ export function Alertas() {
                   flexShrink: 0,
                 }}
               >
-                {a.fonte === 'financeiro' ? <Icons.dollar size={17} /> : <Icons.snowflake size={17} />}
+                {a.fonte === 'financeiro' ? <Icons.dollar size={17} /> : a.fonte === 'integracao' ? <Icons.globe size={17} /> : <Icons.snowflake size={17} />}
               </span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 2 }}>
@@ -169,7 +169,7 @@ export function Alertas() {
                   <Badge tone={SEV_TONE[a.severidade]} dot>
                     {SEV_LABEL[a.severidade]}
                   </Badge>
-                  <Badge tone="neutral">{a.fonte === 'financeiro' ? 'Despesa' : 'Estoque'}</Badge>
+                  <Badge tone="neutral">{a.fonte === 'financeiro' ? 'Despesa' : a.fonte === 'integracao' ? 'Integração PDV' : 'Estoque'}</Badge>
                 </div>
                 <div className="truncar" title={a.descricao} style={{ fontSize: 13, color: 'var(--fg-3)' }}>{a.descricao}</div>
               </div>

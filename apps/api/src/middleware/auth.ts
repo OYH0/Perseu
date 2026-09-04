@@ -118,19 +118,55 @@ export function temPermissaoModulo(user: JwtPayload, empresaId: string | undefin
 const ACAO_POR_METODO: Record<string, string> = { GET: 'visualizar', HEAD: 'visualizar', POST: 'criar', PUT: 'editar', PATCH: 'editar', DELETE: 'excluir' };
 
 /**
- * preHandler que exige permissão no módulo. A ação vem do método HTTP (GET→visualizar,
- * POST→criar, PUT/PATCH→editar, DELETE→excluir) salvo override. Resolve a empresa do
- * query/body. Rode APÓS o authenticate (precisa de request.user).
+ * Modelos que sabem responder "de qual empresa é este id?" (ADR-020). Declarar o recurso
+ * no `comModulo` é o que permite ao middleware resolver a empresa de uma rota `/:id`.
  */
-export function requireModulo(modulo: Modulo | string, acaoFixa?: Acao | string) {
+export type RecursoEscopado = 'itemEstoque' | 'pedido' | 'despesa' | 'receita' | 'cliente' | 'fornecedor' | 'lead' | 'alerta';
+
+export interface OpcoesModulo {
+  acaoFixa?: Acao | string;
+  /** Tabela onde buscar o `empresaId` quando a rota for `/:id`. Ver ADR-020. */
+  recurso?: RecursoEscopado;
+}
+
+/**
+ * preHandler que exige permissão no módulo. A ação vem do método HTTP (GET→visualizar,
+ * POST→criar, PUT/PATCH→editar, DELETE→excluir) salvo override.
+ *
+ * ADR-020 — a empresa-alvo é resolvida em ordem: params → query → body → RECURSO.
+ * Antes só olhava query/body, então em toda rota `/:id` (a maioria) o empresaId ficava
+ * `undefined` e `temPermissaoModulo` caía no ramo permissivo — bastava ter a permissão em
+ * QUALQUER empresa do token. Um staff com `editar` na loja A editava item da loja B, onde
+ * só tinha `visualizar`. Isolamento entre tenants nunca esteve em risco (quem garante isso
+ * é o `podeAcessarEmpresa` da rota); o que se perdia era a granularidade DENTRO do grupo.
+ *
+ * Rode APÓS o authenticate (precisa de request.user).
+ */
+export function requireModulo(modulo: Modulo | string, opcoes?: OpcoesModulo | Acao | string) {
+  const opts: OpcoesModulo = typeof opcoes === 'string' ? { acaoFixa: opcoes } : (opcoes ?? {});
   return async (request: FastifyRequest, reply: FastifyReply) => {
     const user = request.user as JwtPayload | undefined;
     if (!user) { await reply.code(401).send({ error: 'Não autenticado' }); return; }
     if (ehDev(user) || user.papel === 'master') return;
-    const acao = acaoFixa ?? ACAO_POR_METODO[request.method] ?? 'visualizar';
+    const acao = opts.acaoFixa ?? ACAO_POR_METODO[request.method] ?? 'visualizar';
+    const p = request.params as Record<string, string> | undefined;
     const q = request.query as Record<string, string> | undefined;
     const b = request.body as Record<string, unknown> | null | undefined;
-    const empresaId = q?.['empresaId'] ?? (b && typeof b['empresaId'] === 'string' ? (b['empresaId'] as string) : undefined);
+
+    let empresaId =
+      p?.['empresaId'] ??
+      q?.['empresaId'] ??
+      (b && typeof b['empresaId'] === 'string' ? (b['empresaId'] as string) : undefined);
+
+    // Rota `/:id` de um recurso declarado: a empresa vem do próprio registro.
+    if (!empresaId && opts.recurso && typeof p?.['id'] === 'string') {
+      const { prisma } = await import('../db/prisma.js');
+      const delegate = prisma[opts.recurso] as { findUnique: (args: unknown) => Promise<{ empresaId: string } | null> };
+      const dono = await delegate.findUnique({ where: { id: p['id'] }, select: { empresaId: true } });
+      // Registro inexistente: deixa a ROTA responder 404 — não vazamos existência via 403.
+      if (dono) empresaId = dono.empresaId;
+    }
+
     if (!temPermissaoModulo(user, empresaId, modulo, acao)) {
       await reply.code(403).send({ error: `Sem permissão no módulo "${modulo}" (${acao}).`, code: 'sem_permissao_modulo' });
     }

@@ -31,8 +31,15 @@ export async function criarDocumento(
 ) {
   // Trava P0: não importa a MESMA NF-e duas vezes (evita documento/conferência
   // duplicados e aprovação acidental). Manual (sem chave) não entra aqui.
+  //
+  // Esta checagem é o caminho FELIZ — dá a mensagem boa, com o id do documento
+  // existente. Ela sozinha é TOCTOU (findFirst + create): dois cliques no mesmo XML
+  // retornavam null nos dois findFirst e criavam DOIS documentos com a mesma chave, cada
+  // um aprovável — a mesma nota entrando duas vezes em estoque e financeiro. Quem fecha
+  // a corrida é o índice parcial único no banco (migration
+  // 20260904120000_unique_chave_nfe_por_empresa); o catch abaixo o traduz.
   if (ex.chaveNfe) {
-    const existente = await prisma.documentoCompra.findFirst({ where: { empresaId, chaveNfe: ex.chaveNfe }, select: { id: true } });
+    const existente = await prisma.documentoCompra.findFirst({ where: { empresaId, chaveNfe: ex.chaveNfe, status: { not: 'descartado' } }, select: { id: true } });
     if (existente) throw new CompraError(409, 'Esta NF-e já foi importada anteriormente.', 'NFE_DUPLICADA', existente.id);
   }
 
@@ -44,45 +51,54 @@ export async function criarDocumento(
   const confiancas = matches.map((m) => m.confianca);
   const confiancaMedia = confiancas.length ? Math.round(confiancas.reduce((s, c) => s + c, 0) / confiancas.length) : 0;
 
-  return prisma.documentoCompra.create({
-    data: {
-      empresaId,
-      origem: ex.origem,
-      tipoArquivo: ex.origem === 'xml' ? 'xml' : ex.origem === 'manual' ? null : ex.origem,
-      arquivoUrl: arquivoUrl ?? null,
-      status: 'conferencia',
-      fornecedorNome: ex.fornecedorNome,
-      fornecedorCnpj: ex.fornecedorCnpj,
-      numeroNota: ex.numeroNota,
-      chaveNfe: ex.chaveNfe,
-      serie: ex.serie,
-      dataEmissao: ex.dataEmissao,
-      valorTotal: ex.valorTotal ?? null,
-      condicaoPagamento: ex.condicaoPagamento,
-      parcelas: ex.parcelas.length ? (ex.parcelas as unknown as Prisma.InputJsonValue) : undefined,
-      extracaoBruta: ex.bruto !== undefined ? (ex.bruto as Prisma.InputJsonValue) : undefined,
-      confiancaMedia,
-      itens: {
-        create: ex.itens.map((it, i) => ({
-          descricaoNota: it.descricaoNota,
-          codigoFornecedor: it.codigoFornecedor,
-          gtin: it.gtin,
-          quantidade: it.quantidade,
-          unidade: it.unidade,
-          valorUnitario: it.valorUnitario,
-          valorTotal: it.valorTotal,
-          desconto: it.desconto,
-          valorLiquido: it.valorLiquido,
-          produtoId: matches[i]!.produtoId,
-          produtoNomeSnapshot: matches[i]!.produtoNome,
-          confianca: matches[i]!.confianca,
-          statusVinculo: matches[i]!.statusVinculo,
-          ordem: i,
-        })),
+  try {
+    return await prisma.documentoCompra.create({
+      data: {
+        empresaId,
+        origem: ex.origem,
+        tipoArquivo: ex.origem === 'xml' ? 'xml' : ex.origem === 'manual' ? null : ex.origem,
+        arquivoUrl: arquivoUrl ?? null,
+        status: 'conferencia',
+        fornecedorNome: ex.fornecedorNome,
+        fornecedorCnpj: ex.fornecedorCnpj,
+        numeroNota: ex.numeroNota,
+        chaveNfe: ex.chaveNfe,
+        serie: ex.serie,
+        dataEmissao: ex.dataEmissao,
+        valorTotal: ex.valorTotal ?? null,
+        condicaoPagamento: ex.condicaoPagamento,
+        parcelas: ex.parcelas.length ? (ex.parcelas as unknown as Prisma.InputJsonValue) : undefined,
+        extracaoBruta: ex.bruto !== undefined ? (ex.bruto as Prisma.InputJsonValue) : undefined,
+        confiancaMedia,
+        itens: {
+          create: ex.itens.map((it, i) => ({
+            descricaoNota: it.descricaoNota,
+            codigoFornecedor: it.codigoFornecedor,
+            gtin: it.gtin,
+            quantidade: it.quantidade,
+            unidade: it.unidade,
+            valorUnitario: it.valorUnitario,
+            valorTotal: it.valorTotal,
+            desconto: it.desconto,
+            valorLiquido: it.valorLiquido,
+            produtoId: matches[i]!.produtoId,
+            produtoNomeSnapshot: matches[i]!.produtoNome,
+            confianca: matches[i]!.confianca,
+            statusVinculo: matches[i]!.statusVinculo,
+            ordem: i,
+          })),
+        },
       },
-    },
-    include: { itens: { orderBy: { ordem: 'asc' } } },
-  });
+      include: { itens: { orderBy: { ordem: 'asc' } } },
+    });
+  } catch (e) {
+    // Perdeu a corrida para outra requisição idêntica: o índice único do banco barrou.
+    if ((e as { code?: string }).code === 'P2002' && ex.chaveNfe) {
+      const dono = await prisma.documentoCompra.findFirst({ where: { empresaId, chaveNfe: ex.chaveNfe, status: { not: 'descartado' } }, select: { id: true } });
+      throw new CompraError(409, 'Esta NF-e já foi importada anteriormente.', 'NFE_DUPLICADA', dono?.id);
+    }
+    throw e;
+  }
 }
 
 /**
@@ -365,6 +381,28 @@ export async function aprovarDocumento(
     if (!unidadesCompativeis(item.unidade, uProd)) {
       throw new CompraError(422, `Unidade incompatível em "${item.descricaoNota}": nota "${item.unidade}" × produto "${uProd}". Resolva na conferência antes de aprovar.`, 'UNIDADE_INCOMPATIVEL');
     }
+  }
+
+  // P2 (segunda trava dura): Σ duplicatas × valor da nota. `conferirParcelas` existia e
+  // só era usada no PREVIEW, como AVISO — e POST /documentos/xml grava sem exigir preview,
+  // então o aviso podia nunca ter sido exibido. Resultado: NF de 1.852,50 com duplicatas
+  // somando 1.800,00 criava contas a pagar de 1.800,00 enquanto pedido e estoque usavam
+  // 1.852,50 — R$ 52,50 que o fornecedor cobra e o sistema diz que já foi lançado.
+  // Mesma tolerância de centavos do preview (1 centavo por parcela).
+  const parcelasDoc = (doc.parcelas as { valor?: number }[] | null) ?? [];
+  const conf = conferirParcelas(parcelasDoc.map((p) => ({ valor: Number(p.valor ?? 0) })), doc.valorTotal == null ? null : Number(doc.valorTotal));
+  if (conf.aplicavel && !conf.ok) {
+    const rs = (v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`;
+    throw new CompraError(
+      422,
+      `As duplicatas somam ${rs(conf.soma)}, mas a nota é ${rs(Number(doc.valorTotal ?? 0))} (diferença ${rs(conf.diferenca)}). Corrija as parcelas na conferência antes de aprovar.`,
+      'PARCELAS_NAO_CONFEREM',
+    );
+  }
+  // Parcela sem valor viraria conta a pagar de R$ 0,00 — silenciosa e nunca cobrada.
+  const semValor = parcelasDoc.filter((p) => !p.valor || Number(p.valor) <= 0).length;
+  if (semValor > 0) {
+    throw new CompraError(422, `${semValor} duplicata(s) sem valor. Corrija na conferência antes de aprovar.`, 'PARCELA_SEM_VALOR');
   }
 
   const dataDoc = doc.dataEmissao ?? new Date();

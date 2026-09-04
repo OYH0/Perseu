@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { extrairChaveNFe, parseChaveNFe } from '@perseu/shared';
 import type { JwtPayload } from '../../middleware/auth.js';
 import { prisma } from '../../db/prisma.js';
+import { uploadSeguro } from '../../lib/upload-seguro.js';
 import { extrairDeXml, ExtracaoError, type ExtracaoDocumento } from './extrator.js';
 import { buscarXmlPorChave, buscaSefazDisponivel } from './sefaz.service.js';
 import { acharChaveNoPdf } from './pdf-chave.js';
@@ -326,8 +327,16 @@ const comprasRoutes: FastifyPluginAsync = async (app) => {
     const arquivo = await request.file();
     if (!arquivo) return reply.code(400).send({ error: 'Envie uma imagem.', code: 'sem_arquivo' });
 
+    // Era a única rota de upload sem conferência de conteúdo: /documentos/upload valida
+    // magic bytes de PDF, e logo e foto de produto passam por uploadSeguro. `accept` no
+    // front é só filtro do seletor de arquivo — cai com drag-and-drop ou DevTools.
+    const buf = await arquivo.toBuffer();
+    if (!uploadSeguro(buf, arquivo.mimetype)) {
+      return reply.code(422).send({ error: 'Arquivo inválido: envie PNG, JPEG ou WEBP.', code: 'arquivo_invalido' });
+    }
+
     try {
-      return reply.send(await lerPorIa(empresaId, await arquivo.toBuffer(), arquivo.mimetype));
+      return reply.send(await lerPorIa(empresaId, buf, arquivo.mimetype));
     } catch (e) { return tratar(e, reply); }
   });
 

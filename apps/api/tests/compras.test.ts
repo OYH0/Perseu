@@ -577,7 +577,11 @@ describe('#68 Compras como motor', () => {
     const app = await getApp();
 
     const form = new FormData();
-    form.append('arquivo', new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: 'image/jpeg' }), 'nota.jpg');
+    // Assinatura JPEG real e com corpo: a rota agora valida o conteúdo (uploadSeguro)
+    // ANTES de chamar o extrator, então bytes falsos parariam em 422 e nunca chegariam
+    // ao 501 que este caso quer exercitar.
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x00, 0x00]);
+    form.append('arquivo', new Blob([jpeg], { type: 'image/jpeg' }), 'nota.jpg');
 
     const r = await app.inject({
       method: 'POST', url: '/compras/documentos/foto',
@@ -587,6 +591,47 @@ describe('#68 Compras como motor', () => {
     expect(r.statusCode).toBe(501);
     expect(r.json().code).toBe('ia_indisponivel');
     expect(r.json().error).toMatch(/XML da NF-e|chave de acesso|manualmente/i);
+  });
+
+  it('FOTO: arquivo que não é imagem é recusado antes de chamar a IA', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const app = await getApp();
+
+    const form = new FormData();
+    // `accept` no front é só filtro do seletor — cai com drag-and-drop ou DevTools.
+    form.append('arquivo', new Blob([new TextEncoder().encode('<?php system($_GET[0]); ?>')], { type: 'image/png' }), 'nota.png');
+
+    const r = await app.inject({
+      method: 'POST', url: '/compras/documentos/foto',
+      headers: { authorization: `Bearer ${token}` },
+      payload: form,
+    });
+    expect(r.statusCode).toBe(422);
+    expect(r.json().code).toBe('arquivo_invalido');
+  });
+
+  it('CONCORRÊNCIA: dois uploads simultâneos do MESMO XML → um 201 e um 409', async () => {
+    const seed = await seedSimples();
+    const token = await login(seed.master.email, seed.master.senha);
+    const app = await getApp();
+    const H = { authorization: `Bearer ${token}` };
+
+    // A trava de aplicação (findFirst + create) é TOCTOU: os dois findFirst voltavam
+    // null e nasciam DOIS documentos com a mesma chave, cada um aprovável — a mesma nota
+    // entrando duas vezes em estoque e financeiro. Quem fecha a corrida é o índice
+    // parcial único do banco.
+    const [a, b] = await Promise.all([
+      app.inject({ method: 'POST', url: '/compras/documentos/xml', headers: H, payload: { xml: XML('90777') } }),
+      app.inject({ method: 'POST', url: '/compras/documentos/xml', headers: H, payload: { xml: XML('90777') } }),
+    ]);
+
+    expect([a.statusCode, b.statusCode].sort()).toEqual([201, 409]);
+    const recusada = a.statusCode === 409 ? a : b;
+    expect(recusada.json().code).toBe('NFE_DUPLICADA');
+
+    const docs = await getPrisma().documentoCompra.count({ where: { chaveNfe: { not: null } } });
+    expect(docs).toBe(1);
   });
 
   it('CAPACIDADES: ocr reflete a credencial da IA', async () => {

@@ -130,3 +130,95 @@ describe('Auditoria de permissões', () => {
     }
   });
 });
+
+/**
+ * ADR-020 — permissão de módulo resolve a empresa do RECURSO, não só do query/body.
+ *
+ * Achado de 2026-09-03: em toda rota `/:id` o `empresaId` não está na query nem no
+ * corpo, está implícito no recurso. O `requireModulo` só olhava query/body, então
+ * resolvia `undefined` e `temPermissaoModulo` caía no ramo permissivo — bastava ter a
+ * permissão em QUALQUER empresa do token.
+ *
+ * O isolamento entre tenants nunca esteve em risco (quem garante é o
+ * `podeAcessarEmpresa` da rota, e ele vem do token). O que se perdia era a
+ * granularidade DENTRO do grupo, que é justamente o que a matriz de permissões promete.
+ */
+describe('ADR-020 — permissão por módulo vale na empresa do recurso', () => {
+  beforeAll(async () => { await getApp(); });
+  afterAll(async () => { await closeAll(); });
+  beforeEach(async () => { await resetDb(); });
+
+  /** Staff nas duas lojas do grupo: pode editar estoque em A, só visualizar em B. */
+  async function staffComPermissaoAssimetrica() {
+    const p = getPrisma();
+    const seed = await seedSimples();
+    const bcrypt = (await import('bcryptjs')).default;
+    const senha = 'Teste@1234';
+    const usuario = await p.usuario.create({
+      data: {
+        nome: 'Staff Duas Lojas',
+        email: `staff2-${Date.now()}@test.com`,
+        senhaHash: await bcrypt.hash(senha, 4),
+        empresas: {
+          create: [
+            { empresaId: seed.empresa.id, papel: 'staff', permissoes: [{ modulo: 'estoque', acoes: ['visualizar', 'editar'] }] },
+            { empresaId: seed.empresaB.id, papel: 'staff', permissoes: [{ modulo: 'estoque', acoes: ['visualizar'] }] },
+          ],
+        },
+      },
+    });
+    return { seed, email: usuario.email, senha };
+  }
+
+  async function itemEm(empresaId: string, nome: string) {
+    return getPrisma().itemEstoque.create({
+      data: { empresaId, tipoEstoque: 'carnes', nome, categoria: 'Bovinos', unidadeMedida: 'KG',
+        quantidadeAtual: 10, quantidadeMinima: 1, custoUnitario: 50 },
+    });
+  }
+
+  it('staff com "editar" só na loja A NÃO edita item da loja B', async () => {
+    const { seed, email, senha } = await staffComPermissaoAssimetrica();
+    const itemB = await itemEm(seed.empresaB.id, 'Picanha da Loja B');
+    const app = await getApp();
+    const token = await login(email, senha);
+
+    const res = await app.inject({
+      method: 'PUT', url: `/estoque/itens/${itemB.id}`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { custoUnitario: 999 },
+    });
+
+    expect(res.statusCode).toBe(403);
+    expect(res.json().code).toBe('sem_permissao_modulo');
+    // o preço não mudou — e portanto não foi publicado para o PDV da loja B
+    expect(Number((await getPrisma().itemEstoque.findUnique({ where: { id: itemB.id } }))!.custoUnitario)).toBe(50);
+  });
+
+  it('o mesmo staff CONTINUA editando item da loja A', async () => {
+    const { seed, email, senha } = await staffComPermissaoAssimetrica();
+    const itemA = await itemEm(seed.empresa.id, 'Picanha da Loja A');
+    const app = await getApp();
+    const token = await login(email, senha);
+
+    const res = await app.inject({
+      method: 'PUT', url: `/estoque/itens/${itemA.id}`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { custoUnitario: 60 },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(Number((await getPrisma().itemEstoque.findUnique({ where: { id: itemA.id } }))!.custoUnitario)).toBe(60);
+  });
+
+  it('leitura permanece liberada nas duas lojas', async () => {
+    const { seed, email, senha } = await staffComPermissaoAssimetrica();
+    const itemB = await itemEm(seed.empresaB.id, 'Item da Loja B');
+    const app = await getApp();
+    const token = await login(email, senha);
+
+    // não existe GET /estoque/itens/:id — o extrato é a leitura por id que existe
+    const res = await app.inject({ method: 'GET', url: `/estoque/itens/${itemB.id}/extrato`, headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(200);
+  });
+});

@@ -1101,3 +1101,63 @@ servidor de loja E caixas em modo local ao mesmo tempo.
 
 **Onde no código.** `apps/pdv-desktop/` (Fase 1), `apps/pdv-api/prisma/` (variante SQLite),
 `packages/contracts` (eventos, inalterados).
+
+---
+
+## ADR-020 — Permissão de módulo resolve a empresa do RECURSO, não só do query/body
+
+**Status:** Aceito e implementado (2026-09-04). Endurece o
+[ADR-011](#adr-011--rbac-real-fonte-única) e complementa o
+[ADR-019](#adr-019--escopo-de-tenant-vem-do-token-master-é-dono-do-grupo-não-da-plataforma).
+
+**Contexto.** Auditoria de 2026-09-03. O `requireModulo` (`middleware/auth.ts`) resolvia
+a empresa-alvo lendo `empresaId` **só de query e body**:
+
+```ts
+const empresaId = q?.['empresaId'] ?? (b && typeof b['empresaId'] === 'string' ? ... : undefined);
+if (!temPermissaoModulo(user, empresaId, modulo, acao)) { ... }
+```
+
+Em toda rota `/:id` — a maioria das rotas de módulo — o `empresaId` não está na query nem
+no corpo: está implícito no recurso. Então `empresaId` virava `undefined` e o
+`temPermissaoModulo` caía no ramo permissivo: *basta ter a permissão em **qualquer**
+empresa do token*.
+
+O isolamento entre tenants nunca esteve em risco (o `podeAcessarEmpresa` da rota continua
+valendo, e ele vem do token). O que se perdia era a **granularidade por empresa dentro do
+grupo**, que é justamente o que a matriz de permissões promete.
+
+Cenário concreto: staff vinculado a duas lojas do mesmo grupo, com
+`{ estoque: ['visualizar','editar'] }` na loja A e apenas `{ estoque: ['visualizar'] }`
+na loja B. `PUT /estoque/itens/<item da loja B>` resolvia `acao='editar'`,
+`empresaId=undefined`, encontrava `editar` nas permissões de A e liberava. O staff editava
+custo e preço de venda de um item onde só tinha leitura — e o preço novo era publicado no
+PDV da loja B.
+
+**Por que não foi corrigido junto com os outros achados.** O `requireModulo` roda em ~100%
+das rotas de módulo (`comModulo` por prefixo, em `server.ts`). Passar a resolver a empresa
+do recurso torna a checagem **mais restritiva** em toda a superfície de uma vez: usuários
+que hoje passam por acidente passariam a receber 403 — o que é o comportamento correto,
+mas é mudança de comportamento visível, não correção invisível. Uma decisão dessas fica
+registrada antes do patch.
+
+**Decisão.**
+
+1. `requireModulo` passa a resolver a empresa nesta ordem: **params** → query → body.
+   Isso cobre de graça as rotas `/:empresaId`.
+2. Para rotas `/:id`, a empresa vem do **recurso**. O middleware não sabe qual tabela
+   consultar sem acoplar-se a cada módulo, então a resolução é declarada no registro:
+   `comModulo(rotas, 'estoque', { recurso: 'itemEstoque' })`. Quando declarada, o
+   middleware carrega `empresaId` do registro e usa esse valor.
+3. Sem `recurso` declarado e sem `empresaId` em params/query/body, o comportamento
+   permissivo antigo é mantido — a migração é incremental, módulo a módulo, e não
+   quebra tudo de uma vez.
+4. O `podeAcessarEmpresa` da rota **continua obrigatório**. Esta ADR trata de permissão
+   granular, não de isolamento de tenant; um não substitui o outro.
+
+**Consequência.** Custo de uma consulta por request nas rotas com `recurso` declarado. Em
+troca, a matriz de permissões por empresa passa a valer de fato nas rotas por id — hoje
+ela é honesta apenas nas rotas que recebem `empresaId` explicitamente.
+
+**Onde no código.** `apps/api/src/middleware/auth.ts` (`requireModulo`),
+`apps/api/src/server.ts` (`comModulo` e os registros), `apps/api/tests/auditoria-permissoes.test.ts`.
