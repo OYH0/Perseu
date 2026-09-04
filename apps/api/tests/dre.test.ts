@@ -119,3 +119,68 @@ describe('DRE Formal', () => {
     expect(res.statusCode).toBe(403);
   });
 });
+
+/**
+ * Achado da auditoria de 2026-09-03, verificado EXPLORANDO antes do fix.
+ *
+ * O bloco acima semeia as movimentações à mão, já com `motivo`/`custoUnitario` —
+ * por isso passava. Na prática, a baixa gerada por `mudarStatus(... 'Entregue')`
+ * de um pedido de VENDA nascido no CRM não gravava nenhum dos dois, e o CMV do
+ * DRE filtra exatamente esse par. Resultado observado: estoque debitado, mas
+ * `cmv: 0`, `lucroBruto` = receita inteira e `margemBrutaPct: 100`.
+ *
+ * Este caso percorre o fluxo REAL (POST /pedidos → transições → Entregue) em vez
+ * de semear o ledger, que é onde o defeito se escondia.
+ */
+describe('DRE — CMV de venda nascida no CRM (não só do PDV)', () => {
+  beforeAll(async () => { await getApp(); });
+  afterAll(async () => { await closeAll(); });
+  beforeEach(async () => { await resetDb(); });
+
+  const PERIODO = 'periodo=personalizado&inicio=2020-01-01&fim=2035-12-31';
+
+  it('pedido de Venda entregue debita estoque E entra no CMV com o custo médio', async () => {
+    const seed = await seedSimples();
+    const p = getPrisma();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    const headers = { authorization: `Bearer ${token}` };
+    const empresaId = seed.empresa.id;
+
+    const item = await p.itemEstoque.create({
+      data: { empresaId, tipoEstoque: 'carnes', nome: 'Picanha', categoria: 'Bovinos',
+        unidadeMedida: 'KG', quantidadeAtual: 10, quantidadeMinima: 1, custoUnitario: 20 },
+    });
+    const cliente = await p.cliente.create({ data: { empresaId, nome: 'Cliente X', segmento: 'PF' } });
+    const hoje = new Date().toISOString().slice(0, 10);
+
+    const criado = await app.inject({ method: 'POST', url: '/pedidos', headers,
+      payload: { empresaId, tipo: 'Venda', clienteId: cliente.id, data: hoje,
+        itens: [{ produtoId: item.id, quantidade: 10, precoUnitario: 50 }] } });
+    expect(criado.statusCode).toBe(201);
+
+    for (const status of ['Pendente', 'Aprovado', 'Processando', 'Enviado', 'Entregue']) {
+      const r = await app.inject({ method: 'PATCH', url: `/pedidos/${criado.json().id}/status`, headers, payload: { status } });
+      expect(r.statusCode, status).toBe(200);
+    }
+
+    // a baixa aconteceu e carrega motivo + custo (senão o DRE não a enxerga)
+    const movs = await p.movimentacaoEstoque.findMany({ where: { itemId: item.id } });
+    expect(movs).toHaveLength(1);
+    expect(movs[0]!.motivo).toBe('venda');
+    expect(Number(movs[0]!.custoUnitario)).toBe(20);
+    expect(Number((await p.itemEstoque.findUnique({ where: { id: item.id } }))!.quantidadeAtual)).toBe(0);
+
+    await p.receita.create({ data: { empresaId, data: new Date(), descricao: 'Venda', categoria: 'Vendas', valor: 500, status: 'Recebida' } });
+
+    const dre = (await app.inject({ method: 'GET', url: `/relatorios/dre?${PERIODO}&empresaId=${empresaId}`, headers })).json();
+    expect(dre.receitaBruta).toBe(500);
+    expect(dre.cmv).toBe(200);          // 10 × 20 — antes vinha 0
+    expect(dre.lucroBruto).toBe(300);   // antes vinha 500
+    expect(dre.margemBrutaPct).toBe(60); // antes vinha 100
+
+    // e a rastreabilidade do pedido para de dizer "0 baixas de estoque"
+    const rastro = (await app.inject({ method: 'GET', url: `/pedidos/${criado.json().id}/rastreabilidade`, headers })).json();
+    expect(rastro.movimentacoes).toHaveLength(1);
+  });
+});

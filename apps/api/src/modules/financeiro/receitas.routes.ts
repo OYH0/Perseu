@@ -158,18 +158,27 @@ const receitasRoutes: FastifyPluginAsync = async (app) => {
     if (!podeAcessarEmpresa(user, receita.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
     if (receita.status === 'Cancelada') return reply.code(409).send({ error: 'Receita cancelada não recebe recebimentos.' });
 
-    const principalRecebido = receita.recebimentos.reduce((s, x) => s + Number(x.valor), 0);
-    const saldo = saldoPendente(Number(receita.valor), principalRecebido);
-    if (input.valor > saldo + 0.0049) {
-      return reply.code(400).send({ error: `Valor (${input.valor}) excede o saldo a receber (${saldo}).`, code: 'excede_saldo' });
-    }
-
-    const updated = await prisma.$transaction(async (trx) => {
+    // Mesma correção do pagamento de despesa: leitura do ledger + guarda de saldo
+    // dentro da transação, sob trava de linha. Fora dela, dois recebimentos
+    // simultâneos passavam os dois e o ledger ultrapassava o valor da receita.
+    const resultado = await prisma.$transaction(async (trx) => {
+      await trx.$queryRaw`SELECT id FROM "Receita" WHERE id = ${id} FOR UPDATE`;
+      const recebidos = await trx.recebimentoReceita.aggregate({ where: { receitaId: id }, _sum: { valor: true } });
+      const principalRecebido = Number(recebidos._sum.valor ?? 0);
+      const saldo = saldoPendente(Number(receita.valor), principalRecebido);
+      if (input.valor > saldo + 0.0049) {
+        return { excedeu: `Valor (${input.valor}) excede o saldo a receber (${saldo}).` } as const;
+      }
       await trx.recebimentoReceita.create({
         data: { receitaId: id, valor: input.valor, data: parseDataLocal(input.data), formaPagamento: input.formaPagamento ?? null, observacao: input.observacao ?? null, createdById: user.sub },
       });
-      return recomputarReceita(trx, id);
+      return { receita: await recomputarReceita(trx, id), principalRecebido } as const;
     });
+
+    if ('excedeu' in resultado) {
+      return reply.code(400).send({ error: resultado.excedeu, code: 'excede_saldo' });
+    }
+    const { receita: updated, principalRecebido } = resultado;
     await invalidarCache(receita.empresaId);
     await registrarAuditoria({
       req: request, acao: 'update', modulo: 'receita', entidadeId: id,

@@ -114,7 +114,9 @@ export async function cancelarPedido(
           // Venda entregue subtraiu do estoque → estorno DEVOLVE.
           await trx.itemEstoque.update({ where: { id: item.produtoId }, data: { quantidadeAtual: { increment: item.quantidade } } });
           await trx.movimentacaoEstoque.create({
-            data: { itemId: item.produtoId, tipo: 'entrada', motivo: 'devolucao', quantidade: item.quantidade, responsavel: `Estorno ${pedido.numero}`, observacao: 'Estorno de cancelamento (venda)', referenceType: 'pedido', referenceId: pedidoId },
+            // `custoUnitario` é obrigatório para o estorno abater o CMV: sem ele a
+            // devolução entra no DRE valendo 0 e o cancelamento não desfaz o custo.
+            data: { itemId: item.produtoId, tipo: 'entrada', motivo: 'devolucao', custoUnitario: estoque.custoUnitario, quantidade: item.quantidade, responsavel: `Estorno ${pedido.numero}`, observacao: 'Estorno de cancelamento (venda)', referenceType: 'pedido', referenceId: pedidoId, pedidoId },
           });
         }
       }
@@ -206,9 +208,19 @@ export async function mudarStatus(
           data: {
             itemId: item.produtoId,
             tipo: 'saida',
+            // Sem `motivo: 'venda'` + `custoUnitario` esta baixa não entra no CMV do
+            // DRE (relatorios.routes.ts filtra exatamente esse par) nem na
+            // rastreabilidade do pedido: a venda nascida no CRM aparecia com margem
+            // 100% e "0 baixas de estoque". O caminho do PDV (aplicar-venda.ts) já
+            // gravava assim; este ficou para trás.
+            motivo: 'venda',
+            custoUnitario: estoque.custoUnitario,
             quantidade: item.quantidade,
             responsavel: `Pedido ${pedido.numero}`,
             observacao: `Saída por venda`,
+            referenceType: 'pedido',
+            referenceId: pedido.id,
+            pedidoId: pedido.id,
           },
         });
       }

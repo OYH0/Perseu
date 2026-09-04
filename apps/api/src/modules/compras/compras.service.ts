@@ -368,10 +368,27 @@ export async function aprovarDocumento(
   }
 
   const dataDoc = doc.dataEmissao ?? new Date();
-  const numero = await proximoNumeroPedido(dataDoc);
   const produtosAtualizados: string[] = [];
+  let numero = '';
 
   await prisma.$transaction(async (trx) => {
+    // 0) CLAIM do documento. O guard de `ja_lancado` lá em cima roda FORA da transação
+    // e o status só virava `lancado` no fim dela, então duas aprovações simultâneas
+    // passavam as duas pelo guard. Marcar aqui, com o estado esperado no `where`, faz a
+    // segunda achar 0 linhas e abortar ANTES de qualquer escrita da cascata.
+    // Sem isto a corrida morria lá na frente, no unique de `Pedido.numero`, devolvendo
+    // 500 com stack do Prisma no corpo da resposta.
+    const claim = await trx.documentoCompra.updateMany({
+      where: { id: doc.id, empresaId, status: { not: 'lancado' }, pedidoId: null },
+      data: { status: 'lancado' },
+    });
+    if (claim.count === 0) throw new CompraError(400, 'Documento já foi lançado.', 'ja_lancado');
+
+    // O número sai de dentro da transação (era calculado fora, sobre estado já obsoleto).
+    // Nota: `proximoNumeroPedido` é count-then-generate e continua podendo colidir entre
+    // documentos DIFERENTES aprovados ao mesmo tempo — resolver isso pede uma sequence.
+    numero = await proximoNumeroPedido(dataDoc);
+
     // 1) Fornecedor (acha por CNPJ/nome na empresa; cria se novo) — histórico nasce aqui.
     let fornecedorId = doc.fornecedorId ?? null;
     if (!fornecedorId) {
@@ -474,10 +491,11 @@ export async function aprovarDocumento(
       });
     }
 
-    // 5) Fecha o documento: ligado ao pedido (idempotência) e marcado como lançado.
+    // 5) Fecha o documento: ligado ao pedido (idempotência). O `status: 'lancado'` já
+    // foi gravado no claim do passo 0 — aqui só amarramos o resto.
     await trx.documentoCompra.update({
       where: { id: doc.id },
-      data: { status: 'lancado', pedidoId: pedido.id, fornecedorId, lancadoEm: new Date(), lancadoPorId: quem.id ?? null },
+      data: { pedidoId: pedido.id, fornecedorId, lancadoEm: new Date(), lancadoPorId: quem.id ?? null },
     });
   });
 

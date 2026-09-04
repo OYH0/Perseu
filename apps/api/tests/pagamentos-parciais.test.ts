@@ -76,3 +76,67 @@ describe('Pagamentos e recebimentos parciais', () => {
     expect(f.totais.saidasPrevistas).toBe(6000); // saldo em aberto na data prevista
   });
 });
+
+/**
+ * Achados da auditoria de 2026-09-03, ambos verificados EXPLORANDO antes do fix.
+ *
+ * - A guarda `excede_saldo` lia o ledger FORA da transação: dois pagamentos
+ *   simultâneos liam ambos `principalPago = 0`, os dois passavam, e uma despesa
+ *   de R$10.000 terminava com R$20.000 no ledger (dois 201).
+ * - `aPagar`/`aReceber` do consolidado filtravam só Pendente/Atrasado e
+ *   Pendente/Inadimplente: o status `Parcial` ficava de fora e uma carteira
+ *   inteira em pagamento parcial aparecia como "nada a pagar".
+ */
+describe('Parciais — concorrência e visibilidade no consolidado', () => {
+  beforeAll(async () => { await getApp(); });
+  afterAll(async () => { await closeAll(); });
+  beforeEach(async () => { await resetDb(); });
+
+  async function ctx() {
+    const seed = await seedSimples();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    return { seed, app, headers: { authorization: `Bearer ${token}` }, emp: seed.empresa.id };
+  }
+
+  it('dois pagamentos simultâneos do valor cheio: um passa, o outro é rejeitado', async () => {
+    const { app, headers, emp } = await ctx();
+    const d = (await app.inject({ method: 'POST', url: '/despesas', headers, payload: { empresaId: emp, categoria: 'Fixas', descricao: 'Fornecedor', dataVencimento: '2026-06-10', valor: 10000, status: 'Pendente' } })).json();
+
+    const [a, b] = await Promise.all([
+      app.inject({ method: 'POST', url: `/despesas/${d.id}/pagamentos`, headers, payload: { valor: 10000, data: '2026-06-12' } }),
+      app.inject({ method: 'POST', url: `/despesas/${d.id}/pagamentos`, headers, payload: { valor: 10000, data: '2026-06-12' } }),
+    ]);
+
+    const status = [a.statusCode, b.statusCode].sort();
+    expect(status).toEqual([201, 400]);
+    const hist = (await app.inject({ method: 'GET', url: `/despesas/${d.id}/pagamentos`, headers })).json();
+    expect(hist.pagamentos).toHaveLength(1);
+    expect(hist.pagamentos.reduce((s: number, p: { valor: number }) => s + Number(p.valor), 0)).toBe(10000);
+  });
+
+  it('dois recebimentos simultâneos do valor cheio: um passa, o outro é rejeitado', async () => {
+    const { app, headers, emp } = await ctx();
+    const r = (await app.inject({ method: 'POST', url: '/receitas', headers, payload: { empresaId: emp, categoria: 'Vendas', descricao: 'Cliente', data: '2026-06-10', valor: 5000, status: 'Pendente' } })).json();
+
+    const [a, b] = await Promise.all([
+      app.inject({ method: 'POST', url: `/receitas/${r.id}/recebimentos`, headers, payload: { valor: 5000, data: '2026-06-12' } }),
+      app.inject({ method: 'POST', url: `/receitas/${r.id}/recebimentos`, headers, payload: { valor: 5000, data: '2026-06-12' } }),
+    ]);
+
+    expect([a.statusCode, b.statusCode].sort()).toEqual([201, 400]);
+  });
+
+  it('despesa/receita parcial continua visível em aPagar/aReceber (só o saldo)', async () => {
+    const { app, headers, emp } = await ctx();
+    const d = (await app.inject({ method: 'POST', url: '/despesas', headers, payload: { empresaId: emp, categoria: 'Fixas', descricao: 'Fornecedor', dataVencimento: '2026-06-10', valor: 10000, status: 'Pendente' } })).json();
+    await app.inject({ method: 'POST', url: `/despesas/${d.id}/pagamentos`, headers, payload: { valor: 4000, data: '2026-06-12' } });
+
+    const r = (await app.inject({ method: 'POST', url: '/receitas', headers, payload: { empresaId: emp, categoria: 'Vendas', descricao: 'Cliente', data: '2026-06-10', valor: 5000, status: 'Pendente' } })).json();
+    await app.inject({ method: 'POST', url: `/receitas/${r.id}/recebimentos`, headers, payload: { valor: 3000, data: '2026-06-12' } });
+
+    const cons = (await app.inject({ method: 'GET', url: `/relatorios/consolidado?periodo=ano&empresaId=${emp}`, headers })).json();
+    expect(cons.indicadores.aPagar).toBe(6000);   // 10.000 − 4.000 (antes: 0)
+    expect(cons.indicadores.aReceber).toBe(2000); // 5.000 − 3.000 (antes: 0)
+  });
+});

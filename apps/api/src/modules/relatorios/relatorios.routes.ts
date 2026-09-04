@@ -67,20 +67,32 @@ async function totalPago(empresaIds: string[], inicio: Date, fim: Date): Promise
   return pagas.reduce((s, d) => s + Number(d.valorPago ?? d.valor), 0);
 }
 
+/**
+ * Carteira em aberto. O status `Parcial` existe (recomputarDespesa/recomputarReceita)
+ * e ficava de FORA destes dois filtros: uma empresa com tudo em pagamento parcial via
+ * "nada a pagar / nada a receber". Do que está parcialmente quitado conta só o SALDO —
+ * mesmo cálculo que fluxo.routes.ts já fazia para a projeção.
+ */
 async function aReceber(empresaIds: string[]): Promise<number> {
-  const r = await prisma.receita.aggregate({
-    where: { empresaId: { in: empresaIds }, deletedAt: null, status: { in: ['Pendente', 'Inadimplente'] } },
-    _sum: { valor: true },
+  const abertas = await prisma.receita.findMany({
+    where: { empresaId: { in: empresaIds }, deletedAt: null, status: { in: ['Pendente', 'Inadimplente', 'Parcial'] } },
+    select: { valor: true, recebimentos: { select: { valor: true } } },
   });
-  return Number(r._sum.valor ?? 0);
+  return abertas.reduce((s, r) => {
+    const recebido = r.recebimentos.reduce((t, x) => t + Number(x.valor), 0);
+    return s + Math.max(0, Number(r.valor) - recebido);
+  }, 0);
 }
 
 async function aPagar(empresaIds: string[]): Promise<number> {
-  const r = await prisma.despesa.aggregate({
-    where: { empresaId: { in: empresaIds }, deletedAt: null, status: { in: ['Pendente', 'Atrasado'] } },
-    _sum: { valor: true },
+  const abertas = await prisma.despesa.findMany({
+    where: { empresaId: { in: empresaIds }, deletedAt: null, status: { in: ['Pendente', 'Atrasado', 'Parcial'] } },
+    select: { valor: true, pagamentos: { select: { valor: true } } },
   });
-  return Number(r._sum.valor ?? 0);
+  return abertas.reduce((s, d) => {
+    const pago = d.pagamentos.reduce((t, x) => t + Number(x.valor), 0);
+    return s + Math.max(0, Number(d.valor) - pago);
+  }, 0);
 }
 
 const relatoriosRoutes: FastifyPluginAsync = async (app) => {

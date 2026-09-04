@@ -272,13 +272,19 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
     if (!podeAcessarEmpresa(user, despesa.empresaId)) return reply.code(403).send({ error: 'Acesso não autorizado' });
     if (despesa.status === 'Cancelado') return reply.code(409).send({ error: 'Despesa cancelada não recebe pagamentos.' });
 
-    const principalPago = despesa.pagamentos.reduce((s, p) => s + Number(p.valor), 0);
-    const saldo = saldoPendente(Number(despesa.valor), principalPago);
-    if (input.valor > saldo + 0.0049) {
-      return reply.code(400).send({ error: `Valor (${input.valor}) excede o saldo pendente (${saldo}).`, code: 'excede_saldo' });
-    }
-
-    const updated = await prisma.$transaction(async (trx) => {
+    // A leitura do ledger e a guarda de saldo vivem DENTRO da transação, sob trava de
+    // linha. Antes ficavam fora: dois pagamentos simultâneos liam ambos
+    // `principalPago = 0`, os dois passavam pela guarda e o ledger terminava com o
+    // dobro do valor da despesa — verificado explorando (R$ 20.000 numa despesa de
+    // R$ 10.000, dois 201). O `excede_saldo` nunca disparava.
+    const resultado = await prisma.$transaction(async (trx) => {
+      await trx.$queryRaw`SELECT id FROM "Despesa" WHERE id = ${id} FOR UPDATE`;
+      const pagos = await trx.pagamentoDespesa.aggregate({ where: { despesaId: id }, _sum: { valor: true } });
+      const principalPago = Number(pagos._sum.valor ?? 0);
+      const saldo = saldoPendente(Number(despesa.valor), principalPago);
+      if (input.valor > saldo + 0.0049) {
+        return { excedeu: `Valor (${input.valor}) excede o saldo pendente (${saldo}).` } as const;
+      }
       await trx.pagamentoDespesa.create({
         data: {
           despesaId: id, valor: input.valor, juros: input.juros, multa: input.multa, desconto: input.desconto,
@@ -286,8 +292,13 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
           observacao: input.observacao ?? null, createdById: user.sub,
         },
       });
-      return recomputarDespesa(trx, id);
+      return { despesa: await recomputarDespesa(trx, id), principalPago } as const;
     });
+
+    if ('excedeu' in resultado) {
+      return reply.code(400).send({ error: resultado.excedeu, code: 'excede_saldo' });
+    }
+    const { despesa: updated, principalPago } = resultado;
     await invalidarCacheKpis(despesa.empresaId);
     await registrarAuditoria({
       req: request, acao: 'update', modulo: 'despesa', entidadeId: id,

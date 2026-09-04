@@ -161,4 +161,35 @@ describe('Compras — E2E da cascata (ponta a ponta)', () => {
     expect(t.totais).toMatchObject({ movimentacoes: 2 });
     expect(t.totais.contasAPagar).toBe(1852.5);
   });
+
+  /**
+   * Achado da auditoria de 2026-09-03. O teste de IDEMPOTÊNCIA acima é SEQUENCIAL e
+   * passava mesmo com o defeito: o guard de `ja_lancado` rodava fora da transação e o
+   * status só virava `lancado` no fim dela, então duas aprovações simultâneas passavam
+   * as duas pelo guard. Verificado explorando: a corrida morria lá na frente, no unique
+   * de `Pedido.numero`, devolvendo **500 com stack do Prisma** no corpo da resposta.
+   */
+  it('CONCORRÊNCIA: duas aprovações simultâneas → um 200 e um 400, nunca 500', async () => {
+    const { token, empresaId, app } = await setup();
+    const p = getPrisma();
+    const docId = (await app.inject({ method: 'POST', url: '/compras/documentos/xml', headers: H(token), payload: { xml: XML } })).json().id;
+
+    const [a, b] = await Promise.all([
+      app.inject({ method: 'POST', url: `/compras/documentos/${docId}/aprovar`, headers: H(token) }),
+      app.inject({ method: 'POST', url: `/compras/documentos/${docId}/aprovar`, headers: H(token) }),
+    ]);
+
+    const codigos = [a.statusCode, b.statusCode].sort();
+    expect(codigos).toEqual([200, 400]);
+    const recusada = a.statusCode === 400 ? a : b;
+    expect(recusada.json().code).toBe('ja_lancado');
+
+    // e a cascata rodou UMA vez só
+    const picanha = await p.itemEstoque.findFirst({ where: { empresaId, nome: 'Picanha' } });
+    expect(Number(picanha!.quantidadeAtual)).toBe(145);
+    expect(await p.pedido.count({ where: { empresaId, tipo: 'Compra' } })).toBe(1);
+    const despesas = await p.despesa.aggregate({ where: { empresaId }, _sum: { valor: true }, _count: true });
+    expect(despesas._count).toBe(2);
+    expect(Number(despesas._sum.valor ?? 0)).toBe(1852.5);
+  });
 });
