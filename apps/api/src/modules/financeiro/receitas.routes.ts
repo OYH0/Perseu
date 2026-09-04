@@ -113,7 +113,12 @@ const receitasRoutes: FastifyPluginAsync = async (app) => {
   // PUT /receitas/:id
   app.put('/:id', { onRequest: [app.authenticate] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const input = receitaSchema.partial().parse(request.body);
+        // ADR-009: `empresaId` é IMUTÁVEL no update. Os schemas aceitam o campo (o POST
+    // precisa dele) e o `...input` derramava no Prisma, que reatribui o escalar — um
+    // master movia despesa/cliente/item para a empresa de OUTRO tenant com status 200.
+    // Mesmo padrão que oportunidades.routes.ts já aplicava.
+    const { empresaId: _imutavel, ...input } = receitaSchema.partial().parse(request.body);
+    void _imutavel;
     const receita = await prisma.receita.findUnique({ where: { id } });
     if (!receita || receita.deletedAt) return reply.code(404).send({ error: 'Receita não encontrada' });
     const user = request.user as JwtPayload;

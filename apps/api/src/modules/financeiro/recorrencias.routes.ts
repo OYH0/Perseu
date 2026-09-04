@@ -51,7 +51,12 @@ const recorrenciasRoutes: FastifyPluginAsync = async (app) => {
   // PUT /recorrencias/:id
   app.put('/:id', { onRequest: [app.authenticate] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const input = recorrenciaSchema.partial().parse(request.body);
+        // ADR-009: `empresaId` é IMUTÁVEL no update. Os schemas aceitam o campo (o POST
+    // precisa dele) e o `...input` derramava no Prisma, que reatribui o escalar — um
+    // master movia despesa/cliente/item para a empresa de OUTRO tenant com status 200.
+    // Mesmo padrão que oportunidades.routes.ts já aplicava.
+    const { empresaId: _imutavel, ...input } = recorrenciaSchema.partial().parse(request.body);
+    void _imutavel;
     const rec = await prisma.recorrenciaFinanceira.findUnique({ where: { id } });
     if (!rec) return reply.code(404).send({ error: 'Recorrência não encontrada' });
     const user = request.user as JwtPayload;

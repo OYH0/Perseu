@@ -94,6 +94,13 @@ const operadoresRoutes: FastifyPluginAsync = async (app) => {
     const input = editarSchema.parse(request.body);
     const op = await prisma.operadorCaixa.findUnique({ where: { id } });
     if (!op) return reply.code(404).send({ error: 'Operador não encontrado' });
+    // OperadorCaixa pertence ao GRUPO: o escopo é o grupo do token — mesmo guard que
+    // o DELETE logo abaixo já fazia. Sem ele, qualquer master trocava o PIN e promovia
+    // a `administrador` um operador de OUTRO tenant (e o validarEmpresas abaixo ainda
+    // legitimava a operação, por validar contra o grupo da vítima).
+    if (!ehDev(user) && op.grupoId !== user.grupoId) {
+      return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
     if (input.empresaIds && !(await validarEmpresas(op.grupoId, input.empresaIds))) return reply.code(400).send({ error: 'Loja inválida para este grupo.' });
     if (input.codigo && input.codigo !== op.codigo) {
       const dup = await prisma.operadorCaixa.findUnique({ where: { codigo: input.codigo } });

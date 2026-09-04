@@ -651,3 +651,80 @@ describe('Convites — escopo e sigilo do token', () => {
     expect(alheio).toBeUndefined();
   });
 });
+
+/**
+ * Escrita cross-tenant — dois achados da mesma auditoria (2026-09-03), ambos
+ * verificados EXPLORANDO antes do fix. Não são leitura indevida: são *plantio*
+ * e *sequestro* de registro alheio, invisíveis para a vítima.
+ *
+ * - PUT /admin/operadores/:id só checava `papel !== 'master'` e nunca comparava
+ *   `op.grupoId` com o do ator — qualquer master trocava o PIN e promovia a
+ *   `administrador` um operador de outro tenant (e o evento replicava o pinHash
+ *   novo para o PDV da vítima). O DELETE logo abaixo sempre fez a checagem certa.
+ *
+ * - Os PUT que derramam `schema.partial()` no Prisma aceitavam `empresaId` no
+ *   corpo. Com `admin` o requireModulo barrava por acidente (lê empresaId do
+ *   body); com **master**, que ele bypassa, o registro mudava de dono: despesa
+ *   entrando no DRE de outro cliente, item indo para o catálogo do PDV alheio.
+ */
+describe('Escrita cross-tenant (mass-assignment e IDOR)', () => {
+  beforeAll(async () => { await getApp(); });
+  afterAll(async () => { await closeAll(); });
+  beforeEach(async () => { await resetDb(); });
+
+  /** seedSimples + grupo real no token, e um tenant vizinho separado. */
+  async function doisTenantsComGrupo() {
+    const p = getPrisma();
+    const seed = await seedSimples();
+    const grupoA = await p.grupo.create({ data: { nome: 'Grupo A' } });
+    await p.empresa.updateMany({ where: { id: { in: [seed.empresa.id, seed.empresaB.id] } }, data: { grupoId: grupoA.id } });
+    const grupoC = await p.grupo.create({ data: { nome: 'Grupo C (outro tenant)' } });
+    const empresaC = await p.empresa.create({ data: { nome: 'Empresa C', grupoId: grupoC.id } });
+    return { seed, grupoA, grupoC, empresaC };
+  }
+
+  it('master de outro grupo NÃO edita operador de caixa alheio', async () => {
+    const { seed, grupoC, empresaC } = await doisTenantsComGrupo();
+    const p = getPrisma();
+    const op = await p.operadorCaixa.create({
+      data: { grupoId: grupoC.id, nome: 'Caixa da Vítima', codigo: `V${Date.now()}`.slice(0, 12),
+        pinHash: 'hash-original', papel: 'operador', empresasAutorizadas: [empresaC.id] },
+    });
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+
+    const res = await app.inject({
+      method: 'PUT', url: `/admin/operadores/${op.id}`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { pin: '9999', papel: 'administrador' },
+    });
+
+    expect(res.statusCode).toBe(403);
+    const depois = await p.operadorCaixa.findUnique({ where: { id: op.id } });
+    expect(depois?.papel).toBe('operador');       // não foi promovido
+    expect(depois?.pinHash).toBe('hash-original'); // PIN não foi trocado
+  });
+
+  it('PUT não move despesa/cliente/item para a empresa de outro tenant', async () => {
+    const { seed, empresaC } = await doisTenantsComGrupo();
+    const p = getPrisma();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    const H = { authorization: `Bearer ${token}` };
+
+    const despesa = await p.despesa.create({ data: { empresaId: seed.empresa.id, descricao: 'Plantada',
+      categoria: 'Fixas', dataVencimento: new Date(), valor: 500, status: 'Pendente' } });
+    const cliente = await p.cliente.create({ data: { empresaId: seed.empresa.id, nome: 'Cliente A', segmento: 'PF' } });
+    const item = await p.itemEstoque.create({ data: { empresaId: seed.empresa.id, tipoEstoque: 'carnes',
+      nome: 'Picanha', categoria: 'Bovinos', unidadeMedida: 'KG', quantidadeAtual: 10,
+      quantidadeMinima: 1, custoUnitario: 50 } });
+
+    await app.inject({ method: 'PUT', url: `/despesas/${despesa.id}`, headers: H, payload: { empresaId: empresaC.id } });
+    await app.inject({ method: 'PUT', url: `/clientes/${cliente.id}`, headers: H, payload: { empresaId: empresaC.id } });
+    await app.inject({ method: 'PUT', url: `/estoque/itens/${item.id}`, headers: H, payload: { empresaId: empresaC.id } });
+
+    expect((await p.despesa.findUnique({ where: { id: despesa.id } }))?.empresaId).toBe(seed.empresa.id);
+    expect((await p.cliente.findUnique({ where: { id: cliente.id } }))?.empresaId).toBe(seed.empresa.id);
+    expect((await p.itemEstoque.findUnique({ where: { id: item.id } }))?.empresaId).toBe(seed.empresa.id);
+  });
+});

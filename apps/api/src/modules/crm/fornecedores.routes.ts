@@ -122,7 +122,12 @@ const fornecedoresRoutes: FastifyPluginAsync = async (app) => {
   // PUT /fornecedores/:id
   app.put('/:id', { onRequest: [app.authenticate] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const input = fornecedorSchema.partial().parse(request.body);
+        // ADR-009: `empresaId` é IMUTÁVEL no update. Os schemas aceitam o campo (o POST
+    // precisa dele) e o `...input` derramava no Prisma, que reatribui o escalar — um
+    // master movia despesa/cliente/item para a empresa de OUTRO tenant com status 200.
+    // Mesmo padrão que oportunidades.routes.ts já aplicava.
+    const { empresaId: _imutavel, ...input } = fornecedorSchema.partial().parse(request.body);
+    void _imutavel;
     const fornecedor = await prisma.fornecedor.findUnique({ where: { id } });
     if (!fornecedor || fornecedor.deletedAt) return reply.code(404).send({ error: 'Fornecedor não encontrado' });
     const user = request.user as JwtPayload;

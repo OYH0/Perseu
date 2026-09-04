@@ -226,7 +226,12 @@ const estoqueRoutes: FastifyPluginAsync = async (app) => {
   // PUT /estoque/itens/:id
   app.put('/itens/:id', { onRequest: [app.authenticate] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const input = itemEstoqueSchema.partial().parse(request.body);
+        // ADR-009: `empresaId` é IMUTÁVEL no update. Os schemas aceitam o campo (o POST
+    // precisa dele) e o `...input` derramava no Prisma, que reatribui o escalar — um
+    // master movia despesa/cliente/item para a empresa de OUTRO tenant com status 200.
+    // Mesmo padrão que oportunidades.routes.ts já aplicava.
+    const { empresaId: _imutavel, ...input } = itemEstoqueSchema.partial().parse(request.body);
+    void _imutavel;
     const item = await prisma.itemEstoque.findUnique({ where: { id } });
     if (!item || item.deletedAt) return reply.code(404).send({ error: 'Item não encontrado' });
     const user = request.user as JwtPayload;
