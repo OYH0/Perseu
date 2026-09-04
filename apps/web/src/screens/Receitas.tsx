@@ -85,7 +85,13 @@ export function Receitas({ embutido }: { embutido?: boolean } = {}) {
     enabled: !!empresaId,
   });
 
-  const invalidateAll = () => qc.invalidateQueries({ queryKey: ['receitas'] });
+  // Receita mexe em contas a receber e nos KPIs do dashboard — o caminho inverso
+  // (ContasReceber) já invalidava os dois; aqui só invalidava 'receitas'.
+  const invalidateAll = () => {
+    qc.invalidateQueries({ queryKey: ['receitas'] });
+    qc.invalidateQueries({ queryKey: ['contas-receber'] });
+    qc.invalidateQueries({ queryKey: ['dashboard'] });
+  };
 
   const criar = useMutation({
     mutationFn: async (v: ReceitaFormValues) =>

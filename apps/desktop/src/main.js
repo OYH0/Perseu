@@ -65,8 +65,11 @@ function criarJanela() {
   if (servidor) carregarServidor(servidor);
   else janela.loadFile(path.join(__dirname, 'configurar.html'));
 
-  janela.webContents.on('did-fail-load', (_e, code, desc, url) => {
+  janela.webContents.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
     if (code === -3) return; // abortado (navegação normal)
+    // Sem checar isMainFrame, a falha de um subframe (imagem, iframe) levava a JANELA
+    // INTEIRA para a página de erro, carregando a URL do subframe na query string.
+    if (!isMainFrame) return;
     janela.loadFile(path.join(__dirname, 'erro.html'), {
       query: { motivo: `${desc} (${code})`, url: String(url) },
     });
@@ -122,8 +125,24 @@ function menu() {
 }
 
 // Ponte com a tela de configuração (contextIsolation ligado).
-ipcMain.handle('perseu:obter-servidor', () => lerConfig().servidor ?? '');
-ipcMain.handle('perseu:definir-servidor', (_e, url) => {
+//
+// O `preload` é da BrowserWindow, não da página: `window.perseu` também existe no CRM
+// remoto carregado por carregarServidor(). Só `notificar` precisa disso — a ponte de
+// CONFIGURAÇÃO precisa ser recusada para páginas remotas, senão um XSS dentro do CRM
+// chamava definirServidor('http://servidor-do-atacante/'), isso era gravado no
+// config.json e, na abertura seguinte, o app carregava a tela de login do atacante com
+// a marca certa. Persistente e invisível.
+function ehPaginaLocal(evento) {
+  const origem = evento?.senderFrame?.url ?? '';
+  return origem.startsWith('file://');
+}
+
+ipcMain.handle('perseu:obter-servidor', (e) => {
+  if (!ehPaginaLocal(e)) return '';
+  return lerConfig().servidor ?? '';
+});
+ipcMain.handle('perseu:definir-servidor', (e, url) => {
+  if (!ehPaginaLocal(e)) return false; // página remota não reconfigura o servidor
   gravarConfig({ ...lerConfig(), servidor: url });
   carregarServidor(url);
   return true;

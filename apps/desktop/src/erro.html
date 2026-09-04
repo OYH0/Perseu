@@ -17,14 +17,16 @@
 <body>
   <div class="card">
     <h1>Não foi possível conectar ao servidor</h1>
-    <p id="detalhe"></p>
+    <p id="detalhe">Motivo: <code id="motivo"></code><br>Endereço: <code id="endereco"></code></p>
     <p>Verifique se o servidor está no ar e se este computador tem acesso à rede dele.</p>
     <button onclick="location.reload()">Tentar novamente</button>
   </div>
 <script>
+  // textContent, não innerHTML: os dois valores vêm da query string montada pelo
+  // did-fail-load, ou seja, de uma URL que não controlamos.
   const p = new URLSearchParams(location.search);
-  document.getElementById('detalhe').innerHTML =
-    'Motivo: <code>' + (p.get('motivo') || 'desconhecido') + '</code><br>Endereço: <code>' + (p.get('url') || '-') + '</code>';
+  document.getElementById('motivo').textContent = p.get('motivo') || 'desconhecido';
+  document.getElementById('endereco').textContent = p.get('url') || '-';
 </script>
 </body>
 </html>

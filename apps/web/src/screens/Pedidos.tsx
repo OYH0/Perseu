@@ -202,6 +202,10 @@ export function Pedidos() {
     onSuccess: () => {
       setConfirmar(null);
       invalidate();
+      // Concluir uma Venda (ou entregar uma Compra) mexe no ledger de estoque e no
+      // dashboard — `cancelar` logo abaixo já invalidava estoque, `mudarStatus` não.
+      qc.invalidateQueries({ queryKey: ['estoque'] });
+      qc.invalidateQueries({ queryKey: ['dashboard'] });
       setFeedback('Status atualizado');
     },
     onError: (err) => {

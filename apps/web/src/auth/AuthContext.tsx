@@ -24,6 +24,13 @@ interface AuthState {
   signIn: (email: string, senha: string, totpCode?: string) => Promise<{ requires2FA?: boolean }>;
   signOut: () => Promise<void>;
   setEmpresa: (id: string) => void;
+  /**
+   * Reconstrói as claims (novo access token) e recarrega a lista de empresas do banco.
+   * Necessário quando uma ação CRIA uma empresa para o usuário — restaurar backup, por
+   * exemplo: a lista do seletor vem do JWT/localStorage, então nenhuma invalidação de
+   * query fazia a empresa nova aparecer, e o usuário concluía que a restauração falhou.
+   */
+  recarregarEmpresas: () => Promise<void>;
   /** RBAC no front: o usuário pode executar a ação no módulo da empresa ativa? */
   podeAcao: (modulo: string, acao: 'visualizar' | 'criar' | 'editar' | 'excluir' | 'exportar') => boolean;
   /** Atalho: pode visualizar o módulo (usado para esconder telas/itens de menu). */
@@ -37,7 +44,11 @@ const REFRESH_KEY = 'refresh_token';
 const USUARIO_KEY = 'usuario';
 const EMPRESA_KEY = 'empresa_selecionada';
 
-let isRefreshing = false;
+// Promise do refresh em curso. Antes era um booleano `isRefreshing` SEM fila: quem
+// tomasse 401 durante um refresh já em andamento caía direto no reject — o Dashboard
+// dispara 4 queries em paralelo, então na expiração do token uma renovava e as outras
+// três morriam de vez, exigindo F5. Agora todas aguardam a MESMA promise e repetem.
+let refreshEmCurso: Promise<string> | null = null;
 
 // permissões por empresa → módulo → ações, lidas do JWT (fonte: backend).
 type MapaPermissoes = Record<string, Record<string, string[]>>;
@@ -110,19 +121,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const url: string = original?.url ?? '';
         // Não tentar refresh nas próprias rotas de auth (login/refresh/logout)
         const ehRotaAuth = url.includes('/auth/login') || url.includes('/auth/refresh') || url.includes('/auth/logout');
-        if (status === 401 && !original?._retry && !isRefreshing && !ehRotaAuth) {
-          isRefreshing = true;
+        if (status === 401 && !original?._retry && !ehRotaAuth) {
           original._retry = true;
           try {
-            const refresh = localStorage.getItem(REFRESH_KEY);
-            if (!refresh) throw new Error('no refresh');
-            const { data } = await api.post('/auth/refresh', { refreshToken: refresh });
-            localStorage.setItem(ACCESS_KEY, data.accessToken);
-            original.headers.Authorization = `Bearer ${data.accessToken}`;
-            isRefreshing = false;
+            refreshEmCurso ??= (async () => {
+              const refresh = localStorage.getItem(REFRESH_KEY);
+              if (!refresh) throw new Error('no refresh');
+              const { data } = await api.post('/auth/refresh', { refreshToken: refresh });
+              localStorage.setItem(ACCESS_KEY, data.accessToken);
+              return data.accessToken as string;
+            })().finally(() => {
+              refreshEmCurso = null;
+            });
+            const novoToken = await refreshEmCurso;
+            original.headers.Authorization = `Bearer ${novoToken}`;
             return api(original);
           } catch {
-            isRefreshing = false;
             persistir(null);
             qc.clear();
             setUsuario(null);
@@ -149,6 +163,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setEmpresaSel(padrao);
     if (padrao) localStorage.setItem(EMPRESA_KEY, padrao.id);
     return {};
+  };
+
+  const recarregarEmpresas = async () => {
+    const refresh = localStorage.getItem(REFRESH_KEY);
+    if (refresh) {
+      const { data } = await api.post('/auth/refresh', { refreshToken: refresh });
+      localStorage.setItem(ACCESS_KEY, data.accessToken);
+      setPermissoes(lerPermissoesJwt(data.accessToken));
+    }
+    const { data: me } = await api.get<{ empresas: { empresaId: string; papel: EmpresaResumo['papel']; empresa: { nome: string } }[] }>('/auth/me');
+    setUsuario((atual) => {
+      if (!atual) return atual;
+      const novo: Usuario = {
+        ...atual,
+        empresas: me.empresas.map((ue) => ({ id: ue.empresaId, nome: ue.empresa.nome, papel: ue.papel })),
+      };
+      persistir(novo);
+      return novo;
+    });
   };
 
   const signOut = async () => {
@@ -186,7 +219,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ usuario, empresaSelecionada, carregando, signIn, signOut, setEmpresa, podeAcao, podeModulo }}
+      value={{ usuario, empresaSelecionada, carregando, signIn, signOut, setEmpresa, recarregarEmpresas, podeAcao, podeModulo }}
     >
       {children}
     </AuthContext.Provider>

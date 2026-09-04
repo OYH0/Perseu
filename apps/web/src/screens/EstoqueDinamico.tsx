@@ -85,7 +85,11 @@ export function EstoqueDinamico({ embutido }: { embutido?: boolean } = {}) {
     enabled: !!tipo?.id,
   });
 
-  const invalidate = () => qc.invalidateQueries({ queryKey: ['estoque'] });
+  // Estoque alimenta os KPIs da Visão Geral (o mobile já fazia os dois).
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['estoque'] });
+    qc.invalidateQueries({ queryKey: ['dashboard'] });
+  };
 
   const criar = useMutation({
     mutationFn: async (v: ItemEstoqueFormValues) =>

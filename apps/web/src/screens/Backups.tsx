@@ -38,7 +38,7 @@ async function baixar(url: string, fallback: string) {
 }
 
 export function Backups() {
-  const { empresaSelecionada } = useAuth();
+  const { empresaSelecionada, recarregarEmpresas } = useAuth();
   const empresaId = empresaSelecionada?.id ?? '';
   const ehMaster = empresaSelecionada?.papel === 'master';
   const qc = useQueryClient();
@@ -59,9 +59,16 @@ export function Backups() {
     onError: (e) => setFeedback({ tone: 'danger', texto: erroMsg(e) }),
   });
 
+  // A restauração CRIA uma empresa. A lista do seletor vem do JWT/localStorage, então
+  // sem recarregar as claims a empresa nova não aparecia — o master lia "troque a
+  // empresa ativa", não a encontrava, e restaurava de novo, duplicando a empresa.
   const restaurar = useMutation({
     mutationFn: async (backupId: string) => (await api.post('/backups/importar', { backupId })).data,
-    onSuccess: (d) => setFeedback({ tone: 'success', texto: `Restaurado em uma nova empresa (${d.totalRegistros} registros). Troque a empresa ativa para vê-la.` }),
+    onSuccess: async (d) => {
+      await recarregarEmpresas().catch(() => undefined);
+      invalidar();
+      setFeedback({ tone: 'success', texto: `Restaurado em uma nova empresa (${d.totalRegistros} registros). Ela já aparece no seletor de empresa.` });
+    },
     onError: (e) => setFeedback({ tone: 'danger', texto: erroMsg(e) }),
   });
 
@@ -73,13 +80,26 @@ export function Backups() {
 
   const importarArquivo = useMutation({
     mutationFn: async (conteudo: string) => (await api.post('/backups/importar', { conteudo })).data,
-    onSuccess: (d) => setFeedback({ tone: 'success', texto: `Backup importado → nova empresa (${d.totalRegistros} registros).` }),
+    onSuccess: async (d) => {
+      await recarregarEmpresas().catch(() => undefined);
+      invalidar();
+      setFeedback({ tone: 'success', texto: `Backup importado → nova empresa (${d.totalRegistros} registros). Ela já aparece no seletor de empresa.` });
+    },
     onError: (e) => setFeedback({ tone: 'danger', texto: erroMsg(e) }),
   });
 
+  // O nginx corta em 64MB, mas o readAsText já teria travado a aba antes disso.
+  // O LogoUploader valida tamanho; este não validava nada.
+  const LIMITE_IMPORT_MB = 32;
+
   function aoEnviarArquivo(file: File) {
+    if (file.size > LIMITE_IMPORT_MB * 1024 * 1024) {
+      alert(`Arquivo muito grande (${(file.size / 1024 / 1024).toFixed(1)} MB). O limite é ${LIMITE_IMPORT_MB} MB.`);
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => importarArquivo.mutate(String(reader.result ?? ''));
+    reader.onerror = () => alert('Não foi possível ler o arquivo.');
     reader.readAsText(file, 'utf-8');
   }
 

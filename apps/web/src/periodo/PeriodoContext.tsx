@@ -69,19 +69,46 @@ function resolver(state: PeriodoState): { inicio: Date; fim: Date } {
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const dm = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
 
+// O rótulo sai do intervalo RESOLVIDO, não de `new Date()`: usar o relógio aqui fazia
+// o texto e os números discordarem (rótulo do mês novo sobre dados do mês anterior).
 function rotular(state: PeriodoState, inicio: Date, fim: Date): string {
-  const agora = new Date();
   switch (state.modo) {
-    case 'hoje': return `Hoje, ${dm(agora)}`;
-    case 'mes': return `${MESES[agora.getMonth()]} ${agora.getFullYear()}`;
-    case 'semestre': return `${Math.floor(agora.getMonth() / 6) + 1}º semestre ${agora.getFullYear()}`;
-    case 'ano': return String(agora.getFullYear());
+    case 'hoje': return `Hoje, ${dm(inicio)}`;
+    case 'mes': return `${MESES[inicio.getMonth()]} ${inicio.getFullYear()}`;
+    case 'semestre': return `${Math.floor(inicio.getMonth() / 6) + 1}º semestre ${inicio.getFullYear()}`;
+    case 'ano': return String(inicio.getFullYear());
     case 'personalizado': return `${dm(inicio)} – ${dm(fim)}`;
   }
 }
 
 export function PeriodoProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<PeriodoState>(carregar);
+  // `resolver()` chama new Date(), mas o memo dependia só de `state`: uma aba aberta
+  // desde as 23h em "Hoje" continuava, às 00h20, mostrando os números de ONTEM com o
+  // rótulo de hoje — e sem refazer request nenhum, porque inicioISO/fimISO entram nas
+  // queryKeys e não mudavam. Este marcador vira na meia-noite e invalida tudo junto.
+  const [diaAtual, setDiaAtual] = useState(() => new Date().toDateString());
+
+  useEffect(() => {
+    const agendar = (): ReturnType<typeof setTimeout> => {
+      const agora = new Date();
+      const meiaNoite = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 1, 0, 0, 1, 0);
+      return setTimeout(() => {
+        setDiaAtual(new Date().toDateString());
+        timer = agendar();
+      }, meiaNoite.getTime() - agora.getTime());
+    };
+    let timer = agendar();
+    // A aba pode ter dormido: ao voltar o foco, confere se o dia virou.
+    const aoVoltar = () => setDiaAtual(new Date().toDateString());
+    window.addEventListener('focus', aoVoltar);
+    document.addEventListener('visibilitychange', aoVoltar);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('focus', aoVoltar);
+      document.removeEventListener('visibilitychange', aoVoltar);
+    };
+  }, []);
 
   useEffect(() => { localStorage.setItem(KEY, JSON.stringify(state)); }, [state]);
 
@@ -95,7 +122,7 @@ export function PeriodoProvider({ children }: { children: ReactNode }) {
       setModo: (modo) => setState((s) => ({ ...s, modo })),
       setPersonalizado: (customInicio, customFim) => setState((s) => ({ ...s, modo: 'personalizado', customInicio, customFim })),
     };
-  }, [state]);
+  }, [state, diaAtual]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
