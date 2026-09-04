@@ -127,9 +127,15 @@ export async function buildServer() {
   });
 
   // Status de sincronização (offline-first): quantos eventos aguardam envio ao CRM.
-  app.get('/sync/status', async () => {
+  // Era a única rota de dados do server.ts sem `authenticate` (a exceção deliberada é
+  // /produtos/:id/imagem). Expunha a contagem global de eventos pendentes — sinal de
+  // operação/sincronia — a qualquer um que alcançasse a API.
+  app.get('/sync/status', { onRequest: [app.authenticate] }, async () => {
     const pendentes = await prisma.eventoOutbox.count({ where: { enviadoEm: null } });
-    return { pendentes, em: new Date().toISOString() };
+    // `tentativas`/`ultimoErro` já existiam na tabela e ninguém lia: uma linha travada
+    // ficava invisível enquanto o painel dizia "tudo sincronizado".
+    const comFalha = await prisma.eventoOutbox.count({ where: { enviadoEm: null, tentativas: { gt: 0 } } });
+    return { pendentes, comFalha, em: new Date().toISOString() };
   });
 
   // Clientes (réplica do CRM) — busca por nome ou documento, p/ vincular na venda.

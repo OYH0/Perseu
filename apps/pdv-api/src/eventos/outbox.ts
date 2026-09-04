@@ -5,7 +5,7 @@
  * reenvia quando a conexão voltar. Garante "ao menos uma vez" (idempotência no CRM).
  */
 import type { Prisma, PrismaClient } from '../../generated/prisma/index.js';
-import { criarEvento, type TipoEvento, type Evento } from '@perseu/contracts';
+import { criarEvento, type TipoEvento, type Evento, validarPayload } from '@perseu/contracts';
 import { prisma } from '../db/prisma.js';
 import { publicarParaCrm } from './bus.js';
 
@@ -13,6 +13,11 @@ type Trx = Prisma.TransactionClient | PrismaClient;
 
 /** Enfileira um evento na outbox (dentro da transação do dado de origem). */
 export async function enfileirar(trx: Trx, tipo: TipoEvento, payload: unknown): Promise<void> {
+  // `validarPayload` existia em @perseu/contracts e não tinha NENHUM call site: a
+  // validação Zod só acontecia no consumidor, ou seja, depois da venda já commitada.
+  // Validando aqui, uma divergência de contrato falha na hora da venda (onde dá para
+  // corrigir) em vez de virar evento morto na DLQ (ADR-002/011).
+  validarPayload(tipo, payload);
   const ev = criarEvento(tipo, payload);
   await trx.eventoOutbox.create({
     data: { id: ev.id, tipo: ev.tipo, payload: ev as unknown as Prisma.InputJsonValue },

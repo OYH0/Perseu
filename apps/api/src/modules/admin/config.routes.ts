@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
 import { writeFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { prisma } from '../../db/prisma.js';
-import type { JwtPayload } from '../../middleware/auth.js';
+import { type JwtPayload, podeAcessarEmpresa } from '../../middleware/auth.js';
 import { UPLOADS_DIR } from '../../plugins/uploads.js';
 import { publicarEmpresaUpsert, empresaUpsertDe } from '../../eventos/publisher.js';
 import { uploadSeguro } from '../../lib/upload-seguro.js';
@@ -124,7 +124,10 @@ const configRoutes: FastifyPluginAsync = async (app) => {
 
     // Merge de modulosAtivos: EmpresaConfig sobrepõe Grupo quando preenchido
     let modulosEfetivos = grupo?.modulosAtivos ?? [];
-    if (grupo && empresaId) {
+    // O empresaId vem da query e não passava por podeAcessarEmpresa: qualquer
+    // autenticado que soubesse o UUID de uma empresa alheia descobria quais módulos
+    // ela contratou.
+    if (grupo && empresaId && podeAcessarEmpresa(user, empresaId)) {
       const cfg = await prisma.empresaConfig.findUnique({ where: { empresaId } });
       if (cfg && cfg.modulosAtivos.length > 0) modulosEfetivos = cfg.modulosAtivos;
     }

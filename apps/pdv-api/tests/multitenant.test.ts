@@ -153,6 +153,14 @@ describe('PDV — omitir empresaId não pode escapar do escopo', () => {
     expect(vendas.map((v) => v.total)).not.toContain(4242);
   });
 
+  it('GET /sync/status exige autenticação', async () => {
+    await seedPdv();
+    const app = await getApp();
+    // era a única rota de dados do server.ts sem `authenticate` — expunha a contagem
+    // global de eventos pendentes (sinal de operação e de sincronia) a qualquer um.
+    expect((await app.inject({ method: 'GET', url: '/sync/status' })).statusCode).toBe(401);
+  });
+
   it('pedir a loja alheia explicitamente continua dando 403', async () => {
     const seed = await semearNasDuasLojas();
     const app = await getApp();

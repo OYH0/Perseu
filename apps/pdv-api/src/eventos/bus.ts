@@ -1,6 +1,6 @@
 /** Publicação de eventos do PDV → CRM (fila FILA_PDV_PARA_CRM). */
 import { Queue } from 'bullmq';
-import { FILA_PDV_PARA_CRM, OPCOES_PUBLICACAO, type Evento } from '@perseu/contracts';
+import { FILA_PDV_PARA_CRM, opcoesPara, type Evento } from '@perseu/contracts';
 
 import { conexaoRedis } from './conexao-redis.js';
 
@@ -15,5 +15,5 @@ function fila(): Queue {
 /** Publica um envelope de evento no barramento. Lança se o Redis estiver fora
  *  (o chamador — outbox — trata e mantém o evento pendente para reenvio). */
 export async function publicarParaCrm(ev: Evento): Promise<void> {
-  await fila().add(ev.tipo, ev, { jobId: ev.id, ...OPCOES_PUBLICACAO });
+  await fila().add(ev.tipo, ev, { jobId: ev.id, ...opcoesPara(ev.tipo) });
 }

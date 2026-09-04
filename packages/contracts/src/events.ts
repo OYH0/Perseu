@@ -23,6 +23,23 @@ export const OPCOES_PUBLICACAO = {
   removeOnFail: 5000,
 };
 
+/**
+ * Eventos que carregam CREDENCIAL não ficam retidos no Redis depois de entregues.
+ * `operador.upsert` leva o `pinHash` (necessário para o login offline do caixa —
+ * ADR-004), e com `removeOnComplete: 1000` os 1000 últimos jobs concluídos guardavam
+ * esses hashes. PIN é de 4 a 12 dígitos: um bcrypt de 4 dígitos tem 10.000 candidatos
+ * e cai em segundos, e com o PIN vem o supervisor-override do PDV.
+ */
+export const OPCOES_PUBLICACAO_SENSIVEL = {
+  ...OPCOES_PUBLICACAO,
+  removeOnComplete: true,
+};
+
+/** Opções de publicação para um tipo — endurece o que trafega credencial. */
+export function opcoesPara(tipo: TipoEvento) {
+  return tipo.startsWith('operador.') ? OPCOES_PUBLICACAO_SENSIVEL : OPCOES_PUBLICACAO;
+}
+
 /* ───────────────── CRM → PDV ───────────────── */
 
 export const produtoUpsertSchema = z.object({

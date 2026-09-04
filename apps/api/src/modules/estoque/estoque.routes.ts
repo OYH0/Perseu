@@ -238,9 +238,29 @@ const estoqueRoutes: FastifyPluginAsync = async (app) => {
     if (!podeAcessarEmpresa(user, item.empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
+    // `quantidadeAtual` NÃO se edita por aqui: saldo é derivado do ledger e baixa manual
+    // passa por POST /estoque/ajustes, que nasce `pendente` e exige aprovação. Pelo PUT
+    // o saldo mudava na hora, sem MovimentacaoEstoque, sem auditoria e sem papel — o
+    // extrato do item não mostrava nada e a soma do ledger divergia do campo (ADR-007).
+    // (O formulário do CRM já não envia este campo na edição, só na criação.)
+    if (input.quantidadeAtual !== undefined && Number(input.quantidadeAtual) !== Number(item.quantidadeAtual)) {
+      return reply.code(400).send({
+        error: 'Saldo não se edita direto: registre um ajuste em /estoque/ajustes.',
+        code: 'saldo_via_ajuste',
+      });
+    }
+    const { quantidadeAtual: _saldo, ...campos } = input;
+    void _saldo;
+
     const updated = await prisma.itemEstoque.update({
       where: { id },
-      data: { ...input, ...(input.dataValidade && { dataValidade: parseDataLocal(input.dataValidade) }) },
+      data: { ...campos, ...(input.dataValidade && { dataValidade: parseDataLocal(input.dataValidade) }) },
+    });
+    // O PUT não registrava auditoria nenhuma — e ele altera custo unitário, que é a base
+    // do CMV de toda venda futura do item.
+    await registrarAuditoria({
+      req: request, acao: 'update', modulo: 'estoque', entidadeId: id, empresaId: item.empresaId,
+      descricao: `Editou item de estoque "${updated.nome}"`, antes: item, depois: updated,
     });
     void publicarProdutoUpsert(produtoDeItem(updated)); // sincroniza preço/dados com o PDV
     return reply.send(updated);

@@ -2,7 +2,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../../db/prisma.js';
-import { autorizadoNaEmpresa } from '../../auth/auth.js';
+import { autorizadoNaEmpresa, pode } from '../../auth/auth.js';
 import { paraLista, daLista, ehSqlite } from '../../db/lista.js';
 
 const FORMAS = ['dinheiro', 'cartao_credito', 'cartao_debito', 'pix', 'fiado'] as const;
@@ -52,6 +52,13 @@ const impressorasRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.post('/', async (request, reply) => {
+    // `pdv.configurar_impressora` é permissão de supervisor (contracts/rbac.ts) e não
+    // era verificada em lugar nenhum: um operador comum marcava como padrão uma
+    // impressora TCP apontando para onde quisesse — os cupons da loja paravam de sair
+    // na impressora real e o pdv-api passava a escrever numa máquina escolhida por ele.
+    if (!pode(request, 'pdv.configurar_impressora')) {
+      return reply.code(403).send({ error: 'Ação restrita a supervisor.', code: 'sem_permissao' });
+    }
     const input = criarSchema.parse(request.body);
     if (!autorizadoNaEmpresa(request, input.empresaId)) return reply.code(403).send({ error: 'Loja não autorizada.' });
     if (input.tipo === 'esc_pos_tcp' && !input.ip) return reply.code(400).send({ error: 'Impressora de rede exige IP.' });
@@ -61,6 +68,9 @@ const impressorasRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.put('/:id', async (request, reply) => {
+    if (!pode(request, 'pdv.configurar_impressora')) {
+      return reply.code(403).send({ error: 'Ação restrita a supervisor.', code: 'sem_permissao' });
+    }
     const { id } = request.params as { id: string };
     const atual = await prisma.impressora.findUnique({ where: { id } });
     if (!atual) return reply.code(404).send({ error: 'Impressora não encontrada.' });
@@ -73,6 +83,9 @@ const impressorasRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.delete('/:id', async (request, reply) => {
+    if (!pode(request, 'pdv.configurar_impressora')) {
+      return reply.code(403).send({ error: 'Ação restrita a supervisor.', code: 'sem_permissao' });
+    }
     const { id } = request.params as { id: string };
     const atual = await prisma.impressora.findUnique({ where: { id } });
     if (!atual) return reply.code(404).send({ error: 'Impressora não encontrada.' });

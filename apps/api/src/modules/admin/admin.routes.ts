@@ -273,7 +273,14 @@ const adminRoutes: FastifyPluginAsync = async (app) => {
     const usuarios = await prisma.usuario.findMany({
       where: empresaIdsFiltro ? { empresas: { some: { empresaId: { in: empresaIdsFiltro } } } } : undefined,
       include: {
-        empresas: { include: { empresa: { select: { id: true, nome: true } } } },
+        // O `where` já restringe QUAIS usuários aparecem, mas o include trazia TODOS os
+        // vínculos de cada um — um consultor com acesso a dois tenants expunha, para o
+        // admin de um, o nome da empresa do outro, o papel dele lá e a matriz de
+        // permissões. O escopo do ator também vale para o que se lê de cada usuário.
+        empresas: {
+          ...(empresaIdsFiltro ? { where: { empresaId: { in: empresaIdsFiltro } } } : {}),
+          include: { empresa: { select: { id: true, nome: true } } },
+        },
       },
       orderBy: { nome: 'asc' },
     });

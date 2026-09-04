@@ -83,3 +83,72 @@ describe('#63 Hardening', () => {
     expect(ready.json().deps.postgres).toBe('ok'); // banco de teste está de pé
   });
 });
+
+/**
+ * Achados de auditoria (2026-09-03) na superfície de credencial.
+ *
+ * - /auth/refresh reconstruía as claims do banco mas NÃO repetia os gates do
+ *   /login: um grupo suspenso por inadimplência (ADR-014) seguia emitindo
+ *   access token de 8h por até 30 dias, bastando ao usuário não deslogar.
+ * - /auth/2fa/setup sobrescrevia o segredo TOTP de uma conta com 2FA JÁ ATIVO
+ *   sem pedir nenhum fator: quem tivesse só um access token roubado tomava o
+ *   segundo fator da vítima.
+ */
+describe('Credenciais — gates de refresh e reconfiguração de 2FA', () => {
+  beforeAll(async () => { await getApp(); });
+  afterAll(async () => { await closeAll(); });
+  beforeEach(async () => { await resetDb(); });
+
+  it('refresh de grupo suspenso é recusado (não renova o access token)', async () => {
+    const p = getPrisma();
+    const seed = await seedSimples();
+    const grupo = await p.grupo.create({ data: { nome: 'Grupo Inadimplente' } });
+    await p.empresa.updateMany({ where: { id: { in: [seed.empresa.id, seed.empresaB.id] } }, data: { grupoId: grupo.id } });
+    const app = await getApp();
+
+    const entrada = await app.inject({ method: 'POST', url: '/auth/login', payload: { email: seed.master.email, senha: seed.master.senha } });
+    expect(entrada.statusCode).toBe(200);
+    const refreshToken = entrada.json().refreshToken as string;
+
+    // antes da suspensão o refresh funciona
+    expect((await app.inject({ method: 'POST', url: '/auth/refresh', payload: { refreshToken } })).statusCode).toBe(200);
+
+    await p.assinatura.upsert({
+      where: { grupoId: grupo.id },
+      create: { grupoId: grupo.id, planoId: 'pro', status: 'suspenso' },
+      update: { status: 'suspenso' },
+    });
+
+    const depois = await app.inject({ method: 'POST', url: '/auth/refresh', payload: { refreshToken } });
+    expect(depois.statusCode).toBe(403);
+    expect(depois.json().code).toBe('grupo_suspenso');
+  });
+
+  it('reconfigurar 2FA já ativo exige a senha atual', async () => {
+    const p = getPrisma();
+    const seed = await seedSimples();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    await p.usuario.update({ where: { id: seed.master.id }, data: { twoFactorEnabled: true, twoFactorSecret: 'SEGREDO-ORIGINAL' } });
+
+    const semSenha = await app.inject({ method: 'POST', url: '/auth/2fa/setup', headers: { authorization: `Bearer ${token}` }, payload: {} });
+    expect(semSenha.statusCode).toBe(403);
+    expect(semSenha.json().code).toBe('senha_requerida');
+    expect((await p.usuario.findUnique({ where: { id: seed.master.id } }))?.twoFactorSecret).toBe('SEGREDO-ORIGINAL');
+
+    const senhaErrada = await app.inject({ method: 'POST', url: '/auth/2fa/setup', headers: { authorization: `Bearer ${token}` }, payload: { senhaAtual: 'ErradaErrada@1' } });
+    expect(senhaErrada.statusCode).toBe(403);
+
+    const comSenha = await app.inject({ method: 'POST', url: '/auth/2fa/setup', headers: { authorization: `Bearer ${token}` }, payload: { senhaAtual: seed.master.senha } });
+    expect(comSenha.statusCode).toBe(200);
+    expect((await p.usuario.findUnique({ where: { id: seed.master.id } }))?.twoFactorSecret).not.toBe('SEGREDO-ORIGINAL');
+  });
+
+  it('primeiro setup de 2FA (conta sem 2FA) não pede senha', async () => {
+    const seed = await seedSimples();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    const r = await app.inject({ method: 'POST', url: '/auth/2fa/setup', headers: { authorization: `Bearer ${token}` }, payload: {} });
+    expect(r.statusCode).toBe(200);
+  });
+});

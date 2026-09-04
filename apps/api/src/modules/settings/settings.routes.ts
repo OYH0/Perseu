@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../../db/prisma.js';
-import type { JwtPayload } from '../../middleware/auth.js';
+import { type JwtPayload, podeAcessarEmpresa } from '../../middleware/auth.js';
 
 const updateSchema = z
   .object({
@@ -33,6 +33,18 @@ const settingsRoutes: FastifyPluginAsync = async (app) => {
   app.patch('/preferences', { onRequest: [app.authenticate] }, async (request, reply) => {
     const user = request.user as JwtPayload;
     const input = updateSchema.parse(request.body);
+    // Hoje nada no backend deriva escopo destes campos (o escopo vem do token — ADR-019),
+    // então gravar um id alheio não dá acesso a nada. Validamos mesmo assim: é o tipo de
+    // campo que ganha significado no dia em que alguém usá-lo como default de tela.
+    if (input.empresaPadraoId && !podeAcessarEmpresa(user, input.empresaPadraoId)) {
+      return reply.code(403).send({ error: 'Empresa fora do seu escopo' });
+    }
+    if (input.unidadePadraoId) {
+      const unidade = await prisma.unidade.findUnique({ where: { id: input.unidadePadraoId }, select: { empresaId: true } });
+      if (!unidade || !podeAcessarEmpresa(user, unidade.empresaId)) {
+        return reply.code(403).send({ error: 'Unidade fora do seu escopo' });
+      }
+    }
     const pref = await prisma.userPreference.upsert({
       where: { usuarioId: user.sub },
       create: { usuarioId: user.sub, ...input },

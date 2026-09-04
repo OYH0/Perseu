@@ -220,6 +220,31 @@ describe('Isolamento entre grupos (master não enxerga outro tenant)', () => {
     expect(empresasVistas.has(empresaC.id)).toBe(false);
   });
 
+  it('/admin/usuarios: os VÍNCULOS mostrados são só os do escopo do ator', async () => {
+    // O `where` já limitava QUAIS usuários aparecem, mas o include trazia todos os
+    // vínculos de cada um: um consultor com acesso a dois tenants expunha, para o admin
+    // de um, a empresa do outro, o papel dele lá e a matriz de permissões.
+    const seed = await seedSimples();
+    const p = getPrisma();
+    const empresaC = await p.empresa.create({ data: { nome: 'Empresa C (outro tenant)' } });
+    await p.usuario.create({
+      data: {
+        nome: 'Consultor Compartilhado', email: `consultor-${Date.now()}@test.com`, senhaHash: 'x',
+        empresas: { create: [
+          { empresaId: seed.empresa.id, papel: 'admin', permissoes: [] },
+          { empresaId: empresaC.id, papel: 'master', permissoes: [] },
+        ] },
+      },
+    });
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+
+    const res = await app.inject({ method: 'GET', url: '/admin/usuarios', headers: { authorization: `Bearer ${token}` } });
+    const consultor = (res.json() as { nome: string; empresas: { id: string }[] }[]).find((u) => u.nome === 'Consultor Compartilhado');
+    expect(consultor).toBeDefined();
+    expect(consultor!.empresas.map((e) => e.id)).toEqual([seed.empresa.id]);
+  });
+
   it('/admin/estrutura: os KPIs contam só o próprio tenant', async () => {
     const seed = await seedSimples();
     await semearTenantVizinho(); // + 1 empresa, 1 usuário master e 1 despesa alheios

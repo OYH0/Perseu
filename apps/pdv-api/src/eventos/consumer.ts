@@ -98,7 +98,10 @@ export function startConsumidorCrm(): Worker {
         }
         case 'operador.removido': {
           const o = operadorRemovidoSchema.parse(ev.payload);
-          await prisma.operadorPdv.deleteMany({ where: { id: o.id } });
+          // DELETE físico contraria o espírito do ADR-007 e, sobretudo, deixa as vendas
+          // históricas com `operadorId` sem contraparte — a trilha do caixa perde o nome.
+          // `produto.removido` logo acima já desativa em vez de apagar.
+          await prisma.operadorPdv.updateMany({ where: { id: o.id }, data: { ativo: false } });
           break;
         }
         default:

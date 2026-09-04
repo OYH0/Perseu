@@ -4,7 +4,7 @@
  * Best-effort: falha de publicação nunca derruba a requisição do CRM.
  */
 import { Queue } from 'bullmq';
-import { FILA_CRM_PARA_PDV, OPCOES_PUBLICACAO, criarEvento, type ProdutoUpsert, type ClienteUpsert, type EmpresaUpsert, type OperadorUpsert, type TipoEvento } from '@perseu/contracts';
+import { FILA_CRM_PARA_PDV, opcoesPara, criarEvento, type ProdutoUpsert, type ClienteUpsert, type EmpresaUpsert, type OperadorUpsert, type TipoEvento } from '@perseu/contracts';
 import { conexaoRedis } from '../lib/conexao-redis.js';
 
 const connection = conexaoRedis();
@@ -20,7 +20,7 @@ async function publicar(tipo: TipoEvento, payload: unknown) {
   if (process.env['NODE_ENV'] === 'test') return; // sem barramento em testes
   try {
     const ev = criarEvento(tipo, payload);
-    await fila().add(tipo, ev, { jobId: ev.id, ...OPCOES_PUBLICACAO });
+    await fila().add(tipo, ev, { jobId: ev.id, ...opcoesPara(tipo) });
   } catch (e) {
     console.error(`[eventos] falha ao publicar ${tipo}:`, (e as Error).message);
   }

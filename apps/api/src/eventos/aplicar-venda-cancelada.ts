@@ -34,7 +34,11 @@ export async function aplicarVendaCancelada(ev: Evento): Promise<void> {
   }
 
   const ids = pedido.itens.map((i) => i.produtoId);
-  const produtos = await prisma.itemEstoque.findMany({ where: { id: { in: ids } } });
+    // `empresaId` do evento também filtra os produtos: sem ele, um payload apontando
+  // produto de OUTRA empresa decrementava o estoque dela e gravava MovimentacaoEstoque
+  // (ledger imutável, ADR-007) cruzando tenant. O `porId.get()` adiante já ignora o que
+  // não vier no mapa, então itens de fora passam a ser descartados sem código novo.
+  const produtos = await prisma.itemEstoque.findMany({ where: { id: { in: ids }, empresaId: c.empresaId } });
   const porId = new Map(produtos.map((p) => [p.id, p]));
   const motivo = c.motivo?.trim() || 'Cancelada no PDV';
 

@@ -17,7 +17,11 @@ export async function aplicarVendaRealizada(ev: Evento): Promise<void> {
   const v = vendaRealizadaSchema.parse(ev.payload);
 
   const ids = v.itens.map((i) => i.produtoId);
-  const produtos = await prisma.itemEstoque.findMany({ where: { id: { in: ids } } });
+    // `empresaId` do evento também filtra os produtos: sem ele, um payload apontando
+  // produto de OUTRA empresa decrementava o estoque dela e gravava MovimentacaoEstoque
+  // (ledger imutável, ADR-007) cruzando tenant. O `porId.get()` adiante já ignora o que
+  // não vier no mapa, então itens de fora passam a ser descartados sem código novo.
+  const produtos = await prisma.itemEstoque.findMany({ where: { id: { in: ids }, empresaId: v.empresaId } });
   const porId = new Map(produtos.map((p) => [p.id, p]));
 
   // Cliente precisa existir e ser da empresa; senão venda fica sem cliente.

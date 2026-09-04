@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
+import bcrypt from 'bcryptjs';
 import { loginSchema, alterarSenhaSchema, perfilSchema, validarSenhaForte } from '@perseu/shared';
 import { enfileirarEmail } from '../notify/email.queue.js';
 import type { EmailInput } from '../notify/notify.service.js';
@@ -164,7 +165,25 @@ const authRoutes: FastifyPluginAsync = async (app) => {
       });
       if (!usuario) return reply.code(401).send({ error: 'Sessão expirada' });
 
+      // O /refresh reconstrói as claims do banco, mas não repetia os dois gates do
+      // /login — então um grupo suspenso por inadimplência (ADR-014) seguia emitindo
+      // access token de 8h por até 30 dias (a vida do refresh), bastando não deslogar.
+      if (usuario.forcarTrocaSenha) {
+        return reply.code(428).send({ code: 'troca_senha_requerida', error: 'Troque a senha para continuar.' });
+      }
+
       const newPayload = await buildTokenPayload(usuario);
+
+      if (!newPayload.papelSistema && newPayload.grupoId) {
+        const { grupoOperante } = await import('../plataforma/assinatura.service.js');
+        if (!(await grupoOperante(newPayload.grupoId))) {
+          return reply.code(403).send({
+            code: 'grupo_suspenso',
+            error: 'O acesso do seu grupo está suspenso. Fale com o suporte da plataforma.',
+          });
+        }
+      }
+
       const accessToken = app.jwt.sign(newPayload);
       return reply.send({ accessToken });
     } catch {
@@ -294,6 +313,22 @@ const authRoutes: FastifyPluginAsync = async (app) => {
 
   // POST /auth/2fa/setup
   app.post('/2fa/setup', { onRequest: [app.authenticate], config: LIMITE_CREDENCIAL }, async (request, reply) => {
+    // Reconfigurar 2FA JÁ ATIVO exige a senha atual. Sem isso, quem estivesse de posse
+    // apenas de um access token roubado (sem a senha) chamava setup+activate e trocava
+    // o segredo TOTP da vítima pelo próprio — tomando o segundo fator no exato momento
+    // em que ele deveria proteger. Para conta `dev`, é o gate de plataforma inteiro.
+    const atual = await prisma.usuario.findUnique({ where: { id: request.user.sub } });
+    if (atual?.twoFactorEnabled) {
+      const { senhaAtual } = (request.body ?? {}) as { senhaAtual?: string };
+      const ok = senhaAtual ? await bcrypt.compare(senhaAtual, atual.senhaHash) : false;
+      if (!ok) {
+        return reply.code(403).send({ code: 'senha_requerida', error: 'Confirme sua senha para reconfigurar o 2FA.' });
+      }
+      await registrarAuditoria({
+        req: request, acao: 'update', modulo: 'auth', entidadeId: request.user.sub,
+        descricao: 'Reconfigurou o 2FA (segredo TOTP substituído)',
+      });
+    }
     const { secret, qr } = await gerarQrCode2FA(request.user.sub, request.user.email);
     return reply.send({ secret, qr });
   });

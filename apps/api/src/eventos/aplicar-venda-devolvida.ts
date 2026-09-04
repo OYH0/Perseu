@@ -22,7 +22,11 @@ export async function aplicarVendaDevolvida(ev: Evento): Promise<void> {
   const pedido = await prisma.pedido.findFirst({ where: { origemVendaId: d.vendaId, empresaId: d.empresaId } });
 
   const ids = d.itens.map((i) => i.produtoId);
-  const itens = await prisma.itemEstoque.findMany({ where: { id: { in: ids } } });
+    // `empresaId` do evento também filtra os produtos: sem ele, um payload apontando
+  // produto de OUTRA empresa decrementava o estoque dela e gravava MovimentacaoEstoque
+  // (ledger imutável, ADR-007) cruzando tenant. O `porId.get()` adiante já ignora o que
+  // não vier no mapa, então itens de fora passam a ser descartados sem código novo.
+  const itens = await prisma.itemEstoque.findMany({ where: { id: { in: ids }, empresaId: d.empresaId } });
   const porId = new Map(itens.map((i) => [i.id, i]));
 
   const valorTxt = `R$ ${d.total.toFixed(2)}`;

@@ -21,7 +21,13 @@ export async function aplicarClienteCriado(ev: Evento): Promise<void> {
     : null;
 
   if (!canonical) {
-    canonical = await prisma.cliente.create({
+    // O marcador de processamento fica na MESMA transação da escrita — como já faziam
+    // aplicar-venda / -cancelada / -devolvida. Separados, uma queda entre os dois (ou
+    // duas instâncias consumindo a fila) deixava o cliente criado e o evento não
+    // marcado; na retentativa, cliente SEM documento não é reencontrado pelo dedup e o
+    // create colidia na PK até estourar a DLQ — o upsert canônico nunca era republicado.
+    canonical = await prisma.$transaction(async (trx) => {
+      const criado = await trx.cliente.create({
       data: {
         id: c.id, // novo: honra o id gerado no PDV (a venda já referencia esse id)
         empresaId: c.empresaId,
@@ -33,10 +39,14 @@ export async function aplicarClienteCriado(ev: Evento): Promise<void> {
         nascimento: c.nascimento ? new Date(c.nascimento) : null,
         observacoes: c.observacoes ?? null,
       },
+      });
+      await trx.eventoProcessado.create({ data: { id: ev.id, tipo: ev.tipo } });
+      return criado;
     });
+  } else {
+    await prisma.eventoProcessado.create({ data: { id: ev.id, tipo: ev.tipo } });
   }
 
-  await prisma.eventoProcessado.create({ data: { id: ev.id, tipo: ev.tipo } });
   // Reconcilia a réplica do PDV com o registro canônico (id + fidelidade corretos).
   await publicarClienteUpsert(clienteUpsertDe(canonical));
 }
