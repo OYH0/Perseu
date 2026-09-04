@@ -275,10 +275,21 @@ npm run format                       # prettier na raiz
 
 ## 14. Dívidas Técnicas Conhecidas
 
-Fonte completa e priorizada: **`PROJECT_MASTER_CONTEXT.md` §15** (atualizado em 2026-08-27). Resumo:
+Fonte completa e priorizada: **`PROJECT_MASTER_CONTEXT.md` §15**. Resumo (revisado em 2026-09-04, após a auditoria de 2026-09-03):
 - **Alta:** backup mora **em um disco só** — a cópia externa existe mas só liga se `BACKUP_DIR_EXTERNO` estiver definido (`scripts/registrar-backup-diario.ps1 -BackupDirExterno ...`), P2 do `BACKUP_AUDIT.md`. (~~CI só em `main`~~ → resolvido: dispara em `main` **e** `develop`. ~~Sem Dockerfile/deploy/rollback~~ → resolvido: Dockerfiles + `docker-compose.prod.yml` + `DEPLOY.md`. ~~Restore não testado~~ → resolvido: DR provado por execução em 2026-07-04, `BACKUP_AUDIT.md` §3.)
-- **Média:** `/export` sem RBAC de módulo (bypass intra-tenant de financeiro); fail-open da revogação sem observabilidade (ADR-018); retenção/pruning de tabelas append-only; `montarCandidatos` (conciliação) sem filtro de data; Redis no caminho autenticado (latência global). (~~README desatualizado~~ → resolvido em 2026-08-27: contagens reais e referência órfã removida.)
-- **Baixa:** matriz RBAC da UI não expõe `exportar`; edição de permissão só no próximo login (consciente).
+- **Média:** fail-open da revogação sem observabilidade (ADR-018); retenção/pruning de tabelas append-only; `montarCandidatos` (conciliação) sem filtro de data; Redis no caminho autenticado (latência global); **`proximoNumeroPedido` é count-then-generate** — dois documentos DIFERENTES aprovados ao mesmo tempo ainda colidem no unique de `Pedido.numero` (a corrida do MESMO documento já está travada; resolver de vez pede uma sequence); **`PDV_JWT_SECRET` ainda não é obrigatório** — o PDV recusa token que não tenha a forma de `OperadorToken`, mas api e pdv-api seguem podendo assinar com a mesma chave. (~~`/export` sem RBAC de módulo~~ → já estava resolvido: `requireModulo` por rota + `escopoEmpresa`. ~~README desatualizado~~ → resolvido em 2026-08-27.)
+- **Baixa:** matriz RBAC da UI não expõe `exportar`; edição de permissão só no próximo login (consciente); `podeAcao` do front é fail-open quando o mapa de permissões não decodifica (UX, não autorização — o backend é a verdade); **`custoUnitario` editável pelo PUT de item** (auditado e agora restrito por ADR-020 a quem tem `editar` naquela empresa; exigir papel ou justificativa é decisão de produto em aberto).
+
+> **Auditoria de 2026-09-03 (multi-agente, achados verificados por exploração).** 11 commits
+> entre `03fef34` e `91fc3d7` fecharam: dois vazamentos cross-tenant (takeover por convite;
+> escopo do PDV ao omitir `empresaId`), escrita cross-tenant (IDOR em operadores,
+> mass-assignment de `empresaId` em 8 rotas), CMV zerado no DRE de venda nascida no CRM,
+> carteira parcial invisível no consolidado, três ledgers sem trava de concorrência, evento
+> `venda.cancelada` fora de ordem descartado para sempre, migrations do PDV nunca aplicadas
+> em produção, cache do TanStack sobrevivendo ao logout, e a ADR-020. Os testes de regressão
+> vivem em `multiempresa.test.ts`, `multitenant.test.ts` (PDV), `pagamentos-parciais.test.ts`,
+> `auditoria-permissoes.test.ts`, `hardening.test.ts`, `dre.test.ts` e `compras*.test.ts` —
+> todos escritos falhando antes do fix.
 
 ## 15. Roadmap Atual
 
