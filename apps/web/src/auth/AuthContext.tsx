@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 
 export interface EmpresaResumo {
@@ -54,13 +55,29 @@ function lerPermissoesJwt(token: string | null): MapaPermissoes {
 }
 
 function persistir(usuario: Usuario | null, access?: string, refresh?: string) {
-  if (usuario) localStorage.setItem(USUARIO_KEY, JSON.stringify(usuario));
-  else localStorage.removeItem(USUARIO_KEY);
+  if (usuario) {
+    localStorage.setItem(USUARIO_KEY, JSON.stringify(usuario));
+  } else {
+    // Sair SEM apagar os tokens deixava o access_token (stateless, 8h) no disco: o
+    // logout forçado do interceptor levava a UI para /login e o Bearer continuava
+    // válido no DevTools de quem sentasse depois.
+    localStorage.removeItem(USUARIO_KEY);
+    localStorage.removeItem(ACCESS_KEY);
+    localStorage.removeItem(REFRESH_KEY);
+    localStorage.removeItem(EMPRESA_KEY);
+  }
   if (access) localStorage.setItem(ACCESS_KEY, access);
   if (refresh) localStorage.setItem(REFRESH_KEY, refresh);
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  // O QueryClientProvider está acima deste provider (main.tsx), então dá para limpar o
+  // cache daqui. Sem isso o cache sobrevivia ao logout — a página não recarrega, o
+  // client é criado uma vez fora da árvore de auth — e chaves como ['admin','usuarios']
+  // ou ['auth','sessoes'], que não carregam empresaId nem usuário, eram servidas do
+  // cache para o PRÓXIMO usuário logado na mesma aba (dentro do staleTime, sem nem
+  // refazer o request). Numa estação compartilhada isso é vazamento cross-tenant.
+  const qc = useQueryClient();
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [empresaSelecionada, setEmpresaSel] = useState<EmpresaResumo | null>(null);
   const [carregando, setCarregando] = useState(true);
@@ -107,8 +124,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           } catch {
             isRefreshing = false;
             persistir(null);
+            qc.clear();
             setUsuario(null);
             setEmpresaSel(null);
+            setPermissoes({});
             window.location.assign('/login');
           }
         }
@@ -139,10 +158,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       /* ignora */
     }
-    localStorage.removeItem(ACCESS_KEY);
-    localStorage.removeItem(REFRESH_KEY);
-    localStorage.removeItem(USUARIO_KEY);
-    localStorage.removeItem(EMPRESA_KEY);
+    persistir(null);
+    qc.clear(); // nenhum dado do tenant anterior sobrevive à troca de usuário
     setUsuario(null);
     setEmpresaSel(null);
     setPermissoes({});

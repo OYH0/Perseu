@@ -8,7 +8,9 @@ services:
       POSTGRES_PASSWORD: perseu_dev
       POSTGRES_DB: perseu
     ports:
-      - '5432:5432'
+      # Só o host. Publicar em 0.0.0.0 com a senha versionada logo acima expunha o banco
+      # de desenvolvimento (que costuma ter dump de cliente) a qualquer um na mesma rede.
+      - '127.0.0.1:5432:5432'
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -23,7 +25,8 @@ services:
     restart: unless-stopped
     command: redis-server --appendonly yes
     ports:
-      - '6379:6379'
+      # Idem: Redis sem senha aberto na rede permite FLUSHALL (derruba revogação e filas).
+      - '127.0.0.1:6379:6379'
     volumes:
       - redis_data:/data
     healthcheck:

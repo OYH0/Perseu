@@ -36,23 +36,23 @@ export function ProjetosPlataforma() {
     if (p.id === 'crm') {
       return (
         <>
-          <Button size="sm" icon={<Icons.external size={12} />} onClick={() => window.open('/', '_blank')}>Abrir CRM</Button>
-          <Button size="sm" variant="outline" icon={<Icons.book size={12} />} onClick={() => window.open('/api/docs', '_blank')}>Documentação</Button>
+          <Button size="sm" icon={<Icons.external size={12} />} onClick={() => window.open('/', '_blank', 'noopener')}>Abrir CRM</Button>
+          <Button size="sm" variant="outline" icon={<Icons.book size={12} />} onClick={() => window.open('/api/docs', '_blank', 'noopener')}>Documentação</Button>
         </>
       );
     }
     if (p.id === 'pdv') {
       return (
         <>
-          <Button size="sm" icon={<Icons.external size={12} />} onClick={() => window.open(PDV_WEB, '_blank')}>Abrir PDV</Button>
-          <Button size="sm" variant="outline" icon={<Icons.book size={12} />} onClick={() => window.open(`${REPO}/tree/develop/apps/pdv-api`, '_blank')}>Documentação</Button>
+          <Button size="sm" icon={<Icons.external size={12} />} onClick={() => window.open(PDV_WEB, '_blank', 'noopener')}>Abrir PDV</Button>
+          <Button size="sm" variant="outline" icon={<Icons.book size={12} />} onClick={() => window.open(`${REPO}/tree/develop/apps/pdv-api`, '_blank', 'noopener')}>Documentação</Button>
         </>
       );
     }
     return (
       <>
-        <Button size="sm" icon={<Icons.list size={12} />} onClick={() => window.open(`${REPO}/blob/develop/ARCHITECTURE_DECISIONS.md`, '_blank')}>Roadmap</Button>
-        <Button size="sm" variant="outline" icon={<Icons.book size={12} />} onClick={() => window.open(`${REPO}/blob/develop/ARCHITECTURE_DECISIONS.md#adr-012`, '_blank')}>ADR-012</Button>
+        <Button size="sm" icon={<Icons.list size={12} />} onClick={() => window.open(`${REPO}/blob/develop/ARCHITECTURE_DECISIONS.md`, '_blank', 'noopener')}>Roadmap</Button>
+        <Button size="sm" variant="outline" icon={<Icons.book size={12} />} onClick={() => window.open(`${REPO}/blob/develop/ARCHITECTURE_DECISIONS.md#adr-012`, '_blank', 'noopener')}>ADR-012</Button>
       </>
     );
   };

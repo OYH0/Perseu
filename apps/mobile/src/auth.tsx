@@ -3,6 +3,7 @@
  * Login real contra a API, tokens em secure-store, empresa selecionada persistida.
  */
 import React, { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import * as SecureStore from 'expo-secure-store';
 import { api, setTokens, clearTokens, loadTokens } from './api';
 import { registrarPushToken, limparPushToken, prepararNotificacoes } from './notifications';
@@ -47,6 +48,7 @@ const EMPRESA_KEY = 'empresa_id';
 const AuthContext = createContext<AuthValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const qc = useQueryClient();
   const [status, setStatus] = useState<Status>('loading');
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [empresaId, setEmpresaId] = useState<string | null>(null);
@@ -92,10 +94,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await clearTokens();
     await SecureStore.deleteItemAsync(USER_KEY);
     await SecureStore.deleteItemAsync(EMPRESA_KEY);
+    // O processo nativo não reinicia no logout: sem isto, o cache do TanStack (gcTime
+    // padrão) seguia servindo dados do usuário anterior para o próximo que entrasse.
+    qc.clear();
     setUsuario(null);
     setEmpresaId(null);
     setStatus('guest');
-  }, []);
+  }, [qc]);
 
   const selecionarEmpresa = useCallback((id: string) => {
     setEmpresaId(id);

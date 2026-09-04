@@ -77,6 +77,20 @@ services:
       redis: { condition: service_healthy }
       api-migrate: { condition: service_completed_successfully }
 
+  # Migrações do PDV. Não existia: o postgres-init cria o banco `pdv` VAZIO e o
+  # pdv-api sobe direto no server.ts, então as 13 migrations de apps/pdv-api/prisma
+  # nunca rodavam em produção. O compose ficava 6/6 healthy (o healthcheck é
+  # /health/live e a conexão abre — o banco existe, só não tem tabelas) e a primeira
+  # query do caixa estourava `relation "..." does not exist`.
+  pdv-api-migrate:
+    build: { context: ., dockerfile: apps/pdv-api/Dockerfile }
+    restart: 'no'
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/pdv?schema=public
+    command: ['npx', 'prisma', 'migrate', 'deploy']
+    depends_on:
+      postgres: { condition: service_healthy }
+
   pdv-api:
     build: { context: ., dockerfile: apps/pdv-api/Dockerfile }
     restart: unless-stopped
@@ -92,6 +106,7 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+      pdv-api-migrate: { condition: service_completed_successfully }
 
   web:
     build: { context: ., dockerfile: apps/web/Dockerfile }

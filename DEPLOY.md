@@ -39,7 +39,15 @@ docker compose -f docker-compose.prod.yml --env-file .env.producao up -d --build
 ```
 
 O que acontece: postgres sobe → o script `scripts/postgres-init/` cria o banco `pdv`
-→ `api-migrate` aplica as migrações → `api`/`pdv-api` sobem → nginx dos fronts sobe.
+→ `api-migrate` e `pdv-api-migrate` aplicam as migrações de **cada** banco → `api`/`pdv-api`
+sobem → nginx dos fronts sobe.
+
+> O `postgres-init` só **cria** o banco `pdv`, vazio. As migrações dele vêm do serviço
+> `pdv-api-migrate`, que roda até o fim e sai; o `pdv-api` só sobe depois do sucesso dele.
+> Sem esse serviço o compose fica 6/6 healthy (o healthcheck é `/health/live`, e a
+> conexão abre porque o banco existe) e a primeira query do caixa estoura
+> `relation "..." does not exist`. Por isso o smoke test abaixo toca uma rota que lê
+> tabela de verdade, não só `/health`.
 
 **Criar o usuário dono da plataforma (DEV):** preencha `PLATFORM_OWNER_EMAIL` e
 `PLATFORM_OWNER_PASSWORD` no `.env.producao` **antes** da primeira subida. Depois do

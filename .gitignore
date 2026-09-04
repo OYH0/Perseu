@@ -11,6 +11,10 @@ coverage
 .env
 .env.local
 .env.*.local
+# DEPLOY.md manda preencher JWT_SECRET/POSTGRES_PASSWORD/PLATFORM_OWNER_PASSWORD aqui,
+# e o padrão acima não pegava este nome: um `git add -A` no servidor commitava tudo.
+.env.producao
+!.env.producao.example
 *.pem
 *.key
 *.pfx
@@ -37,3 +41,8 @@ backups/
 # SO / editor
 .DS_Store
 Thumbs.db
+
+# Ruflo local secrets and runtime data
+.claude-flow/data/
+.claude-flow/logs/
+.claude-flow/sessions/
