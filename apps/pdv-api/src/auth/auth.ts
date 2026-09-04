@@ -37,6 +37,19 @@ export function autorizadoNaEmpresa(req: FastifyRequest, empresaId: string): boo
   return (req.user?.empresas ?? []).some((e) => e.id === empresaId);
 }
 
+/**
+ * Escopo de loja para queries — espelha `escopoEmpresa` do CRM (ADR-009/019).
+ * SEM `empresaId` cai nas lojas do TOKEN, nunca em "todas": o padrão anterior
+ * (`...(empresaId && { empresaId })`) fazia o filtro sumir junto com o guard,
+ * então omitir o parâmetro era mais permissivo que pedir a loja alheia.
+ * COM `empresaId`, valide antes com `autorizadoNaEmpresa`.
+ */
+export function escopoLoja(req: FastifyRequest, empresaId?: string): string | { in: string[] } {
+  if (empresaId) return empresaId;
+  const ids = (req.user?.empresas ?? []).map((e) => e.id);
+  return { in: ids.length > 0 ? ids : ['__sem_acesso__'] };
+}
+
 /** RBAC: o operador autenticado tem a permissão? (revalidado no backend — ADR-011). */
 export function pode(req: FastifyRequest, permissao: Permissao): boolean {
   return temPermissao(req.user?.papel, permissao);

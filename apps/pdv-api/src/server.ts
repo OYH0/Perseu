@@ -10,7 +10,7 @@ import { prisma } from './db/prisma.js';
 import { criarClientePdv, clienteComHistorico } from './modules/clientes/clientes.service.js';
 import { startConsumidorCrm } from './eventos/consumer.js';
 import { startOutboxWorker } from './eventos/outbox.js';
-import { registerAuth, autorizadoNaEmpresa } from './auth/auth.js';
+import { registerAuth, autorizadoNaEmpresa, escopoLoja } from './auth/auth.js';
 import authRoutes from './auth/auth.routes.js';
 import vendasRoutes from './modules/vendas/vendas.routes.js';
 import caixaRoutes from './modules/caixa/caixa.routes.js';
@@ -94,7 +94,7 @@ export async function buildServer() {
     const itens = await prisma.produtoPdv.findMany({
       where: {
         ativo: true,
-        ...(empresaId && { empresaId }),
+        empresaId: escopoLoja(request, empresaId),
         ...(busca && busca.length >= 2 && { nome: { contains: busca, mode: 'insensitive' as const } }),
       },
       orderBy: { nome: 'asc' },
@@ -138,7 +138,7 @@ export async function buildServer() {
     if (empresaId && !autorizadoNaEmpresa(request, empresaId)) return reply.code(403).send({ error: 'Loja não autorizada.' });
     const itens = await prisma.clientePdv.findMany({
       where: {
-        ...(empresaId && { empresaId }),
+        empresaId: escopoLoja(request, empresaId),
         ...(busca && busca.length >= 2 && {
           OR: [
             { nome: { contains: busca, mode: 'insensitive' as const } },

@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { conviteSchema, aceitarConviteSchema, validarSenhaForte } from '@perseu/shared';
 import { prisma } from '../../db/prisma.js';
-import { type JwtPayload, podeAcessarEmpresa } from '../../middleware/auth.js';
+import { type JwtPayload, podeAcessarEmpresa, escopoEmpresa } from '../../middleware/auth.js';
 import { type EmailInput } from '../notify/notify.service.js';
 import { enfileirarEmail } from '../notify/email.queue.js';
 import { registrarAuditoria } from '../audit/audit.service.js';
@@ -89,20 +89,22 @@ const conviteRoutes: FastifyPluginAsync = async (app) => {
     if (user.papel === 'staff') return reply.code(403).send({ error: 'Acesso não autorizado' });
     const { empresaId } = request.query as { empresaId?: string };
 
-    const where: NonNullable<Parameters<typeof prisma.conviteUsuario.findMany>[0]>['where'] = {
-      usadoEm: null,
-      ...(empresaId && user.papel !== 'master' && user.empresaIds.includes(empresaId)
-        ? { empresaId }
-        : empresaId
-          ? { empresaId }
-          : user.papel === 'master'
-            ? {}
-            : { empresaId: { in: user.empresaIds } }),
-    };
+    // ADR-019: escopo vem do token. `master` é dono do GRUPO, nunca da plataforma —
+    // o ramo antigo (`master ? {}`) e o fallback que aceitava qualquer empresaId
+    // entregavam os convites pendentes de todos os tenants.
+    if (empresaId && !podeAcessarEmpresa(user, empresaId)) {
+      return reply.code(403).send({ error: 'Empresa fora do seu escopo' });
+    }
 
     const convites = await prisma.conviteUsuario.findMany({
-      where,
+      where: { usadoEm: null, empresaId: escopoEmpresa(user, empresaId) },
       orderBy: { createdAt: 'desc' },
+      // `token` é credencial de aceite (cria usuário + vínculo): não sai em listagem.
+      // O único lugar que o expõe é o POST, que devolve o link para quem convidou.
+      select: {
+        id: true, email: true, papel: true, empresaId: true,
+        permissoes: true, expiresAt: true, createdAt: true,
+      },
     });
 
     return reply.send(convites);

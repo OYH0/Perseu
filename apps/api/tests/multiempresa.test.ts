@@ -553,3 +553,101 @@ describe('Export respeita o RBAC de módulo', () => {
     }
   });
 });
+
+/**
+ * Convites — achado de auditoria (2026-09-03), verificado EXPLORANDO antes do fix.
+ *
+ * `GET /convites` montava o filtro com dois ramos que escapavam o escopo:
+ * `user.papel === 'master' ? {}` (master é dono do GRUPO, não da plataforma —
+ * ADR-019) e um fallback que aceitava qualquer `empresaId` da query sem checar
+ * propriedade. Pior: o `findMany` não tinha `select`, então o campo `token` —
+ * que é credencial de aceite — saía na resposta.
+ *
+ * A cadeia completa foi executada: master do tenant A listava os convites da
+ * plataforma inteira, aceitava um convite `master` alheio pela rota pública
+ * `/convites/aceitar` escolhendo a própria senha, e logava como master da vítima.
+ */
+describe('Convites — escopo e sigilo do token', () => {
+  beforeAll(async () => { await getApp(); });
+  afterAll(async () => { await closeAll(); });
+  beforeEach(async () => { await resetDb(); });
+
+  async function convitePendenteDeOutroTenant() {
+    const p = getPrisma();
+    const empresaC = await p.empresa.create({ data: { nome: 'Empresa C (outro tenant)' } });
+    const masterC = await p.usuario.create({
+      data: {
+        nome: 'Master do Tenant C',
+        email: `master-c-${Date.now()}@outrotenant.test`,
+        senhaHash: 'x',
+        empresas: { create: [{ empresaId: empresaC.id, papel: 'master', permissoes: [] }] },
+      },
+    });
+    const convite = await p.conviteUsuario.create({
+      data: {
+        email: `socio-${Date.now()}@outrotenant.test`,
+        token: `tok-secreto-${Date.now()}`,
+        papel: 'master',
+        empresaId: empresaC.id,
+        permissoes: [{ modulo: '*', acoes: ['visualizar', 'criar', 'editar', 'excluir', 'exportar'] }],
+        criadoPorId: masterC.id,
+        expiresAt: new Date(Date.now() + 86400_000),
+      },
+    });
+    return { empresaC, convite };
+  }
+
+  it('master NÃO vê convite pendente de outro tenant', async () => {
+    const seed = await seedSimples();
+    const { convite } = await convitePendenteDeOutroTenant();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+
+    const res = await app.inject({ method: 'GET', url: '/convites', headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(200);
+    expect((res.json() as { id: string }[]).map((c) => c.id)).not.toContain(convite.id);
+  });
+
+  it('a listagem NUNCA expõe o token do convite', async () => {
+    const seed = await seedSimples();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    await app.inject({
+      method: 'POST', url: '/convites', headers: { authorization: `Bearer ${token}` },
+      payload: { email: `novo-${Date.now()}@test.com`, papel: 'staff', empresaId: seed.empresa.id, permissoes: [] },
+    });
+
+    const res = await app.inject({ method: 'GET', url: '/convites', headers: { authorization: `Bearer ${token}` } });
+    const lista = res.json() as Record<string, unknown>[];
+    expect(lista.length).toBeGreaterThan(0); // o convite do próprio grupo aparece
+    expect(lista.filter((c) => 'token' in c)).toHaveLength(0);
+  });
+
+  it('admin NÃO lista convites passando o empresaId de outro tenant', async () => {
+    const seed = await seedSimples();
+    const { empresaC, convite } = await convitePendenteDeOutroTenant();
+    const app = await getApp();
+    const token = await login(seed.admin.email, seed.admin.senha);
+
+    const res = await app.inject({
+      method: 'GET', url: `/convites?empresaId=${empresaC.id}`,
+      headers: { authorization: `Bearer ${token}` },
+    });
+    if (res.statusCode === 200) {
+      expect((res.json() as { id: string }[]).map((c) => c.id)).not.toContain(convite.id);
+    } else {
+      expect(res.statusCode).toBe(403);
+    }
+  });
+
+  it('a cadeia de takeover morre na listagem (nenhum token alheio disponível)', async () => {
+    const seed = await seedSimples();
+    const { empresaC } = await convitePendenteDeOutroTenant();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+
+    const res = await app.inject({ method: 'GET', url: '/convites', headers: { authorization: `Bearer ${token}` } });
+    const alheio = (res.json() as { empresaId: string }[]).find((c) => c.empresaId === empresaC.id);
+    expect(alheio).toBeUndefined();
+  });
+});

@@ -87,3 +87,80 @@ describe('PDV — isolamento entre lojas', () => {
     expect(res.statusCode).toBe(403);
   });
 });
+
+/**
+ * Terceira brecha da mesma família, encontrada em 2026-09-03 e verificada
+ * EXPLORANDO antes do fix — três rotas, o mesmo par de linhas:
+ *
+ *   if (empresaId && !autorizadoNaEmpresa(...)) return 403;   // guard condicional
+ *   where: { ...(empresaId && { empresaId }) }                // filtro condicional
+ *
+ * Omitir `empresaId` satisfazia as duas condições: nenhum guard e nenhum escopo.
+ * Pedir a loja alheia explicitamente dava 403 — **omitir era mais permissivo que
+ * pedir**. `GET /clientes` chegava a devolver o CPF de clientes de outro tenant.
+ *
+ * O fix trocou o filtro opcional por `escopoLoja(request, empresaId)`, que sem
+ * parâmetro cai nas lojas DO TOKEN e nunca em "todas".
+ */
+describe('PDV — omitir empresaId não pode escapar do escopo', () => {
+  beforeAll(async () => { await getApp(); });
+  afterAll(async () => { await closeAll(); });
+  beforeEach(async () => { await resetDb(); });
+
+  async function semearNasDuasLojas() {
+    const seed = await seedPdv();
+    const p = getPrisma();
+    const uuid = () => globalThis.crypto.randomUUID();
+    await p.produtoPdv.create({ data: { id: uuid(), empresaId: EMP, nome: 'Produto da minha loja', categoria: 'Geral', precoVenda: 20, estoqueDisponivel: 10, ativo: true } });
+    await p.produtoPdv.create({ data: { id: uuid(), empresaId: EMP_OUTRA, nome: 'PRODUTO DA LOJA ALHEIA', categoria: 'Geral', precoVenda: 777, estoqueDisponivel: 99, ativo: true } });
+    await p.clientePdv.create({ data: { id: uuid(), empresaId: EMP_OUTRA, nome: 'CLIENTE ALHEIO', documento: '52998224725', telefone: '11999998888' } });
+    await p.venda.create({ data: { id: uuid(), empresaId: EMP_OUTRA, operadorId: seed.operadorId, operador: 'Caixa Alheio', subtotal: 4242, total: 4242, formaPagamento: 'dinheiro', pago: true, status: 'concluida', ocorridaEm: new Date() } });
+    return seed;
+  }
+
+  it('GET /produtos SEM empresaId não vaza produto de outra loja', async () => {
+    const seed = await semearNasDuasLojas();
+    const app = await getApp();
+    const token = await login(seed.codigo, PIN);
+
+    const res = await app.inject({ method: 'GET', url: '/produtos', headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(200);
+    const itens = res.json().data as { empresaId: string; nome: string }[];
+    expect(itens.map((i) => i.nome)).not.toContain('PRODUTO DA LOJA ALHEIA');
+    expect(itens.every((i) => i.empresaId === EMP)).toBe(true);
+  });
+
+  it('GET /clientes SEM empresaId não vaza PII de outra loja', async () => {
+    const seed = await semearNasDuasLojas();
+    const app = await getApp();
+    const token = await login(seed.codigo, PIN);
+
+    const res = await app.inject({ method: 'GET', url: '/clientes', headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(200);
+    const corpo = JSON.stringify(res.json());
+    expect(corpo).not.toContain('CLIENTE ALHEIO');
+    expect(corpo).not.toContain('52998224725'); // CPF de cliente de outro tenant
+  });
+
+  it('GET /vendas SEM empresaId não vaza venda de outra loja', async () => {
+    const seed = await semearNasDuasLojas();
+    const app = await getApp();
+    const token = await login(seed.codigo, PIN);
+
+    const res = await app.inject({ method: 'GET', url: '/vendas', headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode).toBe(200);
+    const vendas = res.json().data as { total: number }[];
+    expect(vendas.map((v) => v.total)).not.toContain(4242);
+  });
+
+  it('pedir a loja alheia explicitamente continua dando 403', async () => {
+    const seed = await semearNasDuasLojas();
+    const app = await getApp();
+    const token = await login(seed.codigo, PIN);
+
+    for (const rota of [`/produtos?empresaId=${EMP_OUTRA}`, `/clientes?empresaId=${EMP_OUTRA}`, `/vendas?empresaId=${EMP_OUTRA}`]) {
+      const res = await app.inject({ method: 'GET', url: rota, headers: { authorization: `Bearer ${token}` } });
+      expect(res.statusCode, rota).toBe(403);
+    }
+  });
+});

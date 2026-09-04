@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { registrarVenda, cancelarVenda, registrarDevolucao, VendaError } from './vendas.service.js';
 import { prisma } from '../../db/prisma.js';
-import { autorizadoNaEmpresa, verificarAprovacao, pode } from '../../auth/auth.js';
+import { autorizadoNaEmpresa, escopoLoja, verificarAprovacao, pode } from '../../auth/auth.js';
 import { gerarCupomPosVenda, reimprimir } from '../impressao/print.service.js';
 
 const vendaSchema = z.object({
@@ -50,7 +50,7 @@ const vendasRoutes: FastifyPluginAsync = async (app) => {
     if (empresaId && !autorizadoNaEmpresa(request, empresaId)) return reply.code(403).send({ error: 'Loja não autorizada.' });
     const inicio = new Date(); inicio.setHours(0, 0, 0, 0);
     const vendas = await prisma.venda.findMany({
-      where: { ...(empresaId && { empresaId }), ocorridaEm: { gte: inicio } },
+      where: { empresaId: escopoLoja(request, empresaId), ocorridaEm: { gte: inicio } },
       orderBy: { ocorridaEm: 'desc' },
       take: 100,
       include: { itens: true },
