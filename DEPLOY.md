@@ -66,6 +66,28 @@ Compose recria só os serviços cujo build mudou. As migrações rodam automatic
 > **Antes de qualquer deploy com migração, faça backup:** `.\scripts\backup.ps1`
 > (ou `pg_dump`). Migrações do Prisma são **forward-only** — ver seção 6.
 
+### 4.1 Adotar o `PDV_JWT_SECRET` (chave própria do PDV — ADR-001)
+
+Instalação existente sobe sem essa variável e continua funcionando: o `pdv-api` cai no
+`JWT_SECRET` do CRM e **avisa no boot** (`[segurança] PDV assinando com a MESMA chave do
+CRM`). Funciona, mas é degradação — com chave única, um token do CRM ao menos *verifica*
+no PDV (a forma do payload é o que o barra hoje).
+
+Para adotar:
+
+```bash
+openssl rand -base64 48        # → PDV_JWT_SECRET
+nano .env.producao             # acrescente a linha PDV_JWT_SECRET=<valor gerado>
+docker compose -f docker-compose.prod.yml --env-file .env.producao up -d --build pdv-api
+```
+
+> ⚠️ **Todo operador é deslogado.** Os tokens de caixa em circulação foram assinados com a
+> chave antiga e param de valer no instante em que o `pdv-api` reinicia. Escolha uma janela
+> com o caixa fechado — no meio de uma venda, o operador perde a tela e refaz o login (a
+> venda em si não se perde: ela só é gravada no `POST /vendas`, que falharia com 401 e
+> pode ser refeita). Confirme depois que o aviso sumiu do log:
+> `docker compose -f docker-compose.prod.yml logs pdv-api | grep segurança`
+
 ## 5. Verificação pós-deploy (smoke test)
 
 ```bash

@@ -20,11 +20,47 @@ declare module 'fastify' {
   }
 }
 
+export interface SegredoPdv {
+  secret: string;
+  /** true quando o PDV está assinando com a MESMA chave do CRM (ADR-001 pede chaves distintas). */
+  compartilhadoComCrm: boolean;
+}
+
+/**
+ * Resolve a chave de assinatura do PDV (ADR-001).
+ *
+ * `PDV_JWT_SECRET` tem precedência. O fallback para `JWT_SECRET` existe para não derrubar
+ * instalação já rodando no próximo deploy — mas é degradação, não desenho: com chave
+ * única, CRM e PDV assinam tokens mutuamente verificáveis. A trava de FORMATO no
+ * `authenticate` cobre o caso prático (um token do CRM não tem a forma de OperadorToken),
+ * e esta função existe para que a defesa em profundidade seja configurável e visível.
+ *
+ * Pura de propósito: recebe o ambiente para poder ser testada sem subir o servidor.
+ */
+export function resolverSegredoPdv(env: NodeJS.ProcessEnv = process.env): SegredoPdv {
+  const proprio = env['PDV_JWT_SECRET']?.trim();
+  const doCrm = env['JWT_SECRET']?.trim();
+  if (proprio) {
+    return { secret: proprio, compartilhadoComCrm: !!doCrm && proprio === doCrm };
+  }
+  return { secret: doCrm || 'pdv-dev-secret', compartilhadoComCrm: !!doCrm };
+}
+
 export async function registerAuth(app: FastifyInstance): Promise<void> {
   // #63: em produção NUNCA subir com secret de dev — fail-fast no boot.
-  const secret = process.env['JWT_SECRET'] ?? 'pdv-dev-secret';
+  const { secret, compartilhadoComCrm } = resolverSegredoPdv();
   if (process.env['NODE_ENV'] === 'production' && (secret === 'pdv-dev-secret' || secret.length < 32)) {
-    throw new Error('[segurança] JWT_SECRET ausente ou fraco (mín. 32 chars) — defina no ambiente.');
+    throw new Error('[segurança] PDV_JWT_SECRET/JWT_SECRET ausente ou fraco (mín. 32 chars) — defina no ambiente.');
+  }
+  if (process.env['NODE_ENV'] === 'production' && compartilhadoComCrm) {
+    // Aviso, não fail-fast: derrubar o caixa de quem já está em produção por causa de uma
+    // variável nova seria pior que a degradação que ele já tinha. Trocar a chave também
+    // INVALIDA os tokens de operador em circulação — todo caixa é deslogado no deploy.
+    // Por isso a adoção é deliberada, com janela escolhida (ver DEPLOY.md).
+    console.warn(
+      '[segurança] PDV assinando com a MESMA chave do CRM (ADR-001 pede chaves distintas). ' +
+        'Defina PDV_JWT_SECRET no .env.producao. Atenção: ao trocar, todo operador precisa refazer login no caixa.',
+    );
   }
   await app.register(jwt, { secret });
   app.decorate('authenticate', async (req: FastifyRequest, reply: FastifyReply) => {

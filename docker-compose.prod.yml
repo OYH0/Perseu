@@ -101,6 +101,10 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: '6379'
       JWT_SECRET: ${JWT_SECRET:?defina no .env}
+      # Chave PRÓPRIA do PDV (ADR-001). Tem precedência sobre JWT_SECRET; vazia = os dois
+      # produtos assinam com a mesma chave, e o pdv-api avisa no boot. Trocar INVALIDA os
+      # tokens de operador em circulação — todo caixa refaz login. Ver DEPLOY.md §4.
+      PDV_JWT_SECRET: ${PDV_JWT_SECRET:-}
       PDV_DESCONTO_LIMITE_PCT: ${PDV_DESCONTO_LIMITE_PCT:-10}
       PDV_DIFERENCA_LIMITE: ${PDV_DIFERENCA_LIMITE:-20}
     depends_on:
