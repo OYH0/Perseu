@@ -299,6 +299,15 @@ const pedidosRoutes: FastifyPluginAsync = async (app) => {
     if (!podeAcessarEmpresa(user, pedido.empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
     }
+    // Pedido ENTREGUE já mexeu em estoque e financeiro: some das listas e dos KPIs sem
+    // estornar nada — o estoque baixado e a conta a pagar continuam. Quem cancela é
+    // POST /pedidos/:id/cancelar, que faz o estorno pelo ledger.
+    if (pedido.status === 'Entregue') {
+      return reply.code(409).send({
+        error: 'Pedido entregue não se exclui: use o cancelamento, que estorna estoque e financeiro.',
+        code: 'use_cancelamento',
+      });
+    }
     await prisma.pedido.update({ where: { id }, data: { deletedAt: new Date() } });
     return reply.send({ ok: true });
   });

@@ -105,8 +105,18 @@ export async function cancelarPedido(
         if (!estoque) continue;
         if (pedido.tipo === 'Compra') {
           // Compra entregue somou ao estoque → estorno SUBTRAI.
+          // O clamp em 0 mantinha o campo coerente na aparência, mas a MovimentacaoEstoque
+          // era gravada com a quantidade CHEIA: comprou 10, vendeu 8, cancelou a compra →
+          // campo em 0 e soma do ledger em −8. Recusar é o que o ramo de Venda logo abaixo
+          // já faz; o operador precisa desfazer as saídas antes (ou ajustar explicitamente).
           const novaQtd = Number(estoque.quantidadeAtual) - Number(item.quantidade);
-          await trx.itemEstoque.update({ where: { id: item.produtoId }, data: { quantidadeAtual: novaQtd < 0 ? 0 : novaQtd } });
+          if (novaQtd < 0) {
+            throw new PedidoError(
+              400,
+              `Estoque insuficiente para estornar ${estoque.nome}: a compra trouxe ${Number(item.quantidade)} e restam ${Number(estoque.quantidadeAtual)}. Ajuste o estoque antes de cancelar.`,
+            );
+          }
+          await trx.itemEstoque.update({ where: { id: item.produtoId }, data: { quantidadeAtual: novaQtd } });
           await trx.movimentacaoEstoque.create({
             data: { itemId: item.produtoId, tipo: 'saida', quantidade: item.quantidade, responsavel: `Estorno ${pedido.numero}`, observacao: 'Estorno de cancelamento (compra)', referenceType: 'pedido', referenceId: pedidoId },
           });

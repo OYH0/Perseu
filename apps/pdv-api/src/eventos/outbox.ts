@@ -25,6 +25,9 @@ export async function enfileirar(trx: Trx, tipo: TipoEvento, payload: unknown): 
 }
 
 /** Publica todos os eventos pendentes. Best-effort: o que falhar continua pendente. */
+/** Depois disto, a linha deixa de bloquear a fila (segue pendente e sinalizada). */
+const TETO_TENTATIVAS_OUTBOX = 10;
+
 export async function drenarOutbox(): Promise<{ enviados: number; pendentes: number }> {
   if (process.env['NODE_ENV'] === 'test') return { enviados: 0, pendentes: 0 }; // sem barramento em testes
   const pendentes = await prisma.eventoOutbox.findMany({ where: { enviadoEm: null }, orderBy: { criadoEm: 'asc' }, take: 100 });
@@ -39,7 +42,12 @@ export async function drenarOutbox(): Promise<{ enviados: number; pendentes: num
         where: { id: reg.id },
         data: { tentativas: { increment: 1 }, ultimoErro: (e as Error).message.slice(0, 300) },
       });
-      break; // provavelmente offline — para e tenta tudo no próximo ciclo
+      // `tentativas` era incrementado e nunca consultado. O break é certo para queda de
+      // rede (todo o resto falharia também), mas um evento que falhe por motivo PRÓPRIO
+      // bloqueava todos os posteriores para sempre. Depois do teto, pula a linha
+      // envenenada e segue — ela continua pendente e visível em /sync/status (comFalha).
+      if (reg.tentativas + 1 < TETO_TENTATIVAS_OUTBOX) break;
+      continue;
     }
   }
   const restantes = await prisma.eventoOutbox.count({ where: { enviadoEm: null } });

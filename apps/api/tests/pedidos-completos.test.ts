@@ -146,4 +146,56 @@ describe('Pedidos — edição, cancelamento e estorno', () => {
     expect(eventos).toContain('criado');
     expect(eventos).toContain('status');
   });
+
+  /**
+   * Achados da auditoria de 2026-09-03.
+   *
+   * - DELETE de pedido ENTREGUE fazia soft-delete sem estornar nada: o pedido sumia das
+   *   listas e dos KPIs, mas o estoque baixado e a conta a pagar continuavam de pé.
+   *   Quem estorna é POST /:id/cancelar.
+   * - O estorno de COMPRA cancelada clampava o saldo em 0 mas gravava a movimentação com
+   *   a quantidade CHEIA: comprou 10, vendeu 8, cancelou a compra → campo em 0 e soma do
+   *   ledger em −8. O ramo de Venda sempre recusou nesse caso; o de Compra, não.
+   */
+  it('DELETE recusa pedido Entregue e manda usar o cancelamento', async () => {
+    const seed = await seedSimples();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    const H = { authorization: `Bearer ${token}` };
+    const prod = await criarProduto(seed.empresa.id, 'Alcatra', 100);
+    const pedido = await criarPedido(token, seed.empresa.id, 'Compra', prod.id, 10);
+
+    for (const status of ['Pendente', 'Aprovado', 'Processando', 'Enviado', 'Entregue']) {
+      expect((await app.inject({ method: 'PATCH', url: `/pedidos/${pedido.id}/status`, headers: H, payload: { status } })).statusCode, status).toBe(200);
+    }
+
+    const del = await app.inject({ method: 'DELETE', url: `/pedidos/${pedido.id}`, headers: H });
+    expect(del.statusCode).toBe(409);
+    expect(del.json().code).toBe('use_cancelamento');
+    expect((await getPrisma().pedido.findUnique({ where: { id: pedido.id } }))?.deletedAt).toBeNull();
+  });
+
+  it('cancelar compra cujo estoque já foi consumido é recusado (ledger não fica negativo)', async () => {
+    const seed = await seedSimples();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    const H = { authorization: `Bearer ${token}` };
+    const prod = await criarProduto(seed.empresa.id, 'Fraldinha', 0);
+    const pedido = await criarPedido(token, seed.empresa.id, 'Compra', prod.id, 10);
+
+    for (const status of ['Pendente', 'Aprovado', 'Processando', 'Enviado', 'Entregue']) {
+      await app.inject({ method: 'PATCH', url: `/pedidos/${pedido.id}/status`, headers: H, payload: { status } });
+    }
+    expect(Number((await getPrisma().itemEstoque.findUnique({ where: { id: prod.id } }))!.quantidadeAtual)).toBe(10);
+
+    // consome 8 do que a compra trouxe
+    await getPrisma().itemEstoque.update({ where: { id: prod.id }, data: { quantidadeAtual: 2 } });
+
+    const cancel = await app.inject({ method: 'POST', url: `/pedidos/${pedido.id}/cancelar`, headers: H, payload: { motivo: 'devolução ao fornecedor' } });
+    expect(cancel.statusCode).toBe(400);
+
+    // nada mudou: nem o saldo, nem o ledger, nem o status
+    expect(Number((await getPrisma().itemEstoque.findUnique({ where: { id: prod.id } }))!.quantidadeAtual)).toBe(2);
+    expect((await getPrisma().pedido.findUnique({ where: { id: pedido.id } }))?.status).toBe('Entregue');
+  });
 });

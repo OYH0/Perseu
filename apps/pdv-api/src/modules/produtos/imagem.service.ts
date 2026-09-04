@@ -51,7 +51,12 @@ export async function baixarFotoSeMudou(urlNova: string | null | undefined, urlA
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), TEMPO_LIMITE);
   try {
-    const res = await fetch(base + urlNova, { signal: ctrl.signal });
+    // `base + urlNova` com urlNova vindo do evento (z.string().nullish(), sem restrição):
+    // "@evil.com/x" produziria "http://crm:3001@evil.com/x", que resolve para evil.com —
+    // o prefixo vira userinfo. Resolvemos relativo à base e exigimos a MESMA origem.
+    const alvo = new URL(urlNova, base);
+    if (alvo.origin !== new URL(base).origin) return null;
+    const res = await fetch(alvo, { signal: ctrl.signal });
     if (!res.ok) return null;
 
     const tipo = (res.headers.get('content-type') ?? '').split(';')[0]!.trim();

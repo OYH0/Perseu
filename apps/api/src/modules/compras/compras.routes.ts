@@ -372,7 +372,11 @@ const comprasRoutes: FastifyPluginAsync = async (app) => {
     const doc = await prisma.documentoCompra.findFirst({ where: { id, empresaId } });
     if (!doc) return reply.code(404).send({ error: 'Documento não encontrado.' });
     if (doc.status === 'lancado') return reply.code(400).send({ error: 'Documento já lançado não pode ser descartado.', code: 'ja_lancado' });
-    await prisma.documentoCompra.delete({ where: { id } });
+    // O schema já prevê o status `descartado`, mas a rota fazia DELETE físico — levando
+    // junto os ItemDocumentoCompra e a extracaoBruta, e apagando o rastro de "esta NF
+    // chegou e foi rejeitada". Não há efeito financeiro pré-aprovação, mas o histórico
+    // de documentos recusados é justamente o que se quer auditar depois (ADR-007).
+    await prisma.documentoCompra.update({ where: { id }, data: { status: 'descartado' } });
     return reply.send({ ok: true });
   });
 
