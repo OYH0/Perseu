@@ -140,3 +140,68 @@ describe('Parciais — concorrência e visibilidade no consolidado', () => {
     expect(cons.indicadores.aReceber).toBe(2000); // 5.000 − 3.000 (antes: 0)
   });
 });
+
+/**
+ * Achado da auditoria: o PUT recalculava `valorPago` e gravava o `status` recebido sem
+ * consultar o ledger. Marcar "Pago" uma despesa com pagamento parcial gravava valorPago
+ * cheio enquanto GET /pagamentos seguia respondendo saldoPendente > 0 — e o saldo
+ * restante EVAPORAVA do fluxo de caixa: deixava de ser projetado (o filtro exclui
+ * 'Pago') e nunca entrava como realizado (o realizado simples exige `pagamentos: none`).
+ */
+describe('Parciais — o ledger manda no status', () => {
+  beforeAll(async () => { await getApp(); });
+  afterAll(async () => { await closeAll(); });
+  beforeEach(async () => { await resetDb(); });
+
+  async function ctx() {
+    const seed = await seedSimples();
+    const app = await getApp();
+    const token = await login(seed.master.email, seed.master.senha);
+    return { app, headers: { authorization: `Bearer ${token}` }, emp: seed.empresa.id };
+  }
+
+  it('PUT não marca "Pago" despesa com pagamento parcial; fluxo de caixa não perde o saldo', async () => {
+    const { app, headers, emp } = await ctx();
+    const d = (await app.inject({ method: 'POST', url: '/despesas', headers, payload: { empresaId: emp, categoria: 'Fixas', descricao: 'Fornecedor', dataVencimento: '2026-06-10', dataPrevistaPagamento: '2026-06-10', valor: 10000, status: 'Pendente' } })).json();
+    await app.inject({ method: 'POST', url: `/despesas/${d.id}/pagamentos`, headers, payload: { valor: 4000, data: '2026-06-12' } });
+
+    const r = await app.inject({ method: 'PUT', url: `/despesas/${d.id}`, headers, payload: { status: 'Pago' } });
+    expect(r.statusCode).toBe(409);
+    expect(r.json().code).toBe('use_ledger_pagamentos');
+
+    const hist = (await app.inject({ method: 'GET', url: `/despesas/${d.id}/pagamentos`, headers })).json();
+    expect(hist.saldoPendente).toBe(6000);
+    const f = (await app.inject({ method: 'GET', url: `/financeiro/fluxo-caixa?empresaId=${emp}&periodo=ano`, headers })).json();
+    expect(f.totais.saidasRealizadas).toBe(4000);
+    expect(f.totais.saidasPrevistas).toBe(6000); // antes: sumia
+  });
+
+  it('PUT não reduz o valor abaixo do que já foi pago', async () => {
+    const { app, headers, emp } = await ctx();
+    const d = (await app.inject({ method: 'POST', url: '/despesas', headers, payload: { empresaId: emp, categoria: 'Fixas', descricao: 'X', dataVencimento: '2026-06-10', valor: 10000, status: 'Pendente' } })).json();
+    await app.inject({ method: 'POST', url: `/despesas/${d.id}/pagamentos`, headers, payload: { valor: 4000, data: '2026-06-12' } });
+
+    const r = await app.inject({ method: 'PUT', url: `/despesas/${d.id}`, headers, payload: { valor: 1000 } });
+    expect(r.statusCode).toBe(409);
+    expect(r.json().code).toBe('valor_menor_que_pago');
+  });
+
+  it('receita com recebimento parcial: mesmo comportamento', async () => {
+    const { app, headers, emp } = await ctx();
+    const rec = (await app.inject({ method: 'POST', url: '/receitas', headers, payload: { empresaId: emp, categoria: 'Vendas', descricao: 'Cliente', data: '2026-06-10', valor: 5000, status: 'Pendente' } })).json();
+    await app.inject({ method: 'POST', url: `/receitas/${rec.id}/recebimentos`, headers, payload: { valor: 3000, data: '2026-06-12' } });
+
+    const r = await app.inject({ method: 'PUT', url: `/receitas/${rec.id}`, headers, payload: { status: 'Recebida' } });
+    expect(r.statusCode).toBe(409);
+    expect(r.json().code).toBe('use_ledger_recebimentos');
+  });
+
+  it('quitação direta por PUT continua valendo quando NÃO há ledger', async () => {
+    const { app, headers, emp } = await ctx();
+    const d = (await app.inject({ method: 'POST', url: '/despesas', headers, payload: { empresaId: emp, categoria: 'Fixas', descricao: 'Sem ledger', dataVencimento: '2026-06-10', valor: 800, status: 'Pendente' } })).json();
+    const r = await app.inject({ method: 'PUT', url: `/despesas/${d.id}`, headers, payload: { status: 'Pago' } });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().status).toBe('Pago');
+    expect(Number(r.json().valorPago)).toBe(800);
+  });
+});

@@ -225,12 +225,35 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
     const { empresaId: _imutavel, ...input } = despesaSchema.partial().parse(request.body);
     void _imutavel;
 
-    const despesa = await prisma.despesa.findUnique({ where: { id } });
+    const despesa = await prisma.despesa.findUnique({ where: { id }, include: { pagamentos: { select: { valor: true } } } });
     if (!despesa || despesa.deletedAt) return reply.code(404).send({ error: 'Despesa não encontrada' });
 
     const user = request.user as JwtPayload;
     if (!podeAcessarEmpresa(user, despesa.empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
+
+    // Quando EXISTE ledger, ele é a fonte de verdade de `status`/`valorPago` — o PUT não
+    // pode sobrescrevê-los. Marcar "Pago" uma despesa com pagamento parcial gravava
+    // valorPago = valor cheio enquanto GET /pagamentos seguia respondendo
+    // saldoPendente > 0 com status 'Pago', e o saldo restante sumia do fluxo de caixa:
+    // não era mais projetado (o filtro exclui 'Pago') nem realizado (o realizado simples
+    // exige `pagamentos: none`). A quitação direta por PUT continua valendo para despesa
+    // SEM ledger, que é o caminho coberto por financeiro-validacao.test.ts.
+    const principalPago = despesa.pagamentos.reduce((sm, x) => sm + Number(x.valor), 0);
+    if (despesa.pagamentos.length > 0) {
+      if (input.status !== undefined && input.status !== despesa.status) {
+        return reply.code(409).send({
+          error: 'Esta despesa tem pagamentos registrados: mude o status pelo ledger (/despesas/:id/pagamentos).',
+          code: 'use_ledger_pagamentos',
+        });
+      }
+      if (input.valor !== undefined && input.valor < principalPago - 0.0049) {
+        return reply.code(409).send({
+          error: `Valor (${input.valor}) é menor que o total já pago (${principalPago}).`,
+          code: 'valor_menor_que_pago',
+        });
+      }
     }
 
     // `parcelas` não é coluna; datas precisam de parse local; valorPago é derivado.
@@ -251,9 +274,11 @@ const despesasRoutes: FastifyPluginAsync = async (app) => {
         ...(dpp !== undefined && { dataPrevistaPagamento: dpp ? parseDataLocal(dpp) : null }),
         // Ao virar Pago sem data informada, carimba a data de vencimento; ao sair de Pago, limpa o valorPago.
         ...(pago && dp === undefined && despesa.dataPagamento == null && { dataPagamento: parseDataLocal(dv ?? despesa.dataVencimento.toISOString().slice(0, 10)) }),
-        valorPago: pago ? calcularValorPago(valor, juros, multa, desconto) : null,
+        // Com ledger, `valorPago` é derivado dele (recomputado logo abaixo) — nunca do input.
+        ...(despesa.pagamentos.length === 0 && { valorPago: pago ? calcularValorPago(valor, juros, multa, desconto) : null }),
       },
     });
+    if (despesa.pagamentos.length > 0) await prisma.$transaction(async (trx) => recomputarDespesa(trx, id));
     await invalidarCacheKpis(despesa.empresaId);
     await registrarAuditoria({
       req: request, acao: 'update', modulo: 'despesa', entidadeId: id,

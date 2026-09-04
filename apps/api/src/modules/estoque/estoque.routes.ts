@@ -12,6 +12,9 @@ import { UPLOADS_DIR } from '../../plugins/uploads.js';
 import { uploadSeguro } from '../../lib/upload-seguro.js';
 import { buscarPorGtin, buscarPorNome, baixarImagem } from './imagem-busca.service.js';
 
+/** Sinaliza corrida perdida na baixa atômica (dois pedidos disputando o mesmo saldo). */
+class SaldoInsuficienteError extends Error {}
+
 const estoqueRoutes: FastifyPluginAsync = async (app) => {
   // GET /estoque/resumo?empresaId= — totais por tipoEstoque para o overview
   app.get('/resumo', { onRequest: [app.authenticate] }, async (request, reply) => {
@@ -298,8 +301,25 @@ const estoqueRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(400).send({ error: 'Quantidade insuficiente em estoque' });
     }
 
-    const [mov] = await prisma.$transaction([
-      prisma.movimentacaoEstoque.create({
+    // O saldo é aplicado de forma ATÔMICA (increment/decrement), com guarda condicional
+    // na própria escrita. Antes era `novaQtd` calculado em JS e gravado como absoluto:
+    // duas saídas simultâneas de um saldo de 5 liam ambas 5, ambas passavam na checagem
+    // e ambas commitavam — campo em 0 com duas saídas de 5 no ledger (soma −5).
+    // O mesmo arquivo já usa a forma atômica em outros pontos.
+    const mov = await prisma.$transaction(async (trx) => {
+      if (input.tipo === 'saida') {
+        const aplicado = await trx.itemEstoque.updateMany({
+          where: { id: input.itemId, quantidadeAtual: { gte: input.quantidade } },
+          data: { quantidadeAtual: { decrement: input.quantidade } },
+        });
+        if (aplicado.count === 0) throw new SaldoInsuficienteError();
+      } else {
+        await trx.itemEstoque.update({
+          where: { id: input.itemId },
+          data: { quantidadeAtual: { increment: input.quantidade } },
+        });
+      }
+      return trx.movimentacaoEstoque.create({
         data: {
           itemId: input.itemId,
           tipo: input.tipo,
@@ -308,12 +328,12 @@ const estoqueRoutes: FastifyPluginAsync = async (app) => {
           responsavel: input.responsavel,
           observacao: input.observacao,
         },
-      }),
-      prisma.itemEstoque.update({
-        where: { id: input.itemId },
-        data: { quantidadeAtual: novaQtd },
-      }),
-    ]);
+      });
+    }).catch((e: unknown) => {
+      if (e instanceof SaldoInsuficienteError) return null;
+      throw e;
+    });
+    if (mov === null) return reply.code(400).send({ error: 'Quantidade insuficiente em estoque' });
 
     void publicarProdutoUpsert(produtoDeItem({ ...item, quantidadeAtual: novaQtd })); // estoque atualizado → PDV
     return reply.code(201).send(mov);

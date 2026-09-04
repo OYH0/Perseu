@@ -22,11 +22,19 @@ export async function aplicarVendaCancelada(ev: Evento): Promise<void> {
     include: { itens: true },
   });
 
-  // Sem pedido (venda.realizada ainda não processada, ou produto removido): marca
-  // processado para não reprocessar e segue (o estorno do estoque não se aplica).
+  // Sem pedido, "ainda não chegou" e "nunca vai chegar" são estados DIFERENTES, e antes
+  // os dois eram tratados como "nada a fazer" + marcado processado PARA SEMPRE.
+  // O cenário real: venda realizada e cancelada no PDV; a ingestão da realizada falha e
+  // vai para retry (backoff); o worker pega a cancelada, não acha o pedido, marca
+  // processado; segundos depois a realizada sucede. O CRM fica com Pedido Entregue +
+  // Receita Recebida + baixa de estoque para uma venda que o PDV tem como cancelada, e o
+  // estorno nunca mais acontece — faturamento inflado, sem erro em log nenhum.
+  // Agora falhamos: o BullMQ retenta com backoff e, se esgotar, a DLQ registra — um
+  // evento visível é infinitamente melhor que uma divergência silenciosa e permanente.
   if (!pedido) {
-    await prisma.eventoProcessado.create({ data: { id: ev.id, tipo: ev.tipo } });
-    return;
+    throw new Error(
+      `venda.cancelada ${c.vendaId}: pedido ainda não existe no CRM (venda.realizada não processada). Retentando.`,
+    );
   }
   if (pedido.status === 'Cancelado') {
     await prisma.eventoProcessado.create({ data: { id: ev.id, tipo: ev.tipo } });

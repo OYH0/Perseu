@@ -21,6 +21,17 @@ export async function rodarRecorrencias(agora: Date = new Date()): Promise<{ ger
   let gerados = 0;
 
   for (const rec of pendentes) {
+    // CLAIM do slot antes de gerar. A leitura acima, a geração e o update de
+    // `proximaGeracao` eram três passos soltos: dois cliques em "rodar agora" (ou o
+    // clique concorrendo com o job diário) liam ambos `proximaGeracao <= agora`, ambos
+    // criavam o lançamento e ambos avançavam a data — duas despesas do mesmo aluguel no
+    // mesmo mês. O updateMany condicional faz a segunda execução achar 0 linhas e pular.
+    const reivindicado = await prisma.recorrenciaFinanceira.updateMany({
+      where: { id: rec.id, ativa: true, proximaGeracao: rec.proximaGeracao },
+      data: { proximaGeracao: new Date(rec.proximaGeracao.getTime() + 1) },
+    });
+    if (reivindicado.count === 0) continue;
+
     // Loop defensivo: se a recorrência atrasou vários meses, gera todos os vencidos.
     let proxima = rec.proximaGeracao;
     let ultima = rec.ultimaGeracao;

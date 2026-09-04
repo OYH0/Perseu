@@ -119,11 +119,31 @@ const receitasRoutes: FastifyPluginAsync = async (app) => {
     // Mesmo padrão que oportunidades.routes.ts já aplicava.
     const { empresaId: _imutavel, ...input } = receitaSchema.partial().parse(request.body);
     void _imutavel;
-    const receita = await prisma.receita.findUnique({ where: { id } });
+    const receita = await prisma.receita.findUnique({ where: { id }, include: { recebimentos: { select: { valor: true } } } });
     if (!receita || receita.deletedAt) return reply.code(404).send({ error: 'Receita não encontrada' });
     const user = request.user as JwtPayload;
     if (!podeAcessarEmpresa(user, receita.empresaId)) {
       return reply.code(403).send({ error: 'Acesso não autorizado' });
+    }
+
+    // Mesmo princípio do PUT /despesas: havendo ledger, ele manda no status. Marcar
+    // "Recebida" por cima de um recebimento parcial fazia o saldo restante sumir do
+    // fluxo de caixa (nem projetado, nem realizado). A quitação direta por PUT segue
+    // valendo para receita SEM ledger.
+    const principalRecebido = receita.recebimentos.reduce((sm, x) => sm + Number(x.valor), 0);
+    if (receita.recebimentos.length > 0) {
+      if (input.status !== undefined && input.status !== receita.status) {
+        return reply.code(409).send({
+          error: 'Esta receita tem recebimentos registrados: mude o status pelo ledger (/receitas/:id/recebimentos).',
+          code: 'use_ledger_recebimentos',
+        });
+      }
+      if (input.valor !== undefined && input.valor < principalRecebido - 0.0049) {
+        return reply.code(409).send({
+          error: `Valor (${input.valor}) é menor que o total já recebido (${principalRecebido}).`,
+          code: 'valor_menor_que_recebido',
+        });
+      }
     }
     const { data: d, dataPrevistaRecebimento: dpr, dataRecebimento: dr, ...resto } = input;
     const novoStatus = input.status ?? receita.status;
@@ -140,6 +160,7 @@ const receitasRoutes: FastifyPluginAsync = async (app) => {
         }),
       },
     });
+    if (receita.recebimentos.length > 0) await prisma.$transaction(async (trx) => recomputarReceita(trx, id));
     await invalidarCache(receita.empresaId);
     await registrarAuditoria({
       req: request, acao: 'update', modulo: 'receita', entidadeId: id,
