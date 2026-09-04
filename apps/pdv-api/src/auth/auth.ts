@@ -28,7 +28,27 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
   }
   await app.register(jwt, { secret });
   app.decorate('authenticate', async (req: FastifyRequest, reply: FastifyReply) => {
-    try { await req.jwtVerify(); } catch { await reply.code(401).send({ error: 'Sessão inválida. Faça login no caixa.' }); }
+    try {
+      await req.jwtVerify();
+    } catch {
+      await reply.code(401).send({ error: 'Sessão inválida. Faça login no caixa.' });
+      return;
+    }
+    // ADR-001: o PDV só aceita token de OperadorCaixa. Verificar a assinatura não basta —
+    // docker-compose.prod.yml entrega o MESMO JWT_SECRET ao CRM e ao PDV, então um access
+    // token do CRM passava no jwtVerify. O `papel` do CRM ('master') coincide com o papel
+    // de topo do RBAC do PDV, que libera todas as permissões em `pode()`; só o
+    // `autorizadoNaEmpresa` segurava, por acaso, porque o CRM manda `empresaIds` (strings)
+    // e não `empresas` ([{id,nome}]). Aqui a fronteira passa a ser explícita.
+    const u = req.user as Partial<OperadorToken> | undefined;
+    const ehTokenDeOperador =
+      typeof u?.sub === 'string' &&
+      typeof u?.tenantId === 'string' &&
+      typeof u?.papel === 'string' &&
+      Array.isArray(u?.empresas);
+    if (!ehTokenDeOperador) {
+      await reply.code(401).send({ error: 'Sessão inválida. Faça login no caixa.', code: 'token_nao_e_do_pdv' });
+    }
   });
 }
 

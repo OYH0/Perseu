@@ -172,3 +172,40 @@ describe('PDV — omitir empresaId não pode escapar do escopo', () => {
     }
   });
 });
+
+/**
+ * ADR-001 — a fronteira entre os produtos também vale para o token.
+ *
+ * docker-compose.prod.yml entrega o MESMO JWT_SECRET ao CRM e ao PDV, e o
+ * `authenticate` do PDV só fazia `jwtVerify()`: um access token do CRM passava. O
+ * `papel` do CRM ('master') é exatamente o papel de topo do RBAC do PDV, que libera
+ * todas as permissões em `pode()` — o que segurava era só o `autorizadoNaEmpresa`, e
+ * por acaso: o CRM manda `empresaIds` (strings) e não `empresas` ([{id,nome}]).
+ */
+describe('PDV — só aceita token de OperadorCaixa', () => {
+  beforeAll(async () => { await getApp(); });
+  afterAll(async () => { await closeAll(); });
+  beforeEach(async () => { await resetDb(); });
+
+  it('token com formato do CRM é recusado (401), mesmo assinado com o mesmo segredo', async () => {
+    await seedPdv();
+    const app = await getApp();
+    // payload no formato do CRM: papel de topo, empresaIds em vez de empresas
+    const tokenDoCrm = app.jwt.sign({
+      sub: 'usuario-crm', email: 'master@crm.test', papel: 'master',
+      empresaIds: [EMP], grupoId: 'grupo-teste',
+    } as unknown as Parameters<typeof app.jwt.sign>[0]);
+
+    for (const rota of ['/produtos', '/clientes', '/vendas', '/sync/status']) {
+      const res = await app.inject({ method: 'GET', url: rota, headers: { authorization: `Bearer ${tokenDoCrm}` } });
+      expect(res.statusCode, rota).toBe(401);
+    }
+  });
+
+  it('token legítimo de operador continua funcionando', async () => {
+    const seed = await seedPdv();
+    const app = await getApp();
+    const token = await login(seed.codigo, PIN);
+    expect((await app.inject({ method: 'GET', url: '/produtos', headers: { authorization: `Bearer ${token}` } })).statusCode).toBe(200);
+  });
+});
