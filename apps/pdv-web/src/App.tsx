@@ -724,7 +724,7 @@ function LockScreen({ loja, caixaId, onUnlock, onSair }: { loja: LojaSel; caixaI
   const [logs, setLogs] = useState<LogCaixa[]>([]);
   const [autolock, setAutolock] = useState<number>(() => Number(ler<number>('pdv.autolock') ?? 10));
 
-  useEffect(() => { api.caixaLog(caixaId).then((r) => setLogs(r.data)).catch(() => undefined); }, []);
+  useEffect(() => { api.caixaLog(caixaId).then((r) => setLogs(r.data)).catch(() => undefined); }, [caixaId]);
   function setLock(n: number) { setAutolock(n); gravar('pdv.autolock', n); }
 
   async function desbloquear() {

@@ -321,9 +321,17 @@ const conciliacaoRoutes: FastifyPluginAsync = async (app) => {
     });
     if (jaUsado) return reply.code(409).send({ error: 'Este lançamento já está conciliado com outra transação' });
 
-    await prisma.transacaoBancaria.update({
-      where: { id }, data: { status: 'conciliada', vinculoTipo, vinculoId, conciliadoPorId: user.sub, conciliadoEm: new Date() },
+    // `jaUsado` é lido fora de transação e o update não tinha guarda: duas conciliações
+    // simultâneas do MESMO lançamento passavam as duas pela checagem. O caminho
+    // automático (planejarConciliacaoAutomatica) já usa updateMany com guarda de status —
+    // aqui faltava. Sem efeito no dinheiro, mas suja o resumo com vínculo duplicado.
+    const aplicado = await prisma.transacaoBancaria.updateMany({
+      where: { id, status: { not: 'conciliada' } },
+      data: { status: 'conciliada', vinculoTipo, vinculoId, conciliadoPorId: user.sub, conciliadoEm: new Date() },
     });
+    if (aplicado.count === 0) {
+      return reply.code(409).send({ error: 'Esta transação já foi conciliada.', code: 'ja_conciliada' });
+    }
     await registrarAuditoria({ req: request, acao: 'update', modulo: 'conciliacao', entidadeId: id, empresaId: tx.empresaId, descricao: `Conciliou transação com ${VINCULO_LABEL[vinculoTipo]}` });
     return reply.send({ ok: true });
   });
